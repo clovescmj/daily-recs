@@ -115,5 +115,98 @@ window.DRNotice = (() => {
     el.classList.add('show');
   }
 
-  return { show, hide };
+  /**
+   * A modal window over the page (what's new after an update): the title (with a caption and a subtitle), a list and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
+   * DRNotice.modal({ id, title, caption, subtitle, items, rate: { text, label, url, onClick }, onClose })
+   */
+  function modal({ id, title, caption = '', subtitle = '', items = [], rate = null, onClose = () => {} }) {
+    document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
+    const veil = document.createElement('div');
+    veil.className = 'dr-modal';
+    veil.dataset.modal = id;
+    const dialog = document.createElement('section');
+    dialog.className = 'dr-modal-box';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', `dr-modal-title-${id}`);
+    const head = document.createElement('div');
+    head.className = 'dr-modal-head';
+    const heading = document.createElement('h2');
+    heading.id = `dr-modal-title-${id}`;
+    heading.textContent = title;
+    const titles = document.createElement('div');
+    titles.appendChild(heading);
+    if (caption) {
+      const cap = document.createElement('p');
+      cap.className = 'dr-modal-caption';
+      cap.textContent = caption;
+      titles.appendChild(cap);
+    }
+    if (subtitle) {
+      const sub = document.createElement('p');
+      sub.className = 'dr-modal-subtitle';
+      sub.textContent = subtitle;
+      titles.appendChild(sub);
+    }
+    head.appendChild(titles);
+    let closed = false;
+    const previousFocus = document.activeElement;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey, true);
+      veil.classList.remove('show');
+      setTimeout(() => veil.remove(), FADE_MS);
+      if (previousFocus && previousFocus.focus) try { previousFocus.focus(); } catch { /* gone */ }
+      onClose();
+    };
+    function onKey(event) {
+      if (event.key === 'Escape') { event.stopPropagation(); close(); return; }
+      if (event.key !== 'Tab') return;
+      // the window is modal: the focus stays inside it (Tab and Shift+Tab go round its buttons and its link)
+      const focusable = [...dialog.querySelectorAll('button, a[href]')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active) || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+        event.preventDefault();
+        (event.shiftKey && dialog.contains(active) ? last : first).focus();
+      }
+    }
+    const x = closeButton(close);
+    x.classList.add('dr-modal-close');
+    head.appendChild(x);
+    dialog.appendChild(head);
+    const list = document.createElement('ul');
+    list.className = 'dr-modal-list';
+    for (const text of items) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.appendChild(li);
+    }
+    dialog.appendChild(list);
+    if (rate && /^https:\/\//.test(rate.url || '')) {   // (a line to rate the extension in the store: only when there is a link)
+      const foot = document.createElement('p');
+      foot.className = 'dr-modal-foot';
+      foot.append(`${rate.text} `);
+      const link = document.createElement('a');
+      link.href = rate.url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = rate.label;
+      if (rate.onClick) link.addEventListener('click', rate.onClick);   // (the link opens the store by itself; this tells the page it was answered)
+      foot.appendChild(link);
+      dialog.appendChild(foot);
+    }
+    veil.appendChild(dialog);
+    veil.addEventListener('mousedown', (event) => { if (event.target === veil) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil);
+    void veil.offsetWidth;
+    veil.classList.add('show');
+    x.focus();
+  }
+
+  return { show, hide, modal };
 })();

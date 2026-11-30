@@ -1,8 +1,8 @@
 /* Components shared by the recs page and the player bar. They only use the tokens of tokens.css. */
 
-/* ── Select: the button that opens a menu or picks a list (My tags, Best matches, Surprise me) ── */
+/* ── Select: the button that opens a menu or picks a list (Tags, Best matches, Surprise me) ── */
 .dr-select {
-  display: inline-flex; align-items: center; gap: 6px; height: var(--dr-control-h); padding: 6px var(--dr-menu-pad-x);
+  display: inline-flex; align-items: center; gap: var(--dr-space-xs); height: var(--dr-control-h); padding: var(--dr-space-xs) var(--dr-menu-pad-x);
   font: inherit; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text); white-space: nowrap; cursor: pointer;
   background: var(--dr-surface); border: 1px solid var(--dr-border); border-radius: var(--dr-radius);
 }
@@ -23,11 +23,11 @@
 }
 @media (prefers-reduced-motion: reduce) { .dr-menu, .dr-menu[hidden] { transition: none; } }
 
-.dr-menu-head { padding: 10px var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); border-bottom: 1px solid var(--dr-divider); }
-.dr-menu-head b { display: block; font-size: var(--dr-font-m); line-height: var(--dr-line-title); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
-.dr-menu-head b + span { display: block; margin-top: 2px; }
+.dr-menu-head { padding: var(--dr-space-s) var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); border-bottom: 1px solid var(--dr-divider); }
+.dr-menu-head b { display: block; font-size: var(--dr-font-m); line-height: var(--dr-line-m-tight); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
+.dr-menu-head b + span { display: block; margin-top: var(--dr-space-2xs); }
 
-.dr-menu-row { display: flex; align-items: center; gap: 8px; padding: var(--dr-row-pad-y) var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text); cursor: pointer; }
+.dr-menu-row { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-row-pad-y) var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text); cursor: pointer; }
 .dr-menu-row:hover { background: var(--dr-hover); text-decoration: none; }
 
 /* ── Action icon: the heart, the + / check and the ⊘ of the cards, the player bar and the queue. The link says which one it is

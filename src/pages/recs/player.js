@@ -5,6 +5,7 @@ import { findCard, visibleCardIds } from './cards.js';
 import { loadState, markPickedPlayed, send } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
+import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
@@ -214,10 +215,10 @@ const collectionSources = () => ((session.state && session.state.owned && sessio
   .filter((source) => source.kind === 'collection' && isBandcampUrl(source.url));
 
 /** True when there is a collection to pick a song from (the loading box shows the button only then). */
-export const canPlayWhileWaiting = () => collectionSources().length > 0;
+const canPlayWhileWaiting = () => collectionSources().length > 0;
 
 /** A random song from an album of the user's own collection (not the wishlist, not the recommendations). */
-export async function playWaitingSong() {
+async function playWaitingSong() {
   const sources = collectionSources();
   if (!sources.length) return;
   player.waiting = true;
@@ -246,13 +247,13 @@ export async function playWaitingSong() {
 }
 
 /** The button of the loading box: pauses and resumes the song, or starts one. */
-export function toggleWaiting() {
+function toggleWaiting() {
   if (player.waiting && audio.src) return togglePlay();
   return playWaitingSong();
 }
 
 /** What the loading box says about the song: playing (with its names) or not. */
-export const waitingInfo = () => {
+const waitingInfo = () => {
   const track = player.current.tracks[player.current.index];
   return { playing: player.waiting && !audio.paused && Boolean(track), busy: player.waiting && player.busy, artist: player.album ? player.album.artist : '', song: track ? track.title : '' };
 };
@@ -361,9 +362,15 @@ function showMoreStatus(on) {
   if (line) line.hidden = !on;
 }
 
+/** A list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. */
+const radioOff = () => {
+  const discover = document.getElementById('discover');
+  return Boolean(discover && !discover.hidden);
+};
+
 /** Asks for the next batch in the background. Resolves with the ids that were added (none when nothing more fits). */
 async function loadMoreAlbums() {
-  if (radioBusy) return [];
+  if (radioBusy || radioOff()) return [];
   radioBusy = true;
   showMoreStatus(true);
   try {
@@ -389,7 +396,7 @@ async function moreForRadio() {
 
 /** Called when a list is drawn and when a song starts: keeps albums ahead, so the list does not end. */
 export function maintainRadio() {
-  if (radioBusy || Date.now() < radioPausedUntil || player.waiting) return;
+  if (radioBusy || radioOff() || Date.now() < radioPausedUntil || player.waiting) return;
   if (!session.hasList || session.pending || session.landing || session.newDay) return;
   const ids = visibleCardIds();
   if (!ids.length || ids.length >= RADIO_MAX) return;
@@ -544,7 +551,7 @@ const canGoBack = () => !player.waiting && history.length > 1;
  * The next button: always on while the radio can still bring albums (at the end of what is loaded it asks for more, or says there are none).
  * The loading box's song always has a next.
  */
-const canGoForward = () => player.waiting || Boolean(whatIsNext()) || listIds().length < RADIO_MAX;
+const canGoForward = () => player.waiting || Boolean(whatIsNext()) || (!radioOff() && listIds().length < RADIO_MAX);
 
 function snapshot() {
   const { current, album } = player;
@@ -622,7 +629,7 @@ export function initPlayer() {
   registerMediaSessionHandlers();
   restorePlayed().then(restoreNowPlaying);
   addEventListener('pagehide', () => { saveNowPlaying(true); writePlayed(); }); // (what is waiting in the 300 ms delay goes out as the page closes)
-  audio.addEventListener('ended', nextTrack); // (a song while waiting: another one, until the list is ready)
+  audio.addEventListener('ended', () => { noteGoodMoment(); nextTrack(); }); // (a song while waiting: another one, until the list is ready)
   audio.addEventListener('error', recoverFromAudioError);
   audio.addEventListener('play', markPlaying);
   audio.addEventListener('pause', markPlaying);

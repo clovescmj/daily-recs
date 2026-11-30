@@ -2,16 +2,16 @@
 import { $, alignDropdown, esc } from './dom.js';
 import { CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
 import { session } from './session.js';
-import { createTagPicker, labelOf } from './tag-picker.js';
+import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 import { VIEW_HELP } from './views.js';
 
 const OPTIONS = [
-  { id: 'landing-tags-option', view: 'tags', icon: TAGS_ICON, text: 'My tags' },
+  { id: 'landing-tags-option', view: 'tags', icon: TAGS_ICON, text: 'Tags' },
   { id: 'landing-best-option', view: 'best', icon: TARGET_ARROW_ICON, text: 'Best matches' },
   { id: 'landing-surprise-option', view: 'surprise', icon: SPARKLES_ICON, text: 'Surprise me' },
 ];
 
-// The pop-up of "My tags" works exactly like the one on the list: the button opens a drop-down with the genres.
+// The pop-up of "Tags" works exactly like the one on the list: the button opens a drop-down with the genres.
 // The page is an iframe as tall as its content, so the opening screen is always tall enough for the menu: it is measured (and
 // kept up to date as genres are found), so there is no more room than the list needs, and opening the menu doesn't change the height
 // and doesn't push Bandcamp's footer down.
@@ -20,7 +20,7 @@ let picker = null;
 
 const tagsButtonText = () => {
   const keys = picker.getSelected();
-  if (!keys.length) return 'My tags';
+  if (!keys.length) return 'Tags';
   const labels = keys.map((key) => labelOf(session.state, key));
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} +${labels.length - 2}` : labels.join(', ');
 };
@@ -81,7 +81,7 @@ export function initLanding(onStart) {
     });
   }
   $('landing-go').addEventListener('click', () => { if (!choice) return; closeMenu(); onStart(choice, choice === 'tags' ? picker.getSelected() : []); });
-  document.addEventListener('click', (event) => { if (session.landing && !event.target.closest('#landing .tags-picker')) closeMenu(); });
+  document.addEventListener('click', (event) => { if (session.landing && !clickedInside(event, '#landing .tags-picker')) closeMenu(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && session.landing) { closeMenu(); $('landing-tags-option').focus(); } });
   renderChoice();
 }

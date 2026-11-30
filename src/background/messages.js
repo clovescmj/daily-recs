@@ -40,6 +40,7 @@ export function createMessageHandler({ extensionId, extensionUrl, runInPage, job
         const ids = await jobs.runExtend(message);
         return message.count > 1 ? { ok: true, ids } : { ok: true, id: ids[0] || null };
       }
+      case MSG.MORE_DISCOVER: return { ok: true, ids: await jobs.runMoreDiscover(message) };
       case MSG.COLOR_SCHEME: await setScheme(message.dark); break;
       case MSG.MARK_PLAYED: await jobs.runMarkPlayed(message.id); break;
       case MSG.WISHLIST_OP: return runInPage(sender.tab.id, message);

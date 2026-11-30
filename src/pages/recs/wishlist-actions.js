@@ -4,6 +4,7 @@ import { MSG } from '../../lib/messages.js';
 import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
 import { loadState, send, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
+import { noteGoodMoment } from './review.js';
 import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf } from './player.js';
 import { session } from './session.js';
 import { toast } from './toast.js';
@@ -45,6 +46,7 @@ export async function setWish(id, on) {
     }
     toast(result.ok ? (on ? 'Added to your wishlist' : 'Removed from your wishlist') : "Couldn't confirm the wishlist removal.");
     if (on) {
+      noteGoodMoment();
       session.wished.add(id);
       if (target.itemType === 't') session.wishedSongs.set(id, target.id);
     } else {
@@ -71,6 +73,7 @@ async function setSongs(songs, on, message) {
   toast(message);
   await updateLiked(songs.map(({ id, i, title, all }) => ({ id, i, title: String(title || '').slice(0, 200), ...(all ? { all: true } : {}) })), on); // saved for good before anything else
   for (const { id, i, title } of songs) await send({ type: MSG.FEEDBACK, id, kind: on ? 'save' : 'unsave', index: i, track: String(title || '').slice(0, 200) });
+  if (on) noteGoodMoment();
 }
 
 /**
@@ -109,7 +112,7 @@ export async function dislikeAlbum(id) {
   // "Don't show music like this": the album, its artist and what is closely tied to it stop coming. Inside a genre list that holds only for lists
   // of those genres (the genres go along); anywhere else it holds everywhere. The wishlist is not touched: only the heart changes it.
   const feedback = send({ type: MSG.FEEDBACK, id, kind: 'dislike', ...(session.view === 'tags' ? { tags: session.tagKeys } : {}) }).catch(() => undefined);
-  const replacement = requestReplacement();
+  const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
   if (wasPlaying) {
     continueAfterRemoval(nextId);
     if (!nextId) replacement.then((newId) => newId && playAlbum(newId)); // it was the last one: the new album plays when it arrives

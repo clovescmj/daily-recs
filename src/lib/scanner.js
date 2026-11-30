@@ -3,7 +3,7 @@
 import { HttpError, RateLimitedError, fetchText, parseTagLabels, sleep } from './bandcamp.js';
 import { createSourceWeigher, recordSourceRead, scanProgress, unscannedSources } from './taste-profile.js';
 
-export const SCAN_BATCH = 8;
+const SCAN_BATCH = 8;
 const PAUSE_AFTER_RATE_LIMIT_MS = 30 * 60 * 1000;
 const MAX_CONSECUTIVE_FAILURES = 3;
 const POLITE_DELAY_MS = 1200;

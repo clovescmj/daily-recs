@@ -1,8 +1,8 @@
-// The switch between the lists of the day (My tags, Best matches, Surprise me) and the genre picker behind "My tags".
+// The switch between the lists of the day (Tags, Best matches, Surprise me) and the genre picker behind "Tags".
 import { $, alignDropdown, esc } from './dom.js';
 import { CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
 import { session } from './session.js';
-import { createTagPicker, labelOf } from './tag-picker.js';
+import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
 export const VIEW_HELP = {
   tags: 'Albums with the genres you choose.',
@@ -19,7 +19,7 @@ const shownChoice = () => (session.pending ? { view: session.pending.view, keys:
 
 function tagsButtonText(state) {
   const { view, keys } = shownChoice();
-  if (view !== 'tags') return 'My tags';
+  if (view !== 'tags') return 'Tags';
   const labels = keys.map((key) => labelOf(state, key));
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} +${labels.length - 2}` : labels.join(', ');
 }
@@ -43,7 +43,7 @@ export function renderViewSwitch(state, status) {
   if (busy) closeTagsMenu();
 }
 
-export function closeTagsMenu() {
+function closeTagsMenu() {
   document.body.style.minHeight = '';
   $('tags-menu').hidden = true;
   $('view-tags').setAttribute('aria-expanded', 'false');
@@ -64,6 +64,6 @@ export function initViewSwitch(onChoose) {
   $('view-best').addEventListener('click', () => { closeTagsMenu(); onChoose('best'); });
   $('view-surprise').addEventListener('click', () => { closeTagsMenu(); onChoose('surprise'); });
   $('view-tags').addEventListener('click', () => { if ($('tags-menu').hidden) openTagsMenu(); else closeTagsMenu(); });
-  document.addEventListener('click', (event) => { if (!event.target.closest('.tags-picker')) closeTagsMenu(); });
+  document.addEventListener('click', (event) => { if (!clickedInside(event, '.tags-picker')) closeTagsMenu(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeTagsMenu(); $('view-tags').focus(); } });
 }

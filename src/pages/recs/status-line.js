@@ -29,6 +29,7 @@ export function progressParts(status) {
     case PHASE.LIBRARY: return { title: 'Reading your library', detail: '' };
     case PHASE.TASTE: return { title: 'Checking tags', detail: albums };
     case PHASE.RANKING: return { title: 'Ranking candidates', detail: status.candidates ? `${formatNumber(status.candidates)} found` : '' };
+    case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
     case PHASE.PICKING: return { title: `Choosing your ${DAILY_COUNT}`, detail: '' };
     default: return { title: 'Working', detail: '' };
   }
@@ -118,13 +119,19 @@ export function renderStatus(status) {
   session.running = Boolean(status.running);
   box.classList.remove('is-loading');
   if (!(status.error === 'rate_limited' && status.retryAt)) clearInterval(countdownTimer);
-  if (status.running) {
+  // A list was asked for but the worker has not started it yet (it may be busy with something queued before): the box shows at once.
+  const pending = session.pending;
+  const starting = Boolean(pending && !pending.sawRunning && !status.running && status.error !== 'rate_limited');
+  if (status.running || starting) {
     // On the opening screen the day's list is built in the background: nothing to show until the user picks something.
     if (session.landing) { box.hidden = true; return; }
-    const determinate = (status.phase === PHASE.SAMPLING || status.phase === PHASE.TASTE) && status.total;
+    const shown = starting
+      ? { mode: pending.view, phase: PHASE.SAMPLING, tagLabels: pending.keys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) }
+      : status;
+    const determinate = (shown.phase === PHASE.SAMPLING || shown.phase === PHASE.TASTE) && shown.total;
     box.hidden = false;
     box.classList.add('is-loading');
-    paintLoading(box, progressParts(status), determinate ? status : null);
+    paintLoading(box, progressParts(shown), determinate ? shown : null);
     paintWait();
   } else if (status.error === 'not_logged_in') {
     box.hidden = false;
@@ -134,8 +141,8 @@ export function renderStatus(status) {
   } else if (status.error === 'no_seeds') {
     const { scanned, total } = session.state ? scanProgress(session.state) : { scanned: 0, total: 0 };
     box.hidden = false;
-    box.innerHTML = `<strong>None of your albums has ${esc((status.tagLabels || []).join(' + ') || 'this tag')} yet.</strong>
-      <p>${total ? `${formatNumber(scanned)} of ${formatNumber(total)} albums scanned so far. The scan keeps going in the background: try again later, or pick another tag.` : 'Pick another tag.'}</p>`;
+    box.innerHTML = `<strong>No albums found for ${esc((status.tagLabels || []).join(' + ') || 'this tag')}.</strong>
+      <p>${total ? `None of your albums has it (${formatNumber(scanned)} of ${formatNumber(total)} scanned so far) and Bandcamp has nothing under that name. Check the spelling or pick another tag.` : 'Check the spelling or pick another tag.'}</p>`;
   } else if (status.error === 'rate_limited') {
     box.hidden = false;
     box.innerHTML = `<strong>Bandcamp asked us to slow down.</strong><p id="retry-countdown">${status.retryAt ? '' : 'Try again in a few minutes.'}</p>`;

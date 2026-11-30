@@ -79,9 +79,8 @@ export function shuffle(items) {
 // Candidate selection
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
-export function rankedCandidates(state, exclude = {}) {
-  const weigh = createSourceWeigher(state);
+/** What must not be shown: albums seen or voted on, artists already shown, and what the user asked not to see (see `avoid` and `scoped`). */
+function exclusions(state, exclude = {}) {
   // `exclude` ({ ids, artists }): albums already in the list being extended, so the new one is really new there
   const seen = new Set([...state.shown, ...state.dismissed, ...(state.liked || []), ...(state.wishlisted || []), ...savedAlbumIds(state), ...(exclude.ids || [])]);
   const seenArtists = new Set([...(state.shownArtists || []), ...(exclude.artists || [])]);
@@ -95,11 +94,40 @@ export function rankedCandidates(state, exclude = {}) {
     seen.add(id);
     forget(entry);
   }
+  return { seen, seenArtists, avoided };
+}
+
+/** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
+export function rankedCandidates(state, exclude = {}) {
+  const weigh = createSourceWeigher(state);
+  const { seen, seenArtists, avoided } = exclusions(state, exclude);
   return Object.values(state.pool)
-    .filter((c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !isOwned(c, state.owned))
+    .filter((c) => !c.discover && !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !isOwned(c, state.owned))
     .map((candidate) => ({ candidate, points: score(candidate, state, weigh) }))
     .sort((a, b) => b.points - a.points)
     .map(({ candidate }) => candidate);
+}
+
+/**
+ * The albums of the discover page that may be shown in a genre list: the same rules as the other lists (nothing owned, seen or hidden,
+ * one album per artist), `count` of them at most. Each tag's albums are taken in turn, so no tag takes over. `found` is { tag: [candidates] }.
+ */
+export function pickDiscover(state, found, keys, count, exclude = {}) {
+  const { seen, seenArtists, avoided } = exclusions(state, { ...exclude, keys });
+  const queues = Object.values(found).map((items) => shuffle([...items]));
+  const artists = new Set();
+  const picks = [];
+  const usable = (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !artists.has(c.artistId) && !isOwned(c, state.owned);
+  while (picks.length < count && queues.some((queue) => queue.length)) {
+    for (const queue of queues) {
+      while (queue.length && !usable(queue[0])) queue.shift();
+      const next = queue.shift();
+      if (!next || picks.length >= count) continue;
+      artists.add(next.artistId);
+      picks.push(next);
+    }
+  }
+  return picks;
 }
 
 /** The genre an album is filed under: its first tag that says something (not "electronic"), or '' when its tags are not known. */

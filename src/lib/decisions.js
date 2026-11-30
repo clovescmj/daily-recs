@@ -5,7 +5,7 @@ export const MAX_DECISIONS = 1000;
 const KINDS = Object.freeze({ dislike: 'hide', undislike: 'unhide', wish: 'wish', unwish: 'unwish', save: 'save' });
 
 /** What is known about an album at the moment of a decision: how much evidence there was for it, and where it came from. */
-export function describeCandidate(candidate, fit = null) {
+function describeCandidate(candidate, fit = null) {
   const srcs = (candidate && candidate.srcs) || {};
   const fans = Object.values(srcs).filter((n) => Number.isFinite(n));
   return {

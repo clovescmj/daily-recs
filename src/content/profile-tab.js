@@ -8,6 +8,13 @@
   const EXTENSION_ORIGIN = new URL(chrome.runtime.getURL('')).origin;
   const WISHLIST_OP_MESSAGE = 'wishlist-op';           // keep in sync with MSG.WISHLIST_OP (src/lib/messages.js)
   const OPS = ['add', 'remove'];
+  // The request for a review in the store: one text, one action and one link, for the notice that comes after some days of use and for the line at the
+  // bottom of the window of what's new. Opening the link in either one answers the request (it never comes back).
+  const REVIEW_TEXT = 'Enjoying Daily Recs?';
+  const REVIEW_ACTION = 'Leave a review';
+  // The store's own ID, not chrome.runtime.id: a copy loaded from a folder or installed from the zip has another ID, and its link would lead to a page that does not exist.
+  const STORE_ID = 'fefclbgoafhlnelkmbhcjbafoimgnako';
+  const reviewUrl = () => `https://chromewebstore.google.com/detail/${STORE_ID}/reviews`;
   const MAX_TOAST_LENGTH = 200;
   const TOAST_MS = 4500;
   const REINJECT_DELAY_MS = 150;
@@ -140,7 +147,8 @@
       case 'notice':
         if (message.kind === 'reload') showReloadNotice();
         else if (message.kind === 'newday') showNewDayNotice();
-        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200));
+        else if (message.kind === 'review') showReviewNotice();
+        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
         break;
       case 'toast':
         if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH));
@@ -266,24 +274,45 @@
   let reloadNeeded = false;     // the extension was updated under this tab: its notice replaces the others
 
   /**
-   * There is news in this version: a line with a button for the What's new page and a close icon. Closing it, or opening the page, marks the
-   * block as seen (it is not shown again until there is a new one) and takes the dot off the toolbar icon.
+   * There is news in this version: a modal with the title and the items of the newest block of What's new, and an X. Closing it (X, Escape, the veil) marks the block as seen (it is not shown again until there is a new one) and
+   * takes the dot off the toolbar icon.
    */
-  function showNewsNotice(key) {
-    if (reloadNeeded) return;   // the page needs a reload first: the notice of news comes back with the new code, if it was not seen
+  function showNewsNotice(key, title, items) {
+    const [version, ...rest] = title.split(' · ');   // "1.6 · Tags reach beyond your collection": the number and the name of the release
+    const name = rest.join(' · ');
+    if (reloadNeeded) return;   // the page needs a reload first: the news come back with the new code, if they were not seen
     const markSeen = () => chrome.storage.local.set({ newsSeen: key }).then(() => chrome.storage.local.remove('whatsNew')).catch(() => {});
-    DRNotice.show({
+    DRNotice.modal({
       id: 'news',
-      text: 'Daily Recs was updated',
+      title: "What's new",
+      caption: `Version ${version}`,
+      subtitle: name,
+      items,
+      rate: chrome.runtime && chrome.runtime.id
+        ? { text: REVIEW_TEXT, label: REVIEW_ACTION, url: reviewUrl(), onClick: () => sendCommand('reviewAnswer', 'accepted') }
+        : null,
+      onClose: markSeen,
+    });
+  }
+
+  /**
+   * A request for a review in the store (the page decides when: a few days of use and a good moment). The button opens the reviews of the
+   * extension and the request never comes back; the X closes it, and it may come back once, much later. The page is told which one it was.
+   */
+  function showReviewNotice() {
+    if (reloadNeeded || !chrome.runtime || !chrome.runtime.id) return;
+    DRNotice.show({
+      id: 'review',
+      text: REVIEW_TEXT,
       action: {
-        label: "See what's new",
+        label: REVIEW_ACTION,
         onClick: () => {
-          markSeen();
-          chrome.runtime.sendMessage({ type: 'open-whats-new' }).catch(() => {});
-          DRNotice.hide('news');
+          window.open(reviewUrl(), '_blank', 'noopener');
+          sendCommand('reviewAnswer', 'accepted');
+          DRNotice.hide('review');
         },
       },
-      onClose: markSeen,
+      onClose: () => sendCommand('reviewAnswer', 'dismissed'),
     });
   }
 
@@ -292,7 +321,6 @@
     if (applyingUpdate) return;
     reloadNeeded = true;
     DRNotice.hide('update');
-    DRNotice.hide('news');   // (both say that Daily Recs was updated: only the one that asks for the reload stays)
     DRNotice.show({
       id: 'reload',
       text: 'Daily Recs was updated. Reload this page to keep using it.',

@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   HttpError, NotLoggedInError, RateLimitedError, fetchText, getFan, loadLibrary, parseRecommendations, parseTracks,
-  toHttpsUrl, toMediaUrl, toNumericId, decodeHtmlEntities, featuredSong,
+  toHttpsUrl, toMediaUrl, toNumericId, decodeHtmlEntities, featuredSong, fetchDiscover, parseDiscover, typedTagKey, isTagKey,
 } from '../src/lib/bandcamp.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
 
@@ -272,5 +272,60 @@ describe('the song of a card', () => {
   test('null when nothing streams, or the page has no tracks', () => {
     assert.equal(featuredSong(page({ trackinfo: [{ title: 'x', track_id: 1 }] })), null);
     assert.equal(featuredSong('<html></html>'), null);
+  });
+});
+
+describe("Bandcamp's discover page", () => {
+  const item = (n, extra = {}) => ({
+    itemId: 1000 + n, itemType: 'a', title: `Album ${n}`, itemUrl: `https://band${n}.bandcamp.com/album/album-${n}?from=discover_page`,
+    bandId: 2000 + n, bandName: `Band ${n}`, primaryImage: { imageId: 3000 + n }, ...extra,
+  });
+
+  test('an album becomes a candidate marked as discover, with its address cleaned and its cover from Bandcamp', () => {
+    const [album] = parseDiscover({ results: [item(1)] }, 'ebm');
+    assert.deepEqual(album, {
+      id: '1001', title: 'Album 1', artist: 'Band 1', artistId: '2001', url: 'https://band1.bandcamp.com/album/album-1',
+      art: 'https://f4.bcbits.com/img/a3001_2.jpg', fans: 0, srcs: {}, discover: true, discoverTag: 'ebm',
+    });
+  });
+
+  test('what is not an album, has no usable id or address, or is by "various artists" is left out', () => {
+    const results = [item(1, { itemType: 't' }), item(2, { itemId: 'x1' }), item(3, { itemUrl: 'http://a.example/x' }), item(4, { bandName: 'Various Artists' }), item(5, { bandId: null }), item(6)];
+    assert.deepEqual(parseDiscover({ results }, 'ebm').map((album) => album.id), ['1006']);
+    assert.deepEqual(parseDiscover({ nothing: true }, 'ebm'), []);
+    assert.deepEqual(parseDiscover(null, 'ebm'), []);
+  });
+
+  test('asks for the tag with a POST, one of the two slices at random, and returns the albums', async () => {
+    const seen = [];
+    const fetchFn = async (url, init) => { seen.push({ url, body: JSON.parse(init.body), method: init.method }); return response(200, JSON.stringify({ results: [item(1)] })); };
+    const albums = await fetchDiscover(fetchFn, 'post-punk', { random: () => 0.9 });
+    assert.equal(albums.length, 1);
+    assert.equal(seen[0].method, 'POST');
+    assert.equal(seen[0].url, 'https://bandcamp.com/api/discover/1/discover_web');
+    assert.deepEqual(seen[0].body.tag_norm_names, ['post-punk']);
+    assert.equal(seen[0].body.slice, 'new');
+    await fetchDiscover(fetchFn, 'post-punk', { random: () => 0 });
+    assert.equal(seen[1].body.slice, 'top');
+  });
+
+  test('an answer that is an error (or not a list) throws, so the section can say it is unavailable', async () => {
+    const fetchFn = async () => response(200, JSON.stringify({ __api_special__: 'exception', error_type: 'x' }));
+    await assert.rejects(() => fetchDiscover(fetchFn, 'ebm'));
+    await assert.rejects(() => fetchDiscover(async () => response(404), 'ebm', { retries: 0 }), HttpError);
+  });
+});
+
+describe('typed tags', () => {
+  test('a typed tag becomes a key that can always be searched', () => {
+    assert.equal(typedTagKey('Post-Punk'), 'postpunk');
+    assert.equal(typedTagKey(' R&B '), 'r&b');
+    assert.equal(typedTagKey('hip-hop/rap'), 'hiphoprap');
+    assert.equal(typedTagKey('x'.repeat(60)).length, 40);
+    for (const text of ['Post-Punk', 'R&B', 'hip-hop/rap', "rock 'n' roll", 'drum+bass', 'forró', '日本語']) assert.ok(isTagKey(typedTagKey(text)), text);
+  });
+
+  test('what is not a key is refused', () => {
+    for (const value of ['', 'a b', 'a/b', '<b>', 'x'.repeat(41), 5, null, undefined]) assert.equal(isTagKey(value), false, String(value));
   });
 });

@@ -18,7 +18,7 @@ New music every day, built from your own taste. Never shows what you already own
 > Daily Recs adds a "daily recs" tab to your own Bandcamp profile with a new list of up to 50 songs every day, and more load in the background while you listen. It starts from the albums you own and have in your wishlist, follows what other fans of those albums also own, and shows only albums you don't have, from artists you don't have, that share a genre with your taste, with no repeats.
 >
 > • Best matches: the albums that the most fans of your albums also own.
-> • My tags: albums with the genres you pick.
+> • Tags: albums with the genres you pick.
 > • Surprise me: albums from deeper in the same ranking, further from what you own. It never repeats Best matches.
 > • The heart adds the song to your Bandcamp wishlist. The + adds it to Liked Songs, a list that stays in your browser and can be exported to a CSV file. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.

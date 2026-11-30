@@ -39,7 +39,7 @@ export const emptyState = () => ({
   sourceLikes: {},       // hashed source url -> likes that came from it
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
-  tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys] }: lists built around the user's own genres
+  tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres (discover: albums of Bandcamp's discover page, added when the user's own were few)
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
   wishQueue: [],         // wishlist operations waiting for the profile tab: [{ op, id, bandId }]
@@ -123,7 +123,7 @@ export function dequeueWishlistOp(state, id) {
 export const tagListKey = (keys) => [...new Set(keys)].sort().join('+');
 
 /** Lists built today: [{ kind, key, list }]. */
-export function todaysLists(state, today = todayKey()) {
+function todaysLists(state, today = todayKey()) {
   const lists = [];
   if (state.today && state.today.date === today) lists.push({ kind: 'best', key: 'best', list: state.today });
   if (state.surprise && state.surprise.date === today) lists.push({ kind: 'surprise', key: 'surprise', list: state.surprise });
@@ -153,7 +153,7 @@ export function hiddenIn(state, id, list) {
 }
 
 /** Album ids on any of today's lists (their cards need the candidate data kept in the pool). */
-export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => list.ids);
+export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => [...list.ids, ...(list.discover || [])]);
 
 /**
  * What was played on earlier days never comes back (nor do the artists); what was only shown, and not played, may come back.

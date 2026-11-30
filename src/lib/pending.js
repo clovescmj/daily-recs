@@ -1,4 +1,4 @@
-// A list the user asked for (My tags, Best matches or Surprise me) is "pending" until the run that builds it ends.
+// A list the user asked for (Tags, Best matches or Surprise me) is "pending" until the run that builds it ends.
 
 /**
  * What to do with a pending list after the state or the run status changed:

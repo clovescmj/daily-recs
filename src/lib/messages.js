@@ -1,6 +1,6 @@
 // Message protocol between the extension's pages / content script and the service worker.
 // Every message is validated and normalised here before it is acted upon (the sender is checked in the service worker).
-import { toNumericId } from './bandcamp.js';
+import { isTagKey, toNumericId } from './bandcamp.js';
 
 export const MSG = Object.freeze({
   REFRESH: 'refresh',
@@ -10,6 +10,7 @@ export const MSG = Object.freeze({
   WISHLIST_DONE: 'wishlist-done',
   MARK_PLAYED: 'mark-played',        // a song of this album played for a few seconds (the album is kept out of the next days' lists)
   EXTEND_LIST: 'extend-list',        // more albums at the end of a list: one when the user hides one, 50 at a time for the radio
+  MORE_DISCOVER: 'more-discover',    // "Load more albums" under the discovery section of a genre list
   COLOR_SCHEME: 'color-scheme',      // { dark } reported by a page, to pick the toolbar icon that suits the theme
   OPEN_MAIN: 'open-main',            // open the daily recs tab (asks to sign in first when needed)
   OPEN_WHATS_NEW: 'open-whats-new',  // the profile tab asks to open the What's new page
@@ -18,28 +19,49 @@ export const MSG = Object.freeze({
 
 });
 
-export const FEEDBACK_KINDS = Object.freeze(['like', 'unlike', 'dislike', 'undislike', 'wish', 'unwish', 'save', 'unsave']);
-export const WISHLIST_OPS = Object.freeze(['add', 'remove']);
-export const WISHLIST_ITEM_TYPES = Object.freeze(['a', 't']);   // an album, or a song (a track of an album)
+const FEEDBACK_KINDS = Object.freeze(['like', 'unlike', 'dislike', 'undislike', 'wish', 'unwish', 'save', 'unsave']);
+const WISHLIST_OPS = Object.freeze(['add', 'remove']);
+const WISHLIST_ITEM_TYPES = Object.freeze(['a', 't']);   // an album, or a song (a track of an album)
 export const MAX_FILL_SONGS = 20;    // cards asked for at a time
-export const MAX_EXTEND_COUNT = 60;   // albums asked for at once at the end of a list (the radio asks for 50)
+const MAX_EXTEND_COUNT = 60;   // albums asked for at once at the end of a list (the radio asks for 50)
+const MAX_LABEL_LENGTH = 40;   // the text typed for a tag
 
 /** Returns the normalised message, or null if it isn't a well-formed message of ours. */
+/** The tags of a message: only valid keys, five at most. */
+const cleanTags = (tags) => (Array.isArray(tags) ? tags.filter(isTagKey).slice(0, 5) : []);
+
+/** The text typed for some of the tags ({ key: text }): only for tags of the message, as short plain text. Nothing when there is none. */
+function cleanLabels(labels, tags) {
+  if (!labels || typeof labels !== 'object' || Array.isArray(labels)) return {};
+  const clean = {};
+  for (const key of tags) {
+    const text = typeof labels[key] === 'string' ? labels[key].replace(/[\u0000-\u001f]/g, ' ').trim().toLowerCase().slice(0, MAX_LABEL_LENGTH) : '';
+    if (text) clean[key] = text;
+  }
+  return clean;
+}
+
 export function parseMessage(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = toNumericId(raw.id);
   switch (raw.type) {
     case MSG.REFRESH:
+    {
+      const tags = cleanTags(raw.tags);
+      const labels = cleanLabels(raw.labels, tags);
       return {
         type: raw.type, force: raw.force === true, mode: ['surprise', 'tags'].includes(raw.mode) ? raw.mode : 'best',
-        tags: Array.isArray(raw.tags) ? raw.tags.filter((tag) => typeof tag === 'string' && /^[\p{L}\p{N}]{1,40}$/u.test(tag)).slice(0, 5) : [],
+        tags, ...(Object.keys(labels).length ? { labels } : {}),
       };
+    }
     case MSG.EXTEND_LIST:
       return {
         type: raw.type, view: ['surprise', 'tags'].includes(raw.view) ? raw.view : 'best',
         count: Number.isInteger(raw.count) && raw.count >= 1 && raw.count <= MAX_EXTEND_COUNT ? raw.count : 1,
-        tags: Array.isArray(raw.tags) ? raw.tags.filter((tag) => typeof tag === 'string' && /^[\p{L}\p{N}]{1,40}$/u.test(tag)).slice(0, 5) : [],
+        tags: cleanTags(raw.tags),
       };
+    case MSG.MORE_DISCOVER:
+      return { type: raw.type, tags: cleanTags(raw.tags) };
     case MSG.COLOR_SCHEME:
       return { type: raw.type, dark: raw.dark === true };
     case MSG.OPEN_MAIN:
@@ -54,7 +76,7 @@ export function parseMessage(raw) {
     {
       if (!id || !FEEDBACK_KINDS.includes(raw.kind)) return null;
       // a dislike made inside a genre list says which genres were selected: it is then scoped to them
-      const tags = Array.isArray(raw.tags) ? raw.tags.filter((tag) => typeof tag === 'string' && /^[\p{L}\p{N}]{1,40}$/u.test(tag)).slice(0, 5) : [];
+      const tags = cleanTags(raw.tags);
       if (raw.kind === 'save' || raw.kind === 'unsave') { // the Liked list holds tracks: which one of the album
         const index = Number.isInteger(raw.index) && raw.index >= 0 && raw.index < 1000 ? raw.index : -1;
         const track = typeof raw.track === 'string' ? raw.track.replace(/[\u0000-\u001f]/g, ' ').slice(0, 200) : '';

@@ -5,13 +5,17 @@ import { runCommand } from './commands.js';
 import { loadState, loadStatus, pickedToday, savePicked, send, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
 import { initPlayer, playAlbum, togglePlay } from './player.js';
+import { needsDiscover } from '../../lib/recommender.js';
 import { listFor, render } from './render.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
 import { initNewDay } from './new-day.js';
+import { typedLabels } from './tag-picker.js';
 import { showNewsIfNew } from './notices.js';
+import { noteUse } from './review.js';
 import { pendingOutcome } from '../../lib/pending.js';
 import { $ } from './dom.js';
+import { toast } from './toast.js';
 import { initViewSwitch } from './views.js';
 import { dislikeAlbum, saveAlbumSong, setWish, undoDislike } from './wishlist-actions.js';
 
@@ -40,15 +44,17 @@ async function refreshView() {
 async function chooseView(view, keys = []) {
   await savePicked(view, keys);   // reopening the tab today brings this list back
   const state = await loadState();
-  if (listFor(state, view, keys)) {
+  const list = listFor(state, view, keys);
+  if (list) {
     session.view = view;
     session.tagKeys = keys;
     await refreshView();
+    if (view === 'tags' && needsDiscover(list)) await send({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) }); // adds the discovery section the list lacks
     return;
   }
   session.pending = { view, keys, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
-  await send({ type: MSG.REFRESH, mode: view, tags: keys });
+  await send({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
@@ -77,6 +83,23 @@ function onGridClick(event) {
   }
 }
 
+/** "Load more albums" under the discovery section: asks for the next batch, and the cards arrive through the storage change. */
+async function loadMoreDiscover() {
+  const button = $('discover-more');
+  if (button.disabled) return;
+  button.disabled = true;
+  button.textContent = 'Loading…';
+  try {
+    const reply = await send({ type: MSG.MORE_DISCOVER, tags: session.tagKeys });
+    if (!reply || !reply.ok || !(reply.ids || []).length) toast('No more albums found for now.');
+  } catch {
+    toast("Couldn't load more albums. Try again.");
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Load more albums';
+  }
+}
+
 /** This page only works inside the Bandcamp profile (the player bar and wishlist live there): if it was opened on its own, go there. */
 async function leaveToProfile() {
   document.body.textContent = 'Opening your Bandcamp profile…';
@@ -97,10 +120,13 @@ async function init() {
   initNewDay(chooseView);
   $('play-all').addEventListener('click', () => togglePlay());
   $('album-grid').addEventListener('click', onGridClick);
+  $('discover-grid').addEventListener('click', onGridClick);
+  $('discover-more').addEventListener('click', loadMoreDiscover);
 
   initPlayer();
   listenToHost(runCommand);
   showNewsIfNew();
+  noteUse();
 
   const picked = await pickedToday();
   if (picked) { session.view = picked.view; session.tagKeys = picked.tags; } // the first drawing is already the list of today's choice

@@ -1,7 +1,9 @@
 // Draws the page from the stored state and the run status.
 import { hiddenIn, tagListKey, todayKey } from '../../lib/state.js';
+import { emptyCollectionCase } from '../../lib/taste-profile.js';
 import { cardHtml, findCard, paintDislike, paintSave, paintWish } from './cards.js';
-import { $ } from './dom.js';
+import { $, esc, formatNumber } from './dom.js';
+import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
 import { emit, maintainRadio, markPlaying } from './player.js';
 import { fillMissingSongs } from './songs.js';
 import { session } from './session.js';
@@ -10,9 +12,10 @@ import { renderViewSwitch } from './views.js';
 import { flushWishlistQueue } from './wishlist-actions.js';
 
 let renderedKey = '';   // signature of the album list currently in the grid
+let discoverKey = '';   // ...and in the discover grid
 
 const SKELETON_ROWS = 2;
-const skeletonCard = (index) => `<div class="skeleton" style="--i:${index}" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-line wide"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>`;
+const skeletonCard = (index) => `<div class="skeleton" style="--dr-index:${index}" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-line wide"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>`;
 
 /** As many placeholders as fill whole rows of the grid, whatever the width of the window (no half-empty last row). */
 function skeletonCount() {
@@ -29,9 +32,24 @@ function setSkeleton() {
 }
 addEventListener('resize', () => { if (renderedKey.startsWith('skeleton')) setSkeleton(); }); // a narrower or wider window: whole rows again
 
-function setEmpty(message) {
-  $('album-grid').innerHTML = message ? `<div class="empty-state">${message}</div>` : '';
+/** `note`: the message is a note above the section that follows (a box with an icon), not the whole page of a list that came out empty. */
+function setEmpty(message, { note = false, aside = '' } = {}) {
+  $('album-grid').innerHTML = !message ? ''
+    : note ? `<div class="status-box status-box--icon">${INFO_NOTE_ICON}<strong>${message}</strong>${aside ? `<span class="note-aside">${esc(aside)}</span>` : ''}</div>`
+      : `<div class="empty-state">${message}</div>`;
   renderedKey = '';
+}
+
+/**
+ * The note of a genre list whose section of the collection came out empty (the discover section below it still shows). Two cases: the user has
+ * albums of the tag but nothing new came out of them, or none of the albums read so far has it (then, while the scan goes on, how far it is).
+ */
+function collectionNote(state, list) {
+  const keys = list.tags || [];
+  const genres = esc(keys.map((key) => (state.tagLabels || {})[key] || key).join(' + '));
+  const { hasAlbums, scanning, scanned, total } = emptyCollectionCase(state, keys);
+  if (hasAlbums) return { message: `Nothing new for ${genres} in your collection yet` };
+  return { message: `None of your albums has ${genres}${scanning ? ' yet' : ''}`, aside: scanning ? `${formatNumber(scanned)} of ${formatNumber(total)} scanned` : '' };
 }
 
 const isFromToday = (list) => Boolean(list && list.date === todayKey());
@@ -45,41 +63,27 @@ export function listFor(state, view, keys = [], { anyDay = false } = {}) {
 
 /** The list on screen. */
 // (after midnight the list on screen stays until the user asks for the new ones: nothing is taken away from under the music)
-export const currentList = (state) => {
+const currentList = (state) => {
   const anyDay = session.newDay;
   return listFor(state, session.view, session.tagKeys, { anyDay }) || (session.view === 'best' || session.fresh ? null : listFor(state, 'best', [], { anyDay }));
 };
 
 /** Albums of the current list that should be on the page: not hidden (unless hidden during this visit). */
-function visibleAlbumIds(state, list) {
-  return list.ids.filter((id) => !hiddenIn(state, id, list) || session.dislikedThisVisit.has(id));
+function visibleAlbumIds(state, list, ids = list.ids) {
+  return ids.filter((id) => state.pool[id] && (!hiddenIn(state, id, list) || session.dislikedThisVisit.has(id)));
 }
 
 /** The + of a card: the song of the card is in Liked Songs (an album without a known song: a song of it was added whole). */
 const cardSaved = (album) => (album.song ? session.saved.has(`${album.id}:${album.song.i}`) : session.savedAlbums.has(album.id));
 
-function renderGrid(state, status) {
-  const list = currentList(state);
-  const ids = list ? visibleAlbumIds(state, list) : [];
-  session.hasList = Boolean(list) && list.ids.some((id) => !hiddenIn(state, id, list));
-  session.wished = new Set(state ? state.wishlisted || [] : []);
-  session.wishedSongs = new Map(Object.entries((state && state.wishlistedSongs) || {}));
-  session.saved = new Set((state ? state.saved || [] : []).map((entry) => `${entry.id}:${entry.i}`)); // the Liked list: tracks
-  session.savedAlbums = new Set((state ? state.saved || [] : []).filter((entry) => entry.all).map((entry) => entry.id));
-
-  if (list) session.fresh = false;
-  if (!list && (status.running || session.pending) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
-  if (!list) { setEmpty(status.error ? '' : 'Getting your recommendations ready…'); return; }
-  if (!ids.length) { setEmpty('Nothing new for now. Come back tomorrow.'); return; }
-
-  // Rebuild the cards only when the list itself changed; otherwise just sync the wishlist / dislike controls.
+/** Draws `ids` as cards in `grid`, rebuilding them only when the list changed (otherwise only the controls are synced). `known` is the signature last drawn. */
+function paintCards(grid, ids, state, known) {
   // (the key says which cards know their song: they are drawn again when it arrives)
   const key = ids.map((id) => { const song = state.pool[id].song; return song === undefined || (song && song.url === undefined) ? id : `${id}s`; }).join(',');
-  if (key !== renderedKey) {
-    $('album-grid').innerHTML = ids.map((id) => cardHtml(state.pool[id], {
+  if (key !== known) {
+    grid.innerHTML = ids.map((id) => cardHtml(state.pool[id], {
       wished: session.wished.has(id), saved: cardSaved(state.pool[id]), disliked: session.dislikedThisVisit.has(id),
     })).join('');
-    renderedKey = key;
   } else {
     for (const id of ids) {
       const card = findCard(id);
@@ -89,6 +93,47 @@ function renderGrid(state, status) {
       paintDislike(card, session.dislikedThisVisit.has(id));
     }
   }
+  return key;
+}
+
+/** The section of albums from Bandcamp's discover page (genre lists that came out short). It is not shown when the list has none to ask for. */
+function renderDiscover(state, list) {
+  const wanted = Boolean(list && list.discover);
+  $('collection-title').hidden = !wanted;
+  $('discover').hidden = !wanted;
+  if (!wanted) { discoverKey = ''; $('discover-grid').innerHTML = ''; return; }
+  const ids = visibleAlbumIds(state, list, list.discover);
+  if (!$('collection-icon').firstChild) { $('collection-icon').innerHTML = COLLECTION_SECTION_ICON; $('discover-icon').innerHTML = DISCOVER_SECTION_ICON; }
+  $('discover-more').hidden = list.discoverDone === true || Boolean(list.discoverFailed) || !list.discover.length;   // (nothing more to load, or nothing to start from)
+  if (!ids.length) {
+    $('discover-grid').innerHTML = `<div class="empty-state">${list.discoverFailed ? "Bandcamp Discover isn't available right now." : 'Nothing new on Bandcamp Discover for this genre.'}</div>`;
+    discoverKey = '';
+    return;
+  }
+  discoverKey = paintCards($('discover-grid'), ids, state, discoverKey);
+}
+
+function renderGrid(state, status) {
+  const list = currentList(state);
+  const ids = list ? visibleAlbumIds(state, list) : [];
+  session.hasList = Boolean(list) && [...list.ids, ...(list.discover || [])].some((id) => !hiddenIn(state, id, list));
+  session.wished = new Set(state ? state.wishlisted || [] : []);
+  session.wishedSongs = new Map(Object.entries((state && state.wishlistedSongs) || {}));
+  session.saved = new Set((state ? state.saved || [] : []).map((entry) => `${entry.id}:${entry.i}`)); // the Liked list: tracks
+  session.savedAlbums = new Set((state ? state.saved || [] : []).filter((entry) => entry.all).map((entry) => entry.id));
+
+  if (list) session.fresh = false;
+  renderDiscover(state, list);
+  if (!list && (status.running || session.pending) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
+  if (!list) { setEmpty(status.error ? '' : 'Getting your recommendations ready…'); return; }
+  if (!ids.length) {
+    // a genre list with a discover section: the section says what was not found, the other one still shows
+    if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); }
+    else setEmpty('Nothing new for now. Come back tomorrow.');
+    return;
+  }
+
+  renderedKey = paintCards($('album-grid'), ids, state, renderedKey);
   markPlaying();
 }
 

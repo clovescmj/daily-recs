@@ -6,9 +6,9 @@ export const PROJECT_NAME = 'Daily Recs';
  * The store accepts the extension id alone and redirects to the full address, and an extension installed from the
  * store has the store's id as `chrome.runtime.id`, so nothing needs to be configured. (Unpacked copies get a 404.)
  */
-export const storeUrl = (extensionId, tab = '') => `https://chromewebstore.google.com/detail/${extensionId}${tab ? `/${tab}` : ''}`;
+const storeUrl = (extensionId, tab = '') => `https://chromewebstore.google.com/detail/${extensionId}${tab ? `/${tab}` : ''}`;
 
-export const REPO_URL = 'https://github.com/clovescmj/daily-recs';
+const REPO_URL = 'https://github.com/clovescmj/daily-recs';
 
 /** "Report a bug": a new GitHub issue with the version and browser already filled in (nothing personal). */
 export function reportBugUrl(version, userAgent = '') {

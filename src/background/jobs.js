@@ -1,7 +1,7 @@
 // Everything that reads or writes the state goes through one queue, so a like clicked during a refresh is never lost.
 // The service worker can be terminated at any time, so nothing here is kept only in memory in a way that matters:
 // the queue and the in-flight map are just coordination for the current worker instance.
-import { applyFeedback, extendList, extendListMany, fillSongs, refresh, refreshTags } from '../lib/recommender.js';
+import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
 import { scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { dequeueWishlistOp, emptyState, markPlayed, queueWishlistOp } from '../lib/state.js';
@@ -81,13 +81,13 @@ export async function retryAfterRateLimit() {
 const inFlight = new Map();
 
 /** Identical refresh requests share one run; different ones (e.g. forced + surprise) run one after the other. */
-export function runRefresh({ force = false, mode = 'best', tags = [] } = {}) {
+export function runRefresh({ force = false, mode = 'best', tags = [], labels = {} } = {}) {
   const key = `${force}:${mode}:${tags.join('+')}`;
   if (inFlight.has(key)) return inFlight.get(key);
   const job = enqueue(async () => {
     if (await isCoolingDown()) return;
     await syncNow();
-    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, force });
+    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force });
     else await refresh({ fetch: (...args) => fetch(...args), store, force, mode });
     await planRetry();
   }).finally(() => inFlight.delete(key));
@@ -112,6 +112,12 @@ export const runExtend = ({ view, tags, count = 1 }) => enqueue(async () => {
   if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
   const id = await extendList({ fetch: fetchFn, store, view, tags });
   return id ? [id] : [];
+});
+
+/** More albums for the discovery section of a genre list ("Load more albums"). Resolves with the ids that were added. */
+export const runMoreDiscover = ({ tags }) => enqueue(async () => {
+  if (await isCoolingDown()) return [];
+  return moreDiscover({ fetch: (...args) => fetch(...args), store, tags });
 });
 
 /** The song of some cards that do not have one (a list made by an older version): their pages are read, at a polite pace. */

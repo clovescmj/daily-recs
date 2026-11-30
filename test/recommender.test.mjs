@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { refresh, refreshTags, extendList, applyFeedback, fillSongs, PHASE } from '../src/lib/recommender.js';
+import { refresh, refreshTags, extendList, applyFeedback, fillSongs, discoverTags, needsDiscover, moreDiscover, PHASE } from '../src/lib/recommender.js';
+import { rankedCandidates } from '../src/lib/ranking.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import { DAILY_COUNT, markPlayed } from '../src/lib/state.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
@@ -265,13 +266,10 @@ describe('lists built around genres the user picked', () => {
     assert.ok(ids.every((id) => candidateIndex(state, id) % 4 === 0), 'albums with the genre only as their 5th tag stay out');
   });
 
-  test('a genre that is too broad (electronic, rock, ambient...) is ignored: no list for it, and it does not count in a list with others', async () => {
-    const { store, runTags } = await setupTags();
-    const only = await runTags({ tags: ['electronic'] });
-    assert.deepEqual(only.tagLists, {}, 'nothing to build');
+  test('a broad genre (electronic, rock...) typed by the user is searched like any other: it is not dropped', async () => {
+    const { runTags } = await setupTags();
     const mixed = await runTags({ tags: ['rock', 'metal'] });
-    assert.deepEqual(Object.keys(mixed.tagLists), ['metal'], 'only the specific one is kept');
-    assert.equal(store.getStatus().error, undefined);
+    assert.deepEqual(Object.keys(mixed.tagLists), ['metal+rock'], 'both are kept');
   });
 
   test('a song in the Liked list counts as one of the user\'s own albums of its genre: a list can start from it', async () => {
@@ -290,6 +288,242 @@ describe('lists built around genres the user picked', () => {
     assert.equal(state.tagLists.metal, undefined);
     assert.equal(store.getStatus().error, 'no_seeds');
     assert.deepEqual(store.getStatus().tagLabels, ['metal']);
+  });
+
+  describe('albums from Bandcamp discovery', () => {
+    const album = (n, extra = {}) => ({ id: 7000000 + n, artistId: 7100000 + n, title: `Found ${n}`, artist: `Found Artist ${n}`, url: `https://found${n}.bandcamp.com/album/found-${n}`, ...extra });
+    const found = Array.from({ length: 30 }, (_, n) => album(n));
+    const discoverCalls = (fake) => fake.calls.filter((c) => /discover_web/.test(c.url));
+    const noMetal = { ...metalOptions, sourceTags: () => ['pop'] };   // none of the user's albums has the genre
+
+    test('a list with fewer than 20 albums of the user\'s own gets a second section: up to 20 albums from discovery, nothing owned, one per artist', async () => {
+      const few = { ...metalOptions, sourceTags: (n) => (n % 4 === 0 ? ['metal'] : ['pop']), candidateTags: (i) => (i % 80 === 0 ? ['metal'] : ['pop']) };
+      const own = createFakeBandcamp(few).collection[0];                          // (the fake always builds the same library)
+      const list = [
+        album(1, { id: Number(own.tralbum_id), artistId: 1 }),                    // the user owns this album
+        album(2, { artistId: Number(own.band_id) }),                              // ...and this artist
+        album(3), album(4, { artistId: 7100003 }),                                // two albums of one artist: one is left
+        ...found.slice(5),
+      ];
+      const { store, runTags } = await setupTags({ ...few, discover: () => list });
+      const state = await runTags();
+      const section = state.tagLists.metal.discover;
+      assert.equal(section.length, 20);
+      assert.equal(new Set(section).size, 20);
+      assert.equal(new Set(artistsOf(state, section)).size, 20, 'one album per artist');
+      assert.ok(!section.includes(String(own.tralbum_id)) && !section.includes('7000002'), 'nothing the user owns');
+      assert.ok(!(section.includes('7000003') && section.includes('7000004')), 'two albums of one artist are never both there');
+      assert.ok(section.every((id) => state.pool[id] && state.pool[id].discover === true), 'their cards are in the pool');
+      assert.ok(state.tagLists.metal.ids.length < 20);
+      assert.equal(state.tagLists.metal.discoverFailed, undefined);
+      assert.equal(store.getStatus().error, undefined);
+    });
+
+    test('with none of the user\'s albums of the genre the list is empty, and the discovery section is still there', async () => {
+      const { store, runTags } = await setupTags({ ...noMetal, discover: () => found });
+      const state = await runTags();
+      assert.deepEqual(state.tagLists.metal.ids, []);
+      assert.equal(state.tagLists.metal.discover.length, 20);
+      assert.equal(store.getStatus().error, undefined, 'not an error: the page says nothing was found in the collection');
+      assert.equal(store.getStatus().running, false);
+    });
+
+    test('nothing in the collection and nothing on discovery: no list, and the same reason as before', async () => {
+      const { store, runTags } = await setupTags({ ...noMetal, discover: () => [] });
+      const state = await runTags();
+      assert.equal(state.tagLists.metal, undefined);
+      assert.equal(store.getStatus().error, 'no_seeds');
+    });
+
+    test('when discovery does not answer the list of the user\'s own is kept, and says discovery failed', async () => {
+      const ctx = await setupTags({ ...metalOptions, libraryCount: 120, sourceTags: (n) => (n % 4 === 0 ? ['metal'] : ['pop']), candidateTags: (i) => (i % 80 === 0 ? ['metal'] : ['pop']), discover: () => found });
+      ctx.fake.failures.push({ match: /discover_web/, status: 500 });
+      const state = await ctx.runTags();
+      assert.ok(Array.isArray(state.tagLists.metal.ids), 'the list is saved, whatever it holds');
+      assert.deepEqual(state.tagLists.metal.discover, []);
+      assert.equal(state.tagLists.metal.discoverFailed, true);
+      assert.equal(ctx.store.getStatus().error, undefined);
+    });
+
+    test('when discovery does not answer and the collection has nothing, the error says so', async () => {
+      const ctx = await setupTags({ ...noMetal, discover: () => found });
+      ctx.fake.failures.push({ match: /discover_web/, status: 500 });
+      const state = await ctx.runTags();
+      assert.equal(state.tagLists.metal, undefined);
+      assert.match(ctx.store.getStatus().error, /discover/i);
+    });
+
+    test('a full list does not ask discovery at all', async () => {
+      const ctx = await setupTags({ ...metalOptions, discover: () => found });
+      const state = await ctx.runTags();
+      assert.ok(state.tagLists.metal.ids.length >= 20);
+      assert.equal(discoverCalls(ctx.fake).length, 0);
+      assert.equal(state.tagLists.metal.discover, undefined);
+    });
+
+    test('with several genres each one is asked for, and each takes its turn in the section', async () => {
+      const byTag = (tag) => Array.from({ length: 15 }, (_, n) => album(tag === 'doom' ? 100 + n : n));
+      const ctx = await setupTags({ ...noMetal, discover: byTag });
+      const state = await ctx.runTags({ tags: ['metal', 'doom'] });
+      const asked = discoverCalls(ctx.fake).map((c) => JSON.parse(c.body).tag_norm_names[0]).sort();
+      assert.deepEqual(asked, ['doom', 'metal'], 'one request for each');
+      const section = state.tagLists['doom+metal'].discover;
+      assert.equal(section.length, 20);
+      assert.ok(section.some((id) => Number(id) < 7000100) && section.some((id) => Number(id) >= 7000100), 'both genres are in it');
+    });
+
+    test('a tag the user typed is asked for the way Bandcamp spells it ("post-punk"), and also as the key ("postpunk")', async () => {
+      const ctx = await setupTags({ ...noMetal, discover: () => found });
+      await ctx.runTags({ tags: ['postpunk'], labels: { postpunk: 'post punk' } });
+      const asked = discoverCalls(ctx.fake).map((c) => JSON.parse(c.body).tag_norm_names[0]).sort();
+      assert.deepEqual(asked, ['post-punk', 'postpunk']);
+    });
+
+    test('the typed text is kept as the name of the tag, unless one of the user\'s albums already gave it', async () => {
+      const ctx = await setupTags({ ...noMetal, discover: () => found });
+      const state = await ctx.runTags({ tags: ['postpunk'], labels: { postpunk: 'post punk' } });
+      assert.equal(state.tagLabels.postpunk, 'post punk');
+      const kept = await setupTags({ ...noMetal, discover: () => found });
+      const saved = await kept.store.load();
+      await kept.store.save({ ...saved, tagLabels: { postpunk: 'post-punk' } });
+      const again = await kept.runTags({ tags: ['postpunk'], labels: { postpunk: 'post punk' } });
+      assert.equal(again.tagLabels.postpunk, 'post-punk');
+    });
+
+    test('without the typed text only the key is asked for, as before', async () => {
+      const ctx = await setupTags({ ...noMetal, discover: () => found });
+      await ctx.runTags({ tags: ['postpunk'] });
+      assert.deepEqual(discoverCalls(ctx.fake).map((c) => JSON.parse(c.body).tag_norm_names[0]), ['postpunk']);
+    });
+
+    test('they stay out of the other lists, and their cards are kept in the pool while the list lasts', async () => {
+      const ctx = await setupTags({ ...metalOptions, sourceTags: (n) => (n % 4 === 0 ? ['metal'] : ['pop']), discover: () => found });
+      await ctx.runTags({ tags: ['doom'] }); // (a genre of its own, which only the discovery page has)
+      const state = await ctx.run({ force: true });
+      const section = state.tagLists.doom ? state.tagLists.doom.discover : [];
+      assert.ok(section.every((id) => state.pool[id]), 'kept while the list is from today');
+      assert.ok(rankedCandidates(state).every((candidate) => !candidate.discover), 'never ranked for other lists');
+      assert.ok(state.today.ids.every((id) => !state.pool[id].discover));
+    });
+
+    test('a short list of today that has no discovery section (built before it existed) gets only that section, and the rest is left as it was', async () => {
+      const few = { ...metalOptions, candidateTags: (i) => (i % 80 === 0 ? ['metal'] : ['pop']) };
+      const ctx = await setupTags({ ...few, discover: () => found });
+      const first = await ctx.runTags();
+      const saved = await ctx.store.load();
+      delete saved.tagLists.metal.discover;                                       // as an older version saved it
+      delete saved.tagLists.metal.discoverFailed;
+      await ctx.store.save(saved);
+      assert.equal(needsDiscover(saved.tagLists.metal), true);
+      const sources = sourcePageCalls(ctx.fake);
+      const state = await ctx.runTags();
+      assert.deepEqual(state.tagLists.metal.ids, first.tagLists.metal.ids, 'the albums of the list are the same');
+      assert.equal(state.tagLists.metal.discover.length, 20);
+      assert.equal(sourcePageCalls(ctx.fake), sources, 'no album of the user was read again');
+      assert.equal(needsDiscover(state.tagLists.metal), false);
+      const calls = ctx.fake.calls.length;
+      await ctx.runTags();
+      assert.equal(ctx.fake.calls.length, calls, 'and then asking again is free');
+    });
+
+    test('a list whose discovery did not answer asks again the next time it is chosen', async () => {
+      const ctx = await setupTags({ ...metalOptions, candidateTags: (i) => (i % 80 === 0 ? ['metal'] : ['pop']), discover: () => found });
+      ctx.fake.failures.push({ match: /discover_web/, status: 500, times: 3 });
+      const first = await ctx.runTags();
+      assert.equal(first.tagLists.metal.discoverFailed, true);
+      assert.equal(needsDiscover(first.tagLists.metal), true);
+      const state = await ctx.runTags();
+      assert.equal(state.tagLists.metal.discover.length, 20);
+      assert.equal(state.tagLists.metal.discoverFailed, undefined);
+    });
+
+    describe('Load more albums', () => {
+      const many = Array.from({ length: 200 }, (_, n) => album(n));
+      const fewMetal = { ...metalOptions, candidateTags: (i) => (i % 80 === 0 ? ['metal'] : ['pop']) };
+      const more = (ctx) => moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: NOW });
+
+      test('adds 20 more to the section, none of them already in the list, one per artist', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => many });
+        const first = await ctx.runTags();
+        const before = [...first.tagLists.metal.discover];
+        const ids = await more(ctx);
+        const state = await ctx.store.load();
+        assert.equal(ids.length, 20);
+        assert.deepEqual(state.tagLists.metal.discover, [...before, ...ids], 'at the end, the rest untouched');
+        assert.equal(new Set(state.tagLists.metal.discover).size, 40);
+        assert.equal(new Set(artistsOf(state, state.tagLists.metal.discover)).size, 40);
+        assert.ok(ids.every((id) => state.pool[id] && state.pool[id].discover === true));
+      });
+
+      test('what was read and not shown is used before the next pages are asked for', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => many });
+        await ctx.runTags();
+        const asked = ctx.fake.calls.filter((c) => /discover_web/.test(c.url)).length;
+        await more(ctx);
+        assert.equal(ctx.fake.calls.filter((c) => /discover_web/.test(c.url)).length, asked, 'no new request for the first click');
+      });
+
+      test('when the read albums run out, the next pages are read (from the same slice), until there is nothing more', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => many });
+        await ctx.runTags();
+        let total = 20;
+        for (let click = 0; click < 12; click++) {
+          const ids = await more(ctx);
+          total += ids.length;
+          if (!ids.length) break;
+        }
+        const state = await ctx.store.load();
+        assert.equal(state.tagLists.metal.discover.length, total);
+        assert.ok(total > 60, `went beyond the first page (${total})`);
+        assert.equal(state.tagLists.metal.discoverDone, true, 'and then it says there is nothing more');
+        const pages = ctx.fake.calls.filter((c) => /discover_web/.test(c.url)).map((c) => JSON.parse(c.body));
+        assert.ok(pages.some((body) => body.cursor !== '*'), 'a cursor was used');
+        assert.ok(pages.every((body, i) => i === 0 || body.cursor === '*' || body.slice === pages.find((first) => first.tag_norm_names[0] === body.tag_norm_names[0]).slice), 'the slice does not change between pages');
+      });
+
+      test('nothing more at all: no ids, the list is marked done', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => found.slice(0, 20) });
+        await ctx.runTags();
+        assert.deepEqual(await more(ctx), []);
+        assert.equal((await ctx.store.load()).tagLists.metal.discoverDone, true);
+      });
+
+      test('it never adds what the user owns or hid', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => many });
+        const first = await ctx.runTags();
+        const hidden = await ctx.store.load();
+        const target = many.find((item) => !first.tagLists.metal.discover.includes(String(item.id)));
+        hidden.avoid[String(target.id)] = { artistId: String(target.artistId), near: [] };
+        await ctx.store.save(hidden);
+        const ids = await more(ctx);
+        assert.ok(!ids.includes(String(target.id)));
+      });
+
+      test('a list from another day or without a discovery section gives nothing', async () => {
+        const ctx = await setupTags({ ...fewMetal, discover: () => many });
+        assert.deepEqual(await more(ctx), [], 'no list yet');
+        await ctx.runTags();
+        assert.deepEqual(await moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: new Date(2026, 9, 9, 12) }), []);
+      });
+    });
+
+    test('hiding one from a genre list keeps it and its artist out of that genre\'s lists, as for any other album', async () => {
+      const { store, fake, runTags } = await setupTags({ ...noMetal, discover: () => found });
+      const first = await runTags();
+      const [id] = first.tagLists.metal.discover;
+      await applyFeedback({ fetch: fake.fetch, store, id, kind: 'dislike', tags: ['metal'], tuning: TUNING });
+      const state = await store.load();
+      assert.deepEqual(state.scoped[id].keys, ['metal']);
+      assert.equal(state.scoped[id].artistId, state.pool[id].artistId);
+      assert.equal(state.dismissed.includes(id), false, 'the genre only: not hidden everywhere');
+    });
+  });
+
+  test('discoverTags: the key and the hyphenated spelling of the label, both', () => {
+    assert.deepEqual(discoverTags('postpunk', 'post-punk'), ['postpunk', 'post-punk']);
+    assert.deepEqual(discoverTags('darkwave', 'dark wave'), ['darkwave', 'dark-wave']);
+    assert.deepEqual(discoverTags('ebm', 'EBM'), ['ebm']);
+    assert.deepEqual(discoverTags('ebm', undefined), ['ebm']);
   });
 
   test('asking again the same day is free; the next day brings a list without what was played', async () => {

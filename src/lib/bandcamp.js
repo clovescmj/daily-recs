@@ -2,7 +2,7 @@
 // sanitising. Pure ES module (no chrome.* APIs, no DOM) so it runs in the service worker and in Node tests.
 // DOMParser is not available in service workers, hence the regex-based parsing.
 
-export const BANDCAMP_ORIGIN = 'https://bandcamp.com';
+const BANDCAMP_ORIGIN = 'https://bandcamp.com';
 
 const RETRY_BASE_MS = 1500;
 const MAX_RETRY_AFTER_MS = 30_000;
@@ -189,6 +189,56 @@ function libraryFingerprint(blob) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Bandcamp's discover page: the albums that carry a tag, whoever owns them
+// ---------------------------------------------------------------------------------------------------------------------
+
+const DISCOVER_SLICES = Object.freeze(['top', 'new']);   // best sellers, and the newest
+const DISCOVER_BATCH = 60;                         // albums asked for at once (a few of them are picked at random)
+
+/** One album of a discover answer as a candidate of the pool (marked `discover`: it never feeds the other lists). Null when it is not usable. */
+function parseDiscoverItem(item, tag) {
+  if (!item || item.itemType !== 'a') return null;
+  const id = toNumericId(item.itemId);
+  const artistId = toNumericId(item.bandId);
+  const url = stripQuery(toHttpsUrl(item.itemUrl || ''));
+  const imageId = toNumericId(item.primaryImage && item.primaryImage.imageId);
+  const artist = toLabel(item.bandName);
+  if (!id || !artistId || !url || !artist || /^(various artists|compilation)$/i.test(artist)) return null;
+  return {
+    id, title: toLabel(item.title), artist, artistId, url,
+    art: imageId ? `https://f4.bcbits.com/img/a${imageId}_2.jpg` : '',
+    fans: 0, srcs: {}, discover: true, discoverTag: tag,
+  };
+}
+
+/** The albums of a discover answer, as candidates. Anything unexpected in the answer gives an empty list. */
+export function parseDiscover(json, tag) {
+  const results = json && Array.isArray(json.results) ? json.results : [];
+  return results.map((item) => parseDiscoverItem(item, tag)).filter(Boolean);
+}
+
+/**
+ * One page of the albums that carry a genre tag on Bandcamp's discover page: the best sellers or the newest (`slice`, chosen at random
+ * when not given), DISCOVER_BATCH of them, in the order Bandcamp gives. `cursor` is where the page starts ('*': the beginning); the
+ * answer carries the cursor of the next page (null at the end). Throws when Bandcamp does not answer.
+ */
+export async function fetchDiscoverPage(fetchFn, tag, { random = Math.random, slice, cursor = '*', ...options } = {}) {
+  const chosen = slice || DISCOVER_SLICES[Math.floor(random() * DISCOVER_SLICES.length)];
+  const response = await request(fetchFn, `${BANDCAMP_ORIGIN}/api/discover/1/discover_web`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category_id: 0, tag_norm_names: [tag], geoname_id: 0, slice: chosen, cursor, size: DISCOVER_BATCH, include_result_types: ['a'] }),
+  }, options);
+  const json = await response.json();
+  if (!json || json.__api_special__ || !Array.isArray(json.results)) throw new Error("Bandcamp's discover page did not answer.");
+  const next = typeof json.cursor === 'string' && json.cursor && json.results.length ? json.cursor : null;
+  return { albums: parseDiscover(json, tag), slice: chosen, cursor: next };
+}
+
+/** The albums of the first page (see fetchDiscoverPage). */
+export const fetchDiscover = async (fetchFn, tag, options) => (await fetchDiscoverPage(fetchFn, tag, options)).albums;
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Album pages
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -226,7 +276,7 @@ export function parseRecommendations(html) {
 import { isPlace } from './places.js';
 
 const MAX_TAGS = 8;
-export const TAG_SEPARATORS = /[#,;/]/;
+const TAG_SEPARATORS = /[#,;/]/;
 
 // The same genre is written many ways ("e.b.m", "EBM", "electronic body music"; "dark wave", "darkwave"): they must count as one.
 const TAG_ALIASES = Object.freeze({ electronicbodymusic: 'ebm' });
@@ -234,6 +284,12 @@ export function normalizeTag(text) {
   const key = String(text).toLowerCase().replace(/[\s._-]+/g, '');
   return TAG_ALIASES[key] || key;
 }
+
+// A tag key carries letters, numbers and a few signs ("r&b", "rock'n'roll", "c+c"): the keys of the user's own albums can have them, and so can what they type.
+const TAG_KEY_PATTERN = /^[\p{L}\p{N}&'+]{1,40}$/u;
+export const isTagKey = (value) => typeof value === 'string' && TAG_KEY_PATTERN.test(value);
+/** The key of a tag typed by the user: normalised, with anything a key cannot carry taken out ("hip-hop/rap" gives "hiphoprap"), so that what is added can always be searched. */
+export const typedTagKey = (text) => normalizeTag(text).replace(/[^\p{L}\p{N}&'+]/gu, '').slice(0, 40);
 
 /**
  * Genre tags of an album page, as { key, label }: `key` is the normalised form (see normalizeTag), `label` the text as the

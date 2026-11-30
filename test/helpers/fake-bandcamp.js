@@ -7,6 +7,7 @@ const escapeAttr = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 export function createFakeBandcamp({
   libraryCount = 80, wishlistCount = 10, candidateCount = 300, recsPerPage = 8, firstPageSize = 20,
   sourceTags = () => [], candidateTags = () => [],
+  discover = () => [],   // (tag) => the albums of Bandcamp's discover page for that tag: [{ id, artistId, title, artist, url }]
 } = {}) {
   const profileUrl = 'https://bandcamp.com/tester';
   const item = (n, kind) => ({
@@ -59,7 +60,7 @@ export function createFakeBandcamp({
 
   async function fakeFetch(url, options = {}) {
     url = String(url);
-    calls.push({ url, method: options.method || 'GET' });
+    calls.push({ url, method: options.method || 'GET', body: options.body });
     const failure = failures.find((f) => f.match.test(url) && (f.times === undefined || f.times > 0));
     if (failure) { if (failure.times !== undefined) failure.times--; return respond('', { status: failure.status }); }
 
@@ -74,6 +75,17 @@ export function createFakeBandcamp({
       const slice = all.slice(offset, offset + 100);
       const next = offset + slice.length;
       return respond({ items: slice, last_token: `${kind}:${next}`, more_available: next < all.length }, { json: true });
+    }
+    if (url.endsWith('/api/discover/1/discover_web')) {
+      const body = JSON.parse(options.body);
+      const all = discover(body.tag_norm_names[0]);
+      const offset = body.cursor === '*' ? 0 : Number(String(body.cursor).split(':')[1]);
+      const page = all.slice(offset, offset + body.size);
+      const results = page.map((album) => ({
+        itemId: album.id, itemType: 'a', title: album.title, itemUrl: `${album.url}?from=discover_page`, bandId: album.artistId, bandName: album.artist, primaryImage: { imageId: album.id },
+      }));
+      const next = offset + page.length;
+      return respond({ results, resultCount: all.length, cursor: page.length ? `c:${next}` : null }, { json: true });
     }
     const source = url.match(/https:\/\/src(\d+)\.bandcamp\.com\/album\//);
     if (source) return respond(albumHtml(Number(source[1]), sourceTags(Number(source[1]))));

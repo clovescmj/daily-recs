@@ -10,10 +10,11 @@ export const DECISIONS_KEY = 'decisions';   // what was hidden, wishlisted or li
 export const UPDATE_KEY = 'updateAvailable';   // { version, at }: a new version was downloaded and waits to be loaded (the notice with the Update button)
 export const NEWS_SEEN_KEY = 'newsSeen';       // the title of the last block of What's new that the user closed in the notice
 export const WHATS_NEW_KEY = 'whatsNew';   // { version, at }: a major update was installed and its news were not opened yet (a dot on the toolbar icon)
+export const REVIEW_KEY = 'reviewAsk';   // the record of the request for a review in the store (days of use, how it went; see review.js)
 export const PICKED_KEY = 'pickedDate';   // the day the user last chose what to hear (the opening screen shows once a day)
 
 /** A run that has not reported progress for this long is considered dead (e.g. the service worker was terminated). */
-export const STALE_STATUS_MS = 2 * 60 * 1000;
+const STALE_STATUS_MS = 2 * 60 * 1000;
 
 /** True when a status claims to be running but stopped reporting progress. */
 export const isStatusStale = (status, now = Date.now()) => Boolean(status && status.running && now - (status.updatedAt || 0) > STALE_STATUS_MS);

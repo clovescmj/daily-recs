@@ -8,9 +8,9 @@ import { hashSource } from './taste-sync.js';
 
 // Buying and saving both show interest; saving is a little lower (many saved albums are never bought), and recent
 // items say more about the current taste than old ones.
-export const KIND_WEIGHT = Object.freeze({ collection: 1, wishlist: 0.85 });
-export const LIKED_BONUS = 1.5;        // albums liked in the extension are the strongest signal
-export const WISHLISTED_BONUS = 1.2;   // ...and so, a little less, are the ones the user put in the wishlist from there
+const KIND_WEIGHT = Object.freeze({ collection: 1, wishlist: 0.85 });
+const LIKED_BONUS = 1.5;        // albums liked in the extension are the strongest signal
+const WISHLISTED_BONUS = 1.2;   // ...and so, a little less, are the ones the user put in the wishlist from there
 const RECENCY_FLOOR = 0.75;            // the oldest item still counts 75% as much as the newest
 const MAX_TASTE_TAGS = 300;
 
@@ -110,7 +110,7 @@ export function tagFit(state, rawTags) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Remembers the tags of one of the user's albums. `tags` is the result of parseTagLabels. */
-export function recordAlbumTags(state, url, tags) {
+function recordAlbumTags(state, url, tags) {
   (state.albumTags ||= {})[hashSource(url)] = tags.map((tag) => tag.key).join('|');
   const labels = (state.tagLabels ||= {});
   for (const { key, label } of tags) {
@@ -132,6 +132,15 @@ export function scanProgress(state) {
   const sources = readableSources(state);
   const index = state.albumTags || {};
   return { scanned: sources.filter((source) => hashSource(source.url) in index).length, total: sources.length };
+}
+
+/**
+ * Why the section of the collection of a genre list is empty, for the note that says so: does the user have albums of the tag (`hasAlbums`),
+ * and, if not, is the scan still going (`scanning`, with how far it is). Once every album was read, "not yet" and a count would be false.
+ */
+export function emptyCollectionCase(state, keys) {
+  const { scanned, total } = scanProgress(state);
+  return { hasAlbums: knownTags(state).some((tag) => keys.includes(tag.key)), scanning: total > 0 && scanned < total, scanned, total };
 }
 
 /** Albums whose tags are not known yet, in random order (a few are enough; they are read slowly). */

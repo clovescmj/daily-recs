@@ -28,7 +28,7 @@ If the extension shows up in the list without errors, it is installed.
 1. Sign in to [bandcamp.com](https://bandcamp.com).
 2. Open **your profile**: click your avatar, then *Profile*.
 3. A new **daily recs** tab appears next to *collection* and *wishlist*. Click it.
-4. Choose what to hear: **My tags**, **Best matches** or **Surprise me**, then click **Start digging**.
+4. Choose what to hear: **Tags**, **Best matches** or **Surprise me**, then click **Start digging**.
 
 The first list takes a few minutes, because the extension reads your collection. While you wait, you can play a song from your collection with the button in the loading box.
 

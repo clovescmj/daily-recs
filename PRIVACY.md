@@ -1,6 +1,6 @@
 # Privacy policy: Daily Recs for Bandcamp
 
-Last updated: October 2026
+Last updated: November 2026
 
 Daily Recs for Bandcamp is an independent extension. It is not made, endorsed or supported by Bandcamp.
 
@@ -14,6 +14,8 @@ Daily Recs for Bandcamp is an independent extension. It is not made, endorsed or
 - To play music it loads the audio and the cover images straight from Bandcamp's own servers (`bandcamp.com` and `bcbits.com`, the network Bandcamp uses for its media), the same way Bandcamp's own pages do. The "song while waiting" is a random song of your own collection, read from the page of one of your albums, and only starts when you press play.
 - While the browser is open, it reads a few pages of your own albums in the background (a handful about every half hour) only to learn their genre tags, using your Bandcamp session like any visit. It pauses by itself when Bandcamp asks to slow down.
 - While you listen, it reads more album pages from Bandcamp to add albums to the list (up to 50 at a time, and up to 300 albums a day), at a slow pace and with your Bandcamp session, like any visit. It pauses by itself when Bandcamp asks to slow down.
+- When a **Tags** list has few albums from your collection, it asks Bandcamp's public discover page (`bandcamp.com`) for albums with the genre tag(s) you picked, to show them in a section of their own. Only the genre names go in the request, with your Bandcamp session like any visit. The albums it finds are kept on your computer for the day, like the others.
+- It keeps, **on your computer** (`chrome.storage.local`), a small counter for the one-time request for a review in the Chrome Web Store: the days you opened the page, when you first used it, and whether the request was shown or answered. It is never sent anywhere. The request is a notice with a link, shown after a few days of use; the link opens the store only when you click it.
 - It adds or removes an album from your Bandcamp wishlist **only when you click** the heart. Hiding an album never changes your Bandcamp account.
 - **Export liked songs** (in the Liked Songs list) saves a CSV file on your computer, through the browser's own download. Nothing is uploaded.
 - You can remove everything it saved from **About → Clear saved data** (the data in your Google account too), or by uninstalling the extension.

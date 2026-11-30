@@ -21,10 +21,8 @@
   --dr-blue300: #99dbeb;
   --dr-blue400: #0cacd7;                   /* Bandcamp's blue */
   --dr-blue500: #007c9e;
-  --dr-blue600: #056277;
   --dr-green500: #2a8737;
   --dr-red500: #e50a0a;
-  --dr-orange500: #e65225;
   --dr-graphical: #949494;                 /* Bandcamp's colour for icons that are at rest */
 
   /* surfaces and text */
@@ -37,6 +35,13 @@
   --dr-glyph: var(--dr-gray-600);          /* icons and marks of the player bar */
   --dr-icon: var(--dr-graphical);          /* resting colour of the action icons */
   --dr-scrim: var(--dr-ink-50);            /* dark veil over a cover */
+
+  /* inverse (on a dark surface: the notices) */
+  --dr-surface-inverse: var(--dr-gray-600);
+  --dr-text-inverse: var(--dr-white);
+  --dr-accent-inverse: var(--dr-blue300);  /* a link or an action on a dark surface */
+  --dr-hover-inverse: rgb(255 255 255 / 16%);
+  --dr-active-inverse: rgb(255 255 255 / 24%);
 
   /* meaning */
   --dr-profile-blue: #00a1c6;              /* the link blue of the fan profile (its tabs and links), the page we live in: not one of the design-system tokens */
@@ -66,11 +71,17 @@
   --dr-border-soft: var(--dr-gray-200);    /* play buttons */
   --dr-border-menu: var(--dr-ink-32);
   --dr-border-bar: var(--dr-ink-16);       /* the line on top of the player bar, and of the panels that open from it */
+  --dr-border-hover: #b4b4b4;              /* a plain button under the pointer */
+  --dr-border-active: #c4c4c4;             /* ...and pressed */
   --dr-divider: var(--dr-ink-8);           /* thin line inside a menu */
   --dr-hover: var(--dr-ink-8);             /* background of a row under the pointer */
   --dr-input-border: var(--dr-border-menu);
   --dr-focus: var(--dr-blue400);
   --dr-focus-ring: var(--dr-blue300);
+  --dr-focus-outline: 2px solid var(--dr-accent);          /* the ring of every control that takes the keyboard focus (with --dr-focus-offset) */
+  --dr-focus-outline-inverse: 2px solid var(--dr-white);   /* ...on a dark surface */
+  --dr-focus-offset: 2px;
+  --dr-focus-offset-tight: 1px;                            /* small controls: the icon buttons of the panels, the covers of the queue */
   --dr-progress: var(--dr-gray-600);       /* bars of the player: what is played, what is loaded, the track */
   --dr-progress-buffer: var(--dr-ink-32);
   --dr-progress-track: var(--dr-ink-8);
@@ -79,32 +90,69 @@
   --dr-radius: 4px;
   --dr-shadow-menu: 0 4px 16px var(--dr-ink-16);
 
-  /* type */
+  /* type
+     One namespace (--dr-*), one scale. Nothing outside this block writes a size, weight or line height as a number (test/tokens.test.mjs checks it).
+     A size is paired with the line height named after it: font-s with line-s, font-m with line-m, font-xl with line-xl. Variants of a pair say how
+     they differ (line-m-tight). The unitless ones (normal, body, tight) are for text that wraps; the fixed ones are for a single line in a box of a known height.
+     Size and weight say the role: caption = s / regular, body = base or m / regular, label = m / medium, heading = m or l / bold or medium,
+     title = title or xl / regular or medium. Reach for a token that exists before adding one; add one only for a role that has none. */
   --dr-font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --dr-font-xs: 10px;                      /* the "new" tag of the tab (Bandcamp has no token this small) */
-  --dr-font-s: .75rem;
+
+  /* font sizes */
+  --dr-font-xs: 10px;                     /* the "new" tag of the tab (Bandcamp has no token this small) */
+  --dr-font-s: .75rem;                     /* 12px: captions, menu rows, small buttons */
   --dr-font-base: 13px;                    /* the body text of Bandcamp's pages */
-  --dr-font-m: .875rem;
-  --dr-font-l: 1rem;
-  --dr-font-title: 1.25rem;
-  --dr-font-xl: 1.5rem;
+  --dr-font-m: .875rem;                    /* 14px: reading text, notices, headings of a menu */
+  --dr-font-l: 1rem;                       /* 16px: a subheading */
+  --dr-font-title: 1.25rem;                /* 20px: the title of a window or of the page of recs */
+  --dr-font-xl: 1.5rem;                    /* 24px: the title of the opening screen and of About */
+
+  /* weights (the font has regular and bold; medium falls on the nearest one where it is not installed) */
   --dr-weight-regular: 400;
   --dr-weight-medium: 500;
   --dr-weight-bold: 700;
-  --dr-line-xs: 16px;
-  --dr-line-s: 18px;
-  --dr-line-title: 1.43em;
-  --dr-line-m: 1.5714em;
-  --dr-line-xl: 1.5em;
-  --dr-line-tight: 1.3;
+
+  /* line heights */
+  --dr-line-xs: 16px;                      /* one compact line of 14px (the song title of the player bar) */
+  --dr-line-s: 18px;                       /* with font-s */
+  --dr-line-m-tight: 1.43em;               /* with font-m, a heading of a menu: 20px */
+  --dr-line-m: 1.5714em;                   /* with font-m: 22px */
+  --dr-line-xl: 1.5em;                     /* with font-xl */
+  --dr-line-tight: 1.3;                    /* a title or a two-line caption */
+  --dr-line-normal: 1.4;                   /* compact interface text that can wrap (the player, the notices) */
+  --dr-line-label: 1;                      /* the label of a button: centred by its ink, not by its line box (see --dr-label-lift) */
+  --dr-line-body: 1.5;                     /* reading text (the page, About, What's new) */
+
+  /* spacing: a 4 px scale (2 px for the hairline gaps). Padding, margin and gap use these. The only loose values allowed are the optical adjustments of 1, 3, 5 and 11 px (they match Bandcamp's own pixels: the "new" tag of the tab, the seek handle, the play button). The player bar (bandcamp-player.css) is the exception: it copies Bandcamp's player and keeps its spacing (6, 10, 14 px). */
+  --dr-space-2xs: 2px;
+  --dr-space-xs: 4px;
+  --dr-space-s: 8px;
+  --dr-space-m: 12px;
+  --dr-space-l: 16px;
+  --dr-space-xl: 24px;
+  --dr-space-2xl: 32px;
+  --dr-space-3xl: 40px;
+  --dr-space-4xl: 48px;
 
   /* sizes */
+  --dr-bar-room: 96px;                     /* the room at the bottom of a page for the player bar */
+  --dr-panel-w: 388px;                     /* the queue and Liked Songs panels of the bar (the notices centre themselves in what is left) */
   --dr-control-h: 32px;                    /* buttons and selects */
+  --dr-label-lift: 0px;                    /* optical alignment of a button label: how far the text is raised (the box keeps its size); the large button raises it by 1px */
   --dr-icon-size: 18px;                    /* every icon (cards, lists, queue, player bar, the buttons): the 18 px variants of Material Symbols; not the big play and pause, nor the arrows */
   --dr-icon-size-button: var(--dr-icon-size); /* an icon inside a button (the same size; a token of its own in case they differ again) */
-  --dr-icon-gap: 12px;
-  --dr-menu-pad-x: 12px;
+  --dr-icon-gap: var(--dr-space-m);
+  --dr-menu-pad-x: var(--dr-space-m);
   --dr-row-pad-y: 5px;
+
+  /* layers: the bar, its panels and what flies over it share one stacking context (#dr-player); the notices and the modal sit above the whole bar */
+  --dr-z-menu: 25;
+  --dr-z-queue: 111;
+  --dr-z-bar: 112;
+  --dr-z-fly: 113;
+  --dr-z-player: 2147483000;
+  --dr-z-notice: calc(var(--dr-z-player) + 1);
+  --dr-z-modal: calc(var(--dr-z-player) + 2);
 
   /* motion */
   --dr-ease: ease;
