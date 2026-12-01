@@ -26,13 +26,15 @@ body.dr-player-on { padding-bottom: var(--dr-bar-room); }
 }
 body.dr-panel-open #dr-notices { left: calc((100vw - var(--dr-panel-w)) / 2); }
 .dr-notice {
-  display: flex; align-items: center; gap: var(--dr-space-xs); min-width: 344px; max-width: 100%; padding: var(--dr-space-xs) var(--dr-space-s) var(--dr-space-xs) var(--dr-space-l);
+  display: flex; align-items: center; gap: var(--dr-space-xs); max-width: 100%; padding: var(--dr-space-xs) var(--dr-space-s) var(--dr-space-xs) var(--dr-space-l);
   background: var(--dr-surface-inverse); color: var(--dr-text-inverse); border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu);
   font: var(--dr-font-m)/var(--dr-line-normal) var(--dr-font-family); opacity: 0; transform: translateY(16px); pointer-events: auto;
   transition: opacity .22s var(--dr-ease), transform .22s var(--dr-ease);
 }
 .dr-notice.show { opacity: 1; transform: none; }
-.dr-notice-text { flex: 1; padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-s) 0; }
+.dr-notice-text { flex: 1; padding: var(--dr-space-s) 0; }
+.dr-notice-text:not(:last-child) { margin-right: var(--dr-space-xl); }   /* with an action or the X: room between the text and them */
+.dr-notice-text:last-child { padding-right: var(--dr-space-s); }       /* alone: 16px on both sides (8 of the box and 8 here) */
 .dr-notice-action {
   flex: none; padding: var(--dr-space-xs) var(--dr-space-m); border: 0; border-radius: var(--dr-radius); background: none; color: var(--dr-accent-inverse);
   font: inherit; font-weight: var(--dr-weight-bold); cursor: pointer;
