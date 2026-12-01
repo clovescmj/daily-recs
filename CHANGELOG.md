@@ -5,6 +5,7 @@ a small adjustment raises the patch number.
 
 ## 1.6.1
 - The cover of the Liked Songs animation is bigger (72 px, it was 44) and comes in from above: it drops down, stops, and then goes to the icon (before, it rose a little). The timing is the same.
+- The notices at the bottom of the page fit their text (they had a minimum width of 344 px). With an action or the X there is 24 px between the text and them; a notice with only text has 16 px on both sides.
 
 ## 1.6.0
 - One set of design tokens (`--dr-*`) for everything: the shorter copies in `recs.css` (`--text`, `--muted`, `--bg`...) are gone, and colours, spacing (a 4 px scale: `--dr-space-*`), layers (`--dr-z-*`), the focus ring (`--dr-focus-outline`) and the width of the bar's panels (`--dr-panel-w`) are tokens. The notices use inverse tokens for a dark surface. The test `test/tokens.test.mjs` fails when a style writes one of them as a loose value. The spacing that was off the scale was rounded to it (6 to 4, 10 to 8, 14 to 12, 20 to 16, 28 to 24, 36 to 32; 7, 18, 22 and 26 to the nearest): pages, menus, the status box, the cards, the notices and the modal are a few pixels tighter (the player bar keeps Bandcamp's own spacing). The room at the bottom of a page for the bar is one token, 96 px (it was 92 on the profile). Small visible changes: the hover and pressed states of the notices are a little stronger (16% and 24% white), the focus ring of the notice action is white (it was light blue), and the covers of the queue darken with the same veil as the others.
