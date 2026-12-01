@@ -93,9 +93,9 @@
       img.alt = ''; img.src = art;
       cover.className = 'liked-fly'; cover.setAttribute('aria-hidden', 'true'); cover.append(img);
       const ir = icon.getBoundingClientRect(); const er = el.getBoundingClientRect();
-      cover.style.left = `${ir.left + ir.width / 2 - 22 - er.left}px`;
-      cover.style.top = `${ir.top - 56 - er.top}px`;
-      cover.style.setProperty('--dr-fly-dy', `${34 + ir.height / 2}px`);
+      cover.style.left = `${ir.left + ir.width / 2 - 36 - er.left}px`;
+      cover.style.top = `${ir.top - 84 - er.top}px`;
+      cover.style.setProperty('--dr-fly-dy', `${48 + ir.height / 2}px`);
       el.append(cover);
       return cover;
     };
