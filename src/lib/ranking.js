@@ -1,6 +1,7 @@
 // Pure ranking and selection logic (no I/O). Everything here works on the persisted state.
 import { hashSource } from './taste-sync.js';
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
+import { isKnownGenre } from './genres.js';
 import { GENERIC_GENRES, createSourceWeigher, savedAlbumIds, tagFit, tagShare } from './taste-profile.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -203,6 +204,31 @@ function pickInProportion(state, order, count, onPick = () => {}) {
   return spreadByGenre(picks, (id) => genreOf(state.pool[id]));
 }
 
+const CLOSE_GENRE_SHARE = 0.05;   // a genre is part of the user's taste when at least this share of their albums carry it...
+const CLOSE_GENRE_MIN = 2;        // ...and never when a single album does
+
+/** The real genres (not umbrella ones) that enough of the user's albums with known tags carry. */
+function ownGenres(state) {
+  const albums = Object.values(state.albumTags || {}).filter(Boolean);
+  const counts = new Map();
+  for (const stored of albums) {
+    for (const tag of stored.split('|')) counts.set(tag, (counts.get(tag) || 0) + 1);
+  }
+  const needed = Math.max(CLOSE_GENRE_MIN, Math.ceil(albums.length * CLOSE_GENRE_SHARE));
+  return new Set([...counts].filter(([tag, count]) => count >= needed && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)).map(([tag]) => tag));
+}
+
+/**
+ * What "close enough to the taste" means for "Best matches" and "Surprise me": one of the album's first tags is one of the user's own
+ * genres (see ownGenres). A word in common somewhere on the page says nothing. Null when there is nothing to hold albums to: no taste
+ * profile, or no genre of their own (every album in a different scene, or only umbrella tags).
+ */
+function closeToTaste(state) {
+  if (!Object.keys(state.tasteTags || {}).length) return null;
+  const genres = ownGenres(state);
+  return genres.size ? (candidate) => (candidate.tags || []).slice(0, PRIMARY_TAGS).some((tag) => genres.has(normalizeTag(tag))) : null;
+}
+
 const SAMPLE_DEPTH = 3;   // "Best matches" draws from the top 3 × the list size, not only from the very top
 
 /**
@@ -218,11 +244,15 @@ function sampleFromTop(ranked, count) {
 /** "Best matches": good candidates drawn from the top of the ranking, one per artist, kept in proportion to the user's taste. */
 export function pickBest(state, count, exclude) {
   const all = rankedCandidates(state, exclude);
-  // With a taste profile an album must share a genre with it (its tags known and one of them in the profile): "nothing to do with
-  // what I have" never gets in. If no tag could be read at all, the ranking alone is used rather than returning nothing.
-  const hasProfile = Object.keys(state.tasteTags || {}).length > 0;
-  const fitting = hasProfile ? all.filter((candidate) => (tagFit(state, candidate.tags) ?? 0) > 0) : all;
-  const ranked = fitting.length ? fitting : all;
+  // With a genre of their own an album must be close to the taste (see closeToTaste): "nothing to do with what I have" never gets in,
+  // even when that leaves the list short. If no tag could be read at all, the ranking alone is used rather than returning nothing.
+  const close = closeToTaste(state);
+  let ranked = all;
+  if (close && all.some((candidate) => candidate.tags && candidate.tags.length)) ranked = all.filter(close);
+  else if (!close && Object.keys(state.tasteTags || {}).length) { // no genre of their own: any tag in common, if any album has one
+    const fitting = all.filter((candidate) => (tagFit(state, candidate.tags) ?? 0) > 0);
+    if (fitting.length) ranked = fitting;
+  }
   const picks = pickInProportion(state, sampleFromTop(ranked, count), count);
   for (const candidate of ranked) { // last resort: repeated artists
     if (picks.length >= count) break;
@@ -237,13 +267,12 @@ export function pickBest(state, count, exclude) {
  */
 export function pickSurprise(state, count, exclude) {
   const ranked = rankedCandidates(state, exclude);
-  // Surprising is not random: it must share something with the user's taste, and not come from rejected sources.
+  // Surprising is not random: it must be close to the user's taste (see closeToTaste), and not come from rejected sources.
   // Albums whose tags were not read are never taken on trust to fill the list: a short list makes the run read more albums and check
   // their genres (see refresh in recommender.js).
-  const notRejected = (candidate) => candidateNet(candidate, state) >= 0;
-  const fits = (candidate) => notRejected(candidate) && (tagFit(state, candidate.tags) ?? 0) > 0;
   const hasProfile = Object.keys(state.tasteTags || {}).length > 0;
-  const acceptable = hasProfile ? fits : notRejected;
+  const close = closeToTaste(state) || (hasProfile ? (candidate) => (tagFit(state, candidate.tags) ?? 0) > 0 : () => true);
+  const acceptable = (candidate) => candidateNet(candidate, state) >= 0 && close(candidate);
   const deeper = shuffle(ranked.slice(count).filter(acceptable));
   const top = shuffle(ranked.slice(0, count).filter(acceptable)); // fallback when the deeper part is small
   return pickInProportion(state, [...deeper, ...top], count, (candidate) => { candidate.surprise = true; });

@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.3
+- Fixed: Best matches and Surprise me let in albums that had little to do with the collection (one tag in common was enough, even a word like "female vocals" or a genre found on a single album). Now one of the album's first four tags must be a genre that at least 5% of your albums carry (and never just one). A list can be shorter than before, or empty, instead of being filled with albums that are not close. A collection where no genre reaches that keeps the old rule. Lists by tags do not change.
+
 ## 1.6.2
 - Fixed: the orange dot of the toolbar icon did not go away after opening the news, and a light toolbar did not get the dark icon (the icon files were asked for with a path Chrome could not load).
 

@@ -309,3 +309,49 @@ describe('a list that fits and varies', () => {
     for (let i = 1; i < spread.length; i += 1) assert.notEqual(genre[spread[i]], genre[spread[i - 1]]);
   });
 });
+
+describe('what is close enough to get in', () => {
+  const album = (n, tags, srcs = { s1: 3 }) => ({ id: String(n), artistId: `a${n}`, title: `T${n}`, artist: `A${n}`, url: `https://c.bandcamp.com/album/${n}`, srcs, tags });
+  // 100 of the user's albums with known tags: post-punk and darkwave are theirs; trap is on one of them; "female vocals" on ten
+  function collectionState() {
+    const state = stateWith([]);
+    for (let i = 0; i < 100; i++) {
+      const tags = ['electronic', i % 2 ? 'postpunk' : 'darkwave'];
+      if (i === 0) tags.push('trap');
+      if (i < 10) tags.push('femalevocals');
+      state.albumTags[hashSource(`https://s${i}.bandcamp.com/a`)] = tags.join('|');
+      for (const tag of tags) state.tasteTags[tag] = (state.tasteTags[tag] || 0) + 1;
+    }
+    for (let i = 0; i < 6; i++) state.pool[`f${i}`] = album(`f${i}`, ['postpunk']);
+    return state;
+  }
+  const strangers = {
+    'a genre of a single album of theirs': ['trap'],
+    'only a word that is not a genre, however common': ['femalevocals'],
+    'only an umbrella genre': ['electronic'],
+    'their genre only after the first four tags': ['schlager', 'a', 'b', 'c', 'postpunk'],
+  };
+
+  for (const [what, tags] of Object.entries(strangers)) {
+    test(`${what} is not enough, in "best matches" or "surprise me"`, () => {
+      const state = collectionState();
+      state.pool.x = album('x', tags, { s1: 9, s2: 9, s3: 9 });
+      assert.ok(!pickBest(state, 7).includes('x'), 'best');
+      assert.ok(!pickSurprise(state, 7).includes('x'), 'surprise');
+    });
+  }
+
+  test('a list is short, or empty, rather than filled with albums that are not close', () => {
+    const state = collectionState();
+    state.pool = { x: album('x', ['trap']), y: album('y', ['schlager']) };
+    assert.deepEqual(pickBest(state, 5), []);
+  });
+
+  test('a collection with no genre in common between its albums keeps the old rule (any tag in common)', () => {
+    const state = stateWith([]);
+    for (let i = 0; i < 100; i++) state.albumTags[hashSource(`https://s${i}.bandcamp.com/a`)] = `scene${i}`;
+    state.tasteTags = { scene1: 1 };
+    state.pool.x = album('x', ['scene1']);
+    assert.deepEqual(pickBest(state, 5), ['x']);
+  });
+});
