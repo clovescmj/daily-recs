@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.2
+- Fixed: the orange dot of the toolbar icon did not go away after opening the news, and a light toolbar did not get the dark icon (the icon files were asked for with a path Chrome could not load).
+
 ## 1.6.1
 - The cover of the Liked Songs animation is bigger (72 px, it was 44) and comes in from above: it drops down, stops, and then goes to the icon (before, it rose a little). The timing is the same.
 - The notices at the bottom of the page fit their text (they had a minimum width of 344 px). With an action or the X there is 24 px between the text and them; a notice with only text has 16 px on both sides.

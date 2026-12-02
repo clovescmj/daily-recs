@@ -19,7 +19,8 @@ const SYMBOL_PATH = 'M150.213 112.949C121.858 107.61 116.324 100.103 111.188 68C
 const DOT_MAX_DAYS = 7;             // the dot goes away by itself
 const OFFSCREEN_PAGE = 'src/background/offscreen/color-scheme.html';
 
-const iconPaths = (dark) => Object.fromEntries([16, 32].map((size) => [size, `icons/${dark ? 'dark/' : ''}icon-${size}.png`]));
+// (the leading slash matters: a relative path is resolved from the folder of the service worker, and setIcon fails)
+const iconPaths = (dark) => Object.fromEntries([16, 32].map((size) => [size, `/icons/${dark ? 'dark/' : ''}icon-${size}.png`]));
 
 /** The news of the last major update, or null when there is none (or it is a week old: it is then forgotten). */
 export async function pendingWhatsNew() {
