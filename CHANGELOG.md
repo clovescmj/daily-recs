@@ -3,6 +3,10 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.4
+- Fixed: Surprise me could come with only a few songs when the Best matches list of the day was already long (the radio makes it longer): the genres were checked mostly on albums that Surprise me cannot repeat. Now only albums that can still get into the list are counted, there and when more albums are loaded.
+- Surprise me reaches more of the collection: a genre counts when at least 1% of your albums carry it (Best matches stays at 5%), so the smaller genres come in too. A genre of a single album still does not.
+
 ## 1.6.3
 - Fixed: Best matches and Surprise me let in albums that had little to do with the collection (one tag in common was enough, even a word like "female vocals" or a genre found on a single album). Now one of the album's first four tags must be a genre that at least 5% of your albums carry (and never just one). A list can be shorter than before, or empty, instead of being filled with albums that are not close. A collection where no genre reaches that keeps the old rule. Lists by tags do not change.
 

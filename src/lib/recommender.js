@@ -141,13 +141,15 @@ function rememberTags(state, candidate) {
 }
 
 /**
- * Reads the genre tags of the best-ranked candidates so the final order can take the user's taste into account.
+ * Reads the genre tags of the best-ranked candidates so the final order can take the user's taste into account. `exclude` is what
+ * the list being built cannot take (see rankedCandidates): those do not use up the `limit`, or a long list would leave the next one
+ * with nothing checked.
  * Tags are optional: a page that fails to load just keeps its score without them.
  */
-async function readCandidateTags(fetchFn, state, limit, onProgress, pacing) {
+async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, exclude) {
   applyCachedTags(state);
   // (a candidate whose genres are known from an older run, but not its song, is read again: the cards show the song)
-  const queue = rankedCandidates(state).slice(0, limit).filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url));
+  const queue = rankedCandidates(state, exclude).slice(0, limit).filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url));
   const total = queue.length;
   let done = 0;
   let consecutiveFailures = 0;
@@ -174,7 +176,7 @@ async function readCandidateTags(fetchFn, state, limit, onProgress, pacing) {
 /** Tag check with progress, then the choice itself: the order depends on the tags, so they come first. */
 async function pickWithTaste({ fetchFn, state, mode, count, report, pacing, avoidIds = [] }) {
   const limit = mode === 'surprise' ? TASTE_CHECK_SURPRISE : TASTE_CHECK_BEST;
-  const total = await readCandidateTags(fetchFn, state, limit, (done, of) => report.throttled({ phase: PHASE.TASTE, done, total: of }), pacing);
+  const total = await readCandidateTags(fetchFn, state, limit, (done, of) => report.throttled({ phase: PHASE.TASTE, done, total: of }), pacing, { ids: avoidIds });
   if (total) await report({ phase: PHASE.TASTE, done: total, total });
   return chooser(mode)(state, count, { ids: avoidIds }); // "Surprise me" never repeats what "Best matches" already shows
 }
@@ -584,7 +586,7 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
   try {
     let [id] = pick();
     if (!id && view === 'tags') { // read the tags of more of the leftovers, and check them against the genre
-      await readCandidateTags(fetchFn, state, EXTEND_TAG_CHECK, () => {}, pacing);
+      await readCandidateTags(fetchFn, state, EXTEND_TAG_CHECK, () => {}, pacing, exclude());
       [id] = pick();
     }
     if (!id) { // nothing left from the run: read a few more albums
@@ -596,7 +598,7 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
       }
       if (sources.length) {
         await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
-        await readCandidateTags(fetchFn, state, TASTE_CHECK_FOCUSED, () => {}, pacing);
+        await readCandidateTags(fetchFn, state, TASTE_CHECK_FOCUSED, () => {}, pacing, exclude());
         [id] = pick();
       }
     }
@@ -635,7 +637,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
 
   try {
     for (let round = 0; round < MANY_ROUNDS && added.length < count; round++) {
-      await readCandidateTags(fetchFn, state, view === 'tags' ? EXTEND_TAG_CHECK : MANY_TAG_CHECK, () => {}, pacing);
+      await readCandidateTags(fetchFn, state, view === 'tags' ? EXTEND_TAG_CHECK : MANY_TAG_CHECK, () => {}, pacing, exclude());
       for (const id of pick(count - added.length)) if (!added.includes(id) && !list.ids.includes(id)) added.push(id);
       if (added.length >= count) break;
       const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);

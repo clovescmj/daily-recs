@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { refresh, refreshTags, extendList, applyFeedback, fillSongs, discoverTags, needsDiscover, moreDiscover, PHASE } from '../src/lib/recommender.js';
+import { refresh, refreshTags, extendList, extendListMany, applyFeedback, fillSongs, discoverTags, needsDiscover, moreDiscover, PHASE } from '../src/lib/recommender.js';
 import { rankedCandidates } from '../src/lib/ranking.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import { DAILY_COUNT, markPlayed } from '../src/lib/state.js';
@@ -880,5 +880,20 @@ describe('the song of a card', () => {
     const store = withPool({ 1: album('1') });
     await fillSongs({ fetch: fakeFetch({}), store, ids: ['1'], tuning: TUNING });
     assert.equal(store.peek().pool['1'].song, null);
+  });
+});
+
+describe('surprise next to a long best list', () => {
+  const options = { libraryCount: 200, wishlistCount: 0, candidateCount: 900, recsPerPage: 10, sourceTags: () => ['metal'], candidateTags: () => ['metal'] };
+
+  test('is still full when the radio has made the best list longer than the genres that are checked', async () => {
+    const ctx = await setup(options);
+    await ctx.run();
+    for (let i = 0; i < 3; i++) await extendListMany({ fetch: ctx.fake.fetch, store: ctx.store, view: 'best', count: 50, tuning: TUNING, now: NOW });
+    const best = (await ctx.store.load()).today.ids;
+    assert.ok(best.length >= 150, `the best list is long: ${best.length}`);
+    const state = await ctx.run({ mode: 'surprise' });
+    assert.equal(state.surprise.ids.length, DAILY_COUNT);
+    assert.ok(state.surprise.ids.every((id) => !best.includes(id)), 'and repeats nothing of the best list');
   });
 });

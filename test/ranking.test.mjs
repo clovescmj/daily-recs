@@ -341,6 +341,15 @@ describe('what is close enough to get in', () => {
     });
   }
 
+  test('"surprise me" reaches the smaller genres of the collection, which "best matches" leaves out', () => {
+    const state = collectionState();
+    for (let i = 0; i < 2; i++) state.albumTags[hashSource(`https://s${i}.bandcamp.com/a`)] += '|drone';   // 2% of the albums
+    state.tasteTags.drone = 2;
+    state.pool.x = album('x', ['drone'], { s1: 9, s2: 9, s3: 9 });
+    assert.ok(pickSurprise(state, 7).includes('x'), 'surprise');
+    assert.ok(!pickBest(state, 7).includes('x'), 'best');
+  });
+
   test('a list is short, or empty, rather than filled with albums that are not close', () => {
     const state = collectionState();
     state.pool = { x: album('x', ['trap']), y: album('y', ['schlager']) };
