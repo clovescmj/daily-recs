@@ -3,6 +3,12 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.6
+- Fixed: the radio brought fewer albums each time (in a long Surprise me list, 47, then 22, then 4). The genres were checked only on the top of the ranking, which filled up with albums already turned down for their genres, so the new albums further down were never checked. Now only albums still to check are counted. The first Surprise me list of the day comes full more often too.
+- The radio reads more of your albums before it gives up (up to six rounds), and always checks the genres of what it just read.
+- The next batch is asked for when 20 albums are left to play (it was 10): a batch takes a few minutes.
+- The albums of a batch show up round by round, as soon as they are found, instead of all at the end. The line under the list says how many came so far ("Finding more albums… 12 so far"), with a placeholder where they will come; then how many were added; and, when nothing more fits, "That's all for today".
+
 ## 1.6.5
 - WebScrobbler now picks up what plays in Daily Recs. The sound lives in a frame of the extension, which WebScrobbler cannot see, so the bar now tells the page when a song starts, pauses and moves on (through a silent `<audio>` that does not play anything), marks itself as playing, and carries the album, the artist and the song where the Bandcamp connector looks for them. The bar looks the same.
 

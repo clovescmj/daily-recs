@@ -883,6 +883,40 @@ describe('the song of a card', () => {
   });
 });
 
+describe('the radio when most candidates are not of the user\'s genres', () => {
+  // one candidate in six is of the user's genre: the ones turned down stay high in the ranking, and must not hide the new ones
+  const options = { libraryCount: 400, wishlistCount: 0, candidateCount: 3000, recsPerPage: 10, sourceTags: () => ['metal'], candidateTags: (i) => (i % 6 === 0 ? ['metal'] : ['jazz']) };
+
+  test('every batch of the surprise list is full, not smaller each time', async () => {
+    const ctx = await setup(options);
+    await ctx.run();
+    const state = await ctx.run({ mode: 'surprise' });
+    assert.equal(state.surprise.ids.length, DAILY_COUNT);
+    for (let i = 0; i < 3; i++) {
+      const added = await extendListMany({ fetch: ctx.fake.fetch, store: ctx.store, view: 'surprise', count: 50, tuning: TUNING, now: NOW });
+      assert.equal(added.length, 50, `batch ${i + 1}`);
+    }
+    const { surprise, pool } = await ctx.store.load();
+    assert.equal(new Set(surprise.ids).size, surprise.ids.length, 'no album twice');
+    assert.ok(surprise.ids.every((id) => pool[id].tags.includes('metal')), 'all of the user\'s genre');
+  });
+
+  test('the albums of each round are saved as soon as they are found, so the page shows them before the batch is over', async () => {
+    const ctx = await setup(options);
+    await ctx.run();
+    await ctx.run({ mode: 'surprise' });
+    for (let i = 0; i < 2; i++) await extendListMany({ fetch: ctx.fake.fetch, store: ctx.store, view: 'surprise', count: 50, tuning: TUNING, now: NOW });
+    const start = (await ctx.store.load()).surprise.ids.length;
+    const sizes = [];
+    const originalSave = ctx.store.save;
+    ctx.store.save = async (s) => { sizes.push(s.surprise.ids.length); return originalSave(s); };
+    const added = await extendListMany({ fetch: ctx.fake.fetch, store: ctx.store, view: 'surprise', count: 50, tuning: TUNING, now: NOW });
+    const steps = [...new Set(sizes)].filter((size) => size > start);
+    assert.ok(steps.length >= 2, `the list grew in more than one save: ${sizes.join(', ')}`);
+    assert.equal(steps.at(-1), start + added.length);
+  });
+});
+
 describe('surprise next to a long best list', () => {
   const options = { libraryCount: 200, wishlistCount: 0, candidateCount: 900, recsPerPage: 10, sourceTags: () => ['metal'], candidateTags: () => ['metal'] };
 

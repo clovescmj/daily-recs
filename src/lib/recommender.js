@@ -149,7 +149,9 @@ function rememberTags(state, candidate) {
 async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, exclude) {
   applyCachedTags(state);
   // (a candidate whose genres are known from an older run, but not its song, is read again: the cards show the song)
-  const queue = rankedCandidates(state, exclude).slice(0, limit).filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url));
+  // The `limit` counts only candidates still to read: the ones already read (and turned down for their genres) stay high in the ranking,
+  // and would otherwise fill the window, so the new candidates further down were never read and the radio brought fewer albums each time.
+  const queue = rankedCandidates(state, exclude).filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url)).slice(0, limit);
   const total = queue.length;
   let done = 0;
   let consecutiveFailures = 0;
@@ -612,13 +614,14 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
   }
 }
 
-const MANY_ROUNDS = 3;        // extendListMany: how many times it reads more albums before it gives up
+const MANY_ROUNDS = 6;        // extendListMany: how many times it reads more albums before it gives up
 const MANY_TAG_CHECK = 160;   // how many leftovers get their genres checked in one round
 
 /**
  * The radio: up to `count` new albums at the end of today's list for `view`, chosen by the same rules as the list itself (an album
  * must fit the taste, a genre does not take over, one album per artist). The genres of the leftovers of the run are checked first; if
  * that is not enough, more of the user's albums are read and the genres of what they recommend are checked, up to MANY_ROUNDS times.
+ * The albums of each round are saved as soon as they are found, so the page can show them before the batch is over.
  * Returns the ids it added (fewer than `count`, or none, when there is nothing more that fits).
  */
 export async function extendListMany({ fetch: fetchFn, store, view = 'best', tags = [], count = 50, now = new Date(), tuning }) {
@@ -629,17 +632,24 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
   if (!list || list.date !== today || !state.owned) return [];
   const added = [];
-  const exclude = () => {
-    const ids = [...list.ids, ...added];
-    return { ids, artists: ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) };
-  };
+  const exclude = () => ({ ids: list.ids, artists: list.ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) });
   const pick = (n) => (view === 'surprise' ? pickSurprise : view === 'tags' ? (s, c, e) => pickFocused(s, c, keys, e, { allowUnknown: false }) : pickBest)(state, n, exclude());
 
+  // What a round finds goes into the list and is saved at once: the page shows those albums while the next round is still reading.
+  const checkAndPick = async () => {
+    await readCandidateTags(fetchFn, state, view === 'tags' ? EXTEND_TAG_CHECK : MANY_TAG_CHECK, () => {}, pacing, exclude());
+    const found = pick(count - added.length).filter((id) => !list.ids.includes(id));
+    if (!found.length) return;
+    list.ids.push(...found);
+    added.push(...found);
+    markShown(state, found);
+    await store.save(state);
+  };
+
   try {
+    await checkAndPick();
+    // Each round reads more of the user's albums and then checks the genres of what they recommend: what is read is always checked.
     for (let round = 0; round < MANY_ROUNDS && added.length < count; round++) {
-      await readCandidateTags(fetchFn, state, view === 'tags' ? EXTEND_TAG_CHECK : MANY_TAG_CHECK, () => {}, pacing, exclude());
-      for (const id of pick(count - added.length)) if (!added.includes(id) && !list.ids.includes(id)) added.push(id);
-      if (added.length >= count) break;
       const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
       let sources = view === 'tags' ? unreadSeeds() : pickSources(state, EXTEND_READS);
       if (view === 'tags' && !sources.length) {
@@ -648,16 +658,11 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
       }
       if (!sources.length) break;
       await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
+      await checkAndPick();
     }
-    if (added.length) {
-      list.ids.push(...added);
-      markShown(state, added);
-    }
-    await store.save(state);
-    return added;
-  } catch {
-    return [];
-  }
+    await store.save(state);   // (what was read is kept even when nothing new fits)
+  } catch { /* the albums of the rounds before stay in the list */ }
+  return added;
 }
 
 /**

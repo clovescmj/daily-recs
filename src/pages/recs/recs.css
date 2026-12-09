@@ -97,8 +97,17 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .button--large { --dr-label-lift: 1px; height: 40px; padding-inline: var(--dr-space-xl); font-size: var(--dr-font-m); justify-content: center; }
 
 /* ── Status (progress of a run) ─────────────────────────────────────────────────────────────────────────────────── */
-.more-status { margin: var(--dr-space-xl) 0 var(--dr-space-s); text-align: center; color: var(--dr-text-muted); font-size: var(--dr-font-m); }
+.more-status { display: flex; align-items: center; justify-content: center; gap: var(--dr-space-s); margin: var(--dr-space-xl) 0 var(--dr-space-s); color: var(--dr-text); font-size: var(--dr-font-m); }
 .more-status[hidden] { display: none; }
+.more-status.is-end { flex-direction: column; gap: var(--dr-space-2xs); }
+.more-status-sub { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
+.more-status-check { display: inline-flex; width: 18px; height: 18px; color: var(--dr-success); }
+.more-status-check svg { width: 100%; height: 100%; fill: currentColor; }
+.eq.eq--small { height: 14px; gap: var(--dr-space-2xs); }
+.eq--small i { width: 3px; }
+.eq--small i:nth-child(1) { height: 7px; } .eq--small i:nth-child(2) { height: 14px; } .eq--small i:nth-child(3) { height: 10px; }
+/* while the radio is finding albums: a placeholder after the last card, where they will come */
+.album-grid.is-growing::after { content: ''; aspect-ratio: 1; margin: var(--dr-space-s); border: 1px dashed var(--dr-border); border-radius: var(--dr-radius); animation: skeleton-in var(--dr-dur-slow) var(--dr-ease) both; }
 .status-box { background: var(--dr-surface-soft); border: 1px solid var(--dr-line); padding: var(--dr-space-m) var(--dr-space-l); margin-bottom: var(--dr-space-xl); }
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .button { margin-top: var(--dr-space-m); }
@@ -156,7 +165,7 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .skeleton-line.wide { width: 70%; } .skeleton-line.short { width: 30%; }
 @keyframes shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
 @keyframes skeleton-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .album-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .loading-sub { transition: none; } .eq i, .skeleton, .skeleton-cover, .skeleton-line { animation: none; } .eq i { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .landing { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .album-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .loading-sub { transition: none; } .eq i, .skeleton, .skeleton-cover, .skeleton-line, .album-grid.is-growing::after { animation: none; } .eq i { transform: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--dr-space-xl) var(--dr-space-l); }

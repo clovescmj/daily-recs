@@ -8,6 +8,7 @@ import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
+import { CHECK_CIRCLE, decorativeIcon } from './icons.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
 
@@ -306,7 +307,7 @@ export async function nextTrack() {
   if (!player.current.id) return startFirst();
   let next = whatIsNext();
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
-    toast('Loading more albums…');
+    toast('Finding more albums…');
     if (await moreForRadio()) next = whatIsNext();
     else toast('No more albums for today. Come back tomorrow, or pick another list.');
   }
@@ -342,7 +343,7 @@ export const toggleMute = () => { audio.muted = !audio.muted; };
 // ── The radio: more albums are asked for in the background, so the list does not end ────────────────────────────────
 
 const RADIO_BATCH = 50;                       // albums asked for at a time
-const RADIO_LOW = 10;                         // when this few albums are left to play, the next batch is asked for
+const RADIO_LOW = 20;                         // when this few albums are left to play, the next batch is asked for (a batch takes a few minutes)
 const RADIO_MAX = 300;                        // a list never grows past this many albums in a day
 const RADIO_RETRY_MS = 10 * 60 * 1000;        // after a batch that brought nothing, nothing is asked for again for a while
 let radioBusy = false;
@@ -356,10 +357,40 @@ async function waitForCards(ids) {
   for (let i = 0; i < 25 && !ids.every((id) => findCard(id)); i += 1) await sleepMs(200);
 }
 
-/** The line under the list that says more albums are on their way. */
-function showMoreStatus(on) {
+// ── The line under the list: albums on their way (and how many came so far), how many were added, or that there are no more today ──
+
+const MORE_ADDED_MS = 4000;   // "N more albums added" goes away by itself after this long
+const MORE_EQ = '<span class="eq eq--small" aria-hidden="true"><i></i><i></i><i></i></span>';
+const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0 };
+
+const radioListKey = () => `${session.view}|${session.tagKeys.join('+')}|${session.loadedDay}`;
+const plural = (n) => `${n} more album${n === 1 ? '' : 's'}`;
+
+/** kind: 'off', 'finding' (with how many came so far), 'added' (n albums, then off) or 'end' (nothing more fits today). */
+function setMoreStatus(kind, n = 0) {
   const line = document.getElementById('more-status');
-  if (line) line.hidden = !on;
+  const grid = document.getElementById('album-grid');
+  clearTimeout(more.timer);
+  more.kind = kind;
+  more.found = kind === 'finding' ? n : -1;
+  if (grid) grid.classList.toggle('is-growing', kind === 'finding');   // a placeholder at the end of the grid, where the albums will come
+  if (!line) return;
+  line.hidden = kind === 'off';
+  line.classList.toggle('is-end', kind === 'end');
+  if (kind === 'finding') line.innerHTML = `${MORE_EQ}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
+  else if (kind === 'added') {
+    line.innerHTML = `<span class="more-status-check">${decorativeIcon(CHECK_CIRCLE)}</span><span>${plural(n)} added</span>`;
+    more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
+  } else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
+}
+
+/** Called on every render: while a batch is being found, its albums arrive round by round; the line counts them. */
+function syncMoreStatus() {
+  if (more.kind === 'off' || more.kind === 'added') return;
+  if (more.key !== radioListKey() || radioOff()) { setMoreStatus('off'); return; }   // another list is on screen
+  if (more.kind !== 'finding') return;
+  const found = Math.max(0, visibleCardIds().length - more.base);
+  if (found !== more.found) setMoreStatus('finding', found);
 }
 
 /** A list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. */
@@ -372,19 +403,23 @@ const radioOff = () => {
 async function loadMoreAlbums() {
   if (radioBusy || radioOff()) return [];
   radioBusy = true;
-  showMoreStatus(true);
+  Object.assign(more, { key: radioListKey(), base: visibleCardIds().length });
+  setMoreStatus('finding');
+  let ids = [];
+  let answered = false;
   try {
     const reply = await send({ type: MSG.EXTEND_LIST, view: session.view, tags: session.tagKeys, count: RADIO_BATCH });
-    const ids = reply && reply.ok && Array.isArray(reply.ids) ? reply.ids : [];
+    answered = Boolean(reply && reply.ok);
+    ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
     if (ids.length) await waitForCards(ids); else radioPausedUntil = Date.now() + RADIO_RETRY_MS;
-    return ids;
   } catch {
     radioPausedUntil = Date.now() + RADIO_RETRY_MS;
-    return [];
   } finally {
     radioBusy = false;
-    showMoreStatus(false);
   }
+  const sameList = more.key === radioListKey() && !radioOff();
+  setMoreStatus(!sameList ? 'off' : ids.length ? 'added' : answered ? 'end' : 'off', ids.length);
+  return ids;
 }
 
 /** The list ran out while a batch is being loaded (or none was): waits for it. True when there are albums to play again. */
@@ -396,11 +431,12 @@ async function moreForRadio() {
 
 /** Called when a list is drawn and when a song starts: keeps albums ahead, so the list does not end. */
 export function maintainRadio() {
+  syncMoreStatus();
   if (radioBusy || radioOff() || Date.now() < radioPausedUntil || player.waiting) return;
   if (!session.hasList || session.pending || session.landing || session.newDay) return;
   const ids = visibleCardIds();
   if (!ids.length || ids.length >= RADIO_MAX) return;
-  const listKey = `${session.view}|${session.tagKeys.join('+')}|${session.loadedDay}`;
+  const listKey = radioListKey();
   const first = radioPrimed !== listKey && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
   if (!first && cardsLeft() > RADIO_LOW) return;
   radioPrimed = listKey;
