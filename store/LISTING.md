@@ -33,10 +33,12 @@ New music every day, built from your own taste. Never shows what you already own
 
 ## Graphics (you need to make these with the extension running)
 - Icon 128×128: already in the package (`icons/icon-128.png`).
-- Screenshots, 1280×800 (at least 1, up to 5). Done, with the current look (made from the mockup, with fake data):
-  1. `store/images/screenshot-1-1280x800.png`: the "daily recs" tab with the song cards and the player bar.
-  2. `store/images/screenshot-2-1280x800.png`: the same with the queue open.
-  A screenshot of your own profile (real covers) is better than fake covers if you are comfortable showing it.
+- Screenshots, 1280×800 (at least 1, up to 5). Done, in this order. Each one has the logo and a headline on the dark background; the first shows the page in a browser frame, the others show the feature alone. Made from a real profile (`store/images/source-profile-1280x800.png`) by `node tools/store-shots/build.mjs` (local, not in git):
+  1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, from your own taste").
+  2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me and Tags ("Three ways to dig").
+  3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its CSV export ("Keep the songs you love").
+  4. `store/images/screenshot-4-queue-1280x800.png`: the recommendations queue ("Always know what's next").
+  5. `store/images/screenshot-5-wishlist-1280x800.png`: the heart adds to the Bandcamp wishlist ("Straight to your wishlist").
 - Small promo tile 440×280 (required) and marquee 1400×560: already in `store/images/`.
 
 ## Privacy practices tab
@@ -63,7 +65,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 
 ## Before submitting
 - [x] The code is on GitHub (so the privacy policy URL exists).
-- [x] Screenshot 1 and the promo tiles are in `store/images/`; add more screenshots if you want.
+- [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).
 - [ ] Re-read the Bandcamp terms about automated access.
