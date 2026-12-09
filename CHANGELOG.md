@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.5
+- WebScrobbler now picks up what plays in Daily Recs. The sound lives in a frame of the extension, which WebScrobbler cannot see, so the bar now tells the page when a song starts, pauses and moves on (through a silent `<audio>` that does not play anything), marks itself as playing, and carries the album, the artist and the song where the Bandcamp connector looks for them. The bar looks the same.
+
 ## 1.6.4
 - Fixed: Surprise me could come with only a few songs when the Best matches list of the day was already long (the radio makes it longer): the genres were checked mostly on albums that Surprise me cannot repeat. Now only albums that can still get into the list are counted, there and when more albums are loaded.
 - Surprise me reaches more of the collection: a genre counts when at least 1% of your albums carry it (Best matches stays at 5%), so the smaller genres come in too. A genre of a single album still does not.

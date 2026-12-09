@@ -50,7 +50,7 @@
     el.innerHTML = `<div class="carousel-player-inner">
       <div class="col col-4-15 now-playing">
         <a class="np-art" target="_blank" rel="noopener" aria-label="Open album on Bandcamp"><img alt="No album playing"></a>
-        <div class="info"><a class="np-link" target="_blank" rel="noopener"><div class="title"></div><div class="artist">by <span></span></div></a>
+        <div class="info"><a class="np-link" target="_blank" rel="noopener"><div class="title" hidden></div><div class="title song"></div><div class="artist">by <span></span></div></a>
           <div class="collect"><a class="dr-act dr-act--wish wish" href="#" title="Add to wishlist" aria-label="Add to wishlist">${svg(P.heart, 'ci', '', 'Add to wishlist')}</a><a class="dr-act dr-act--save save" href="#" title="Add to Liked Songs" aria-label="Add to Liked Songs">${svg(P.addCircle, 'ci', '', 'Add to Liked Songs')}</a><a class="dr-act dr-act--dislike dislike" href="#" title="Don't show music like this" aria-label="Don't show music like this">${svg(P.block, 'ci', '', 'Don\'t show music like this')}</a></div></div>
       </div>
       <div class="col col-7-15 progress-transport">
@@ -203,7 +203,8 @@
       if (isImageUrl(s.art)) { if (img.getAttribute('src') !== s.art) img.src = s.art; } else img.removeAttribute('src');
       q('.np-art').href = q('.np-link').href = typeof s.url === 'string' && s.url.startsWith('https://') ? s.url : '#'; // (only https: this page is bandcamp.com)
       img.alt = s.albumTitle ? `Cover of ${s.albumTitle}${s.artist ? ` by ${s.artist}` : ''}` : 'No album playing';
-      setText(q('.now-playing .title'), s.songTitle || s.albumTitle || ''); // the song, with the artist under it
+      setText(q('.now-playing .title:not(.song)'), s.albumTitle || ''); // hidden: WebScrobbler reads the album from the first `.now-playing .title`, as on Bandcamp's own player
+      setText(q('.now-playing .title.song'), s.songTitle || s.albumTitle || ''); // the song, with the artist under it
       setText(q('.now-playing .artist span'), s.artist || '');
       q('.now-playing .artist').style.display = s.artist ? '' : 'none';
       q('.collect').style.visibility = s.artist && !s.plain ? '' : 'hidden'; // a song played while waiting is not on any list: nothing to wish, like or skip
@@ -281,6 +282,14 @@
       setText(q('.trk'), s.msg || s.track || '');
       setText(q('.pos'), mmss(s.cur)); setText(q('.dur'), mmss(s.dur));
       const busy = !!s.busy, playing = !!s.playing && !busy;
+      // WebScrobbler's Bandcamp connector reads this page like Bandcamp's own player: it looks for a `.playing` element and takes the
+      // first `.now-playing` in the document. So while we play, carry that class and sit before the (hidden) native player; when we stop, step back.
+      el.classList.toggle('playing', playing);
+      const body = el.parentNode;
+      if (body && body.nodeType === 1) {
+        if (playing && body.firstElementChild !== el) body.prepend(el);
+        else if (!playing && body.lastElementChild !== el && body.firstElementChild === el) body.append(el);
+      }
       q('.play').style.display = !busy && !playing ? 'inline-block' : 'none';
       q('.pause').style.display = playing ? 'inline-block' : 'none';
       q('.busy').style.display = busy ? 'block' : 'none';
@@ -298,6 +307,18 @@
       q('.vol-amt').style.width = pct(s.vol); q('.vol-control').style.left = pct(s.vol);
       const icon = q('.vol-icon path'); const want = s.vol > 0 ? P.vol : P.mute;
       if (icon.getAttribute('d') !== want) icon.setAttribute('d', want);
+      tellScrobblers(playing, Math.floor(s.cur || 0));
+    }
+
+    // The sound is in an iframe, so tell page-level listeners (WebScrobbler) what an <audio> in this page would: `playing`, `pause`, `timeupdate`.
+    // This goes to our own silent element (src/content/early.js), never to Bandcamp's.
+    let scrobbleState = { playing: false, sec: -1 };
+    function tellScrobblers(playing, sec) {
+      const probe = document.getElementById('dr-scrobble-audio');
+      if (!probe) return;
+      const fire = (type) => probe.dispatchEvent(new Event(type));
+      if (playing !== scrobbleState.playing) { scrobbleState.playing = playing; scrobbleState.sec = sec; fire(playing ? 'playing' : 'pause'); return; }
+      if (playing && sec !== scrobbleState.sec) { scrobbleState.sec = sec; fire('timeupdate'); }
     }
     return { el, update, closeMenus: () => { closePanels(); } };
   }
