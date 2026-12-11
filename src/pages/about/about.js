@@ -1,4 +1,7 @@
 import { PROJECT_NAME, reportBugUrl, supportUrl } from '../../lib/config.js';
+import { ADD_CIRCLE, BLOCK, decorativeIcon, HEART } from '../recs/icons.js';
+import { listeningSummary } from '../../lib/listening.js';
+import { LISTENING_KEY } from '../../lib/storage-keys.js';
 import { summary } from '../../lib/taste-sync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,6 +10,10 @@ $('version').textContent = chrome.runtime.getManifest().version;
 $('feedback-link').href = supportUrl(chrome.runtime.id);
 $('bug-link').href = reportBugUrl(chrome.runtime.getManifest().version, navigator.userAgent);
 document.querySelectorAll('[data-name]').forEach((el) => { el.textContent = PROJECT_NAME; });
+
+// The icons of the card buttons, next to their names under "What you get".
+const ACTION_ICONS = { wishlist: HEART, like: ADD_CIRCLE, hide: BLOCK };
+document.querySelectorAll('[data-icon]').forEach((el) => { el.innerHTML = decorativeIcon(ACTION_ICONS[el.dataset.icon]); });
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -27,6 +34,24 @@ async function showSyncSummary() {
 
 showSyncSummary();
 
+/** "Your listening": the taste match and the four counts it comes from, kept on this computer by the service worker. */
+async function showListening() {
+  let record = null;
+  try { record = (await chrome.storage.local.get(LISTENING_KEY))[LISTENING_KEY]; } catch { /* storage unavailable: show zeros */ }
+  const s = listeningSummary(record);
+  $('listening-empty').hidden = !s.empty;
+  $('listening-data').hidden = s.empty;
+  const count = (n) => Number(n || 0).toLocaleString('en-US');
+  $('taste-match').textContent = s.rate;
+  $('taste-match-detail').textContent = s.detail;
+  for (const field of ['played', 'heard', 'saved', 'hidden']) $(`count-${field}`).textContent = count(s[field]);
+  const since = s.since ? ` since ${new Date(s.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : '';
+  $('listening-note').textContent = `Counted on this computer${since}.`;
+}
+
+showListening();
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && LISTENING_KEY in changes) showListening(); });
+
 // Clear saved data: the local copy first (so the sync that follows has nothing to send back), then the part kept in the Google account.
 function showClearStep(step) {
   $('clear-data').hidden = step !== 'ask';
@@ -46,4 +71,5 @@ $('clear-yes').addEventListener('click', async () => {
   }
   showClearStep('ask');
   showSyncSummary();
+  showListening();
 });

@@ -1,6 +1,6 @@
 # Daily Recs for Bandcamp
 
-New music every day, built from your own taste.
+New music picked for you every day, from your own taste.
 
 A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a fresh list of albums picked from what you own and what you've saved, never repeating and never showing what you already have.
 
@@ -14,8 +14,9 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 
 ## How it works
 - Starts from what you own and what you've saved on Bandcamp, and follows what the fans of those albums also own.
-- Shows only what's new to you: nothing you own, nothing repeated. An album only gets in if it shares a genre with your taste, no genre takes more than about a fifth of a list, and albums of the same genre are not played one after the other. A list can be shorter than 50 when few albums fit.
-- The **heart** adds the song of a card to your Bandcamp wishlist, the **+** saves it to Liked Songs (kept in your browser, exportable to a CSV file), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
+- When everything those albums point at has been heard, it looks one step further (what the albums close to your taste recommend). Only a list still under 20 albums gets albums of Bandcamp's discover page, in the genres of your collection, up to 20.
+- Shows only what's new to you: nothing you own, nothing repeated. An album only gets in if it shares a genre with your taste, the genres take turns (the ones most of your albums carry lead, by the square root of their size, without crowding out the rest), and albums of the same genre are not played one after the other. A list can be shorter than 50 when few albums fit.
+- The **heart** adds the song of a card to your Bandcamp wishlist and to Liked Songs, the **+** saves it to Liked Songs only (kept in your browser, exportable to a CSV file), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
 - **Tags:** albums with the genres you choose; type any tag. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
 - **Best matches:** the albums that the most fans of your albums also own.
 - **Surprise me:** albums from deeper in the same ranking, further from what you own. It never repeats Best matches.

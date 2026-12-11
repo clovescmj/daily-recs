@@ -11,6 +11,7 @@ import { hashSource } from './taste-sync.js';
 const KIND_WEIGHT = Object.freeze({ collection: 1, wishlist: 0.85 });
 const LIKED_BONUS = 1.5;        // albums liked in the extension are the strongest signal
 const WISHLISTED_BONUS = 1.2;   // ...and so, a little less, are the ones the user put in the wishlist from there
+const OTHER_SOURCE = 0.5;       // an album that is not the user's (read one step beyond their own, see recommender.js) counts half
 const RECENCY_FLOOR = 0.75;            // the oldest item still counts 75% as much as the newest
 const MAX_TASTE_TAGS = 300;
 
@@ -27,7 +28,11 @@ export function createSourceWeigher(state) {
   const urlsOf = (ids) => new Set((ids || []).map((id) => state.pool && state.pool[id] && state.pool[id].url).filter(Boolean));
   const likedUrls = urlsOf([...(state.liked || []), ...savedAlbumIds(state)]); // the Liked list weighs like the old likes did
   const wishlistedUrls = urlsOf(state.wishlisted);
-  return (url) => (base.get(url) ?? 1) * (likedUrls.has(url) ? LIKED_BONUS : wishlistedUrls.has(url) ? WISHLISTED_BONUS : 1);
+  return (url) => {
+    if (likedUrls.has(url)) return (base.get(url) ?? 1) * LIKED_BONUS;
+    if (wishlistedUrls.has(url)) return (base.get(url) ?? 1) * WISHLISTED_BONUS;
+    return base.get(url) ?? OTHER_SOURCE;
+  };
 }
 
 const MERGED = /[#,;/]/;

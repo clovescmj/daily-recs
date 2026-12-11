@@ -8,6 +8,7 @@ import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
+import { listenSource, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, decorativeIcon } from './icons.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -39,12 +40,16 @@ function savePlayed() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writePlayed, 300);
 }
-const PLAYED_AFTER_S = 2;           // a song that went on this long counts as played: its album is kept out of the next days' lists
+const PLAYED_AFTER_S = 2;           // a song that went on this long counts as played: its album is kept out of the next days' lists (two seconds are often enough to know)
 const playedSent = new Set();
+let songCounted = false;             // the song that plays now was counted as played (for About): it is counted once, and as heard if it ends
 /** Tells the service worker, once per album, that one of its songs really played (not just a skip). */
 function countAsPlayed() {
   const { current } = player;
-  if (player.waiting || !/^\d+$/.test(String(current.id)) || playedSent.has(current.id) || audio.paused || audio.currentTime < PLAYED_AFTER_S) return;
+  if (player.waiting || !/^\d+$/.test(String(current.id)) || audio.paused) return;
+  // For About, a song of the lists counts as played after PLAYED_SECONDS, once (a song played again from Liked Songs is not a new recommendation)
+  if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(session.view, player.album) }).catch(() => {}); }
+  if (playedSent.has(current.id) || audio.currentTime < PLAYED_AFTER_S) return;
   playedSent.add(current.id);
   send({ type: MSG.MARK_PLAYED, id: current.id });
   if (findCard(current.id)) markPickedPlayed().catch(() => {});   // (a song of the list on screen: not one that goes on from yesterday's list)
@@ -106,15 +111,24 @@ let recoveredAt = null;          // guards the one-shot recovery from an expired
 
 export const currentId = () => player.current.id;
 export const currentAlbum = () => player.album;
+export const playContext = () => player.context;   // 'list' (the recommendations) or 'liked' (the Liked Songs)
 
 // ── Tracks ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function fetchTracks(album, { fresh = false } = {}) {
   const cached = trackCache.get(album.id);
   if (!fresh && cached && Date.now() - cached.at < TRACKS_TTL_MS) return cached.tracks;
-  // Albums on a label's own domain can't be read from here (CORS); Bandcamp's embedded player lists their tracks.
-  const onBandcamp = isBandcampUrl(album.url);
-  const response = await fetch(onBandcamp ? album.url : embeddedPlayerUrl(album.id), { credentials: 'include' });
+  // Albums on a label's own domain can't be read from here (CORS); Bandcamp's embedded player lists their tracks. A bandcamp.com address
+  // can also redirect to the label's domain (listen.label.com), which the browser blocks: then the embedded player is asked as well.
+  let onBandcamp = isBandcampUrl(album.url);
+  let response;
+  try {
+    response = await fetch(onBandcamp ? album.url : embeddedPlayerUrl(album.id), { credentials: 'include' });
+  } catch (error) {
+    if (!onBandcamp) throw error;
+    onBandcamp = false;
+    response = await fetch(embeddedPlayerUrl(album.id), { credentials: 'include' });
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const html = await response.text();
   const tracks = (onBandcamp ? parseTracks : parseEmbeddedTracks)(html);
@@ -135,6 +149,7 @@ function setAlbum(album) {
 function playTrack(index) {
   const { tracks } = player.current;
   player.current.index = index;
+  songCounted = false;
   player.busy = false;
   player.message = '';
   recoveredAt = null;
@@ -665,7 +680,11 @@ export function initPlayer() {
   registerMediaSessionHandlers();
   restorePlayed().then(restoreNowPlaying);
   addEventListener('pagehide', () => { saveNowPlaying(true); writePlayed(); }); // (what is waiting in the 300 ms delay goes out as the page closes)
-  audio.addEventListener('ended', () => { noteGoodMoment(); nextTrack(); }); // (a song while waiting: another one, until the list is ready)
+  audio.addEventListener('ended', () => {
+    if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)
+    noteGoodMoment();
+    nextTrack();
+  }); // (a song while waiting: another one, until the list is ready)
   audio.addEventListener('error', recoverFromAudioError);
   audio.addEventListener('play', markPlaying);
   audio.addEventListener('pause', markPlaying);

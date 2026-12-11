@@ -106,6 +106,7 @@
   --dr-font-l: 1rem;                       /* 16px: a subheading */
   --dr-font-title: 1.25rem;                /* 20px: the title of a window or of the page of recs */
   --dr-font-xl: 1.5rem;                    /* 24px: the title of the opening screen and of About */
+  --dr-font-display: 2.5rem;               /* 40px: one figure that stands alone (the taste match of About) */
 
   /* weights (the font has regular and bold; medium falls on the nearest one where it is not installed) */
   --dr-weight-regular: 400;
@@ -118,6 +119,7 @@
   --dr-line-m-tight: 1.43em;               /* with font-m, a heading of a menu: 20px */
   --dr-line-m: 1.5714em;                   /* with font-m: 22px */
   --dr-line-xl: 1.5em;                     /* with font-xl */
+  --dr-line-display: 1;                    /* with font-display: a figure on one line, centred with what is next to it */
   --dr-line-tight: 1.3;                    /* a title or a two-line caption */
   --dr-line-normal: 1.4;                   /* compact interface text that can wrap (the player, the notices) */
   --dr-line-label: 1;                      /* the label of a button: centred by its ink, not by its line box (see --dr-label-lift) */

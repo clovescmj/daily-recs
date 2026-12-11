@@ -30,7 +30,7 @@ const jsFiles = () => {
   return found;
 };
 
-const TYPE_TOKEN = /--dr-(?:font-(?:xs|s|base|m|l|title|xl)|weight-[a-z]+|line-[a-z0-9-]+)\b/g;
+const TYPE_TOKEN = /--dr-(?:font-(?:xs|s|base|m|l|title|xl|display)|weight-[a-z]+|line-[a-z0-9-]+)\b/g;
 const declarations = (text) => [...text.matchAll(/(?:^|[\s;{])(font-size|font-weight|line-height|font)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]);
 const stripVars = (value) => value.replace(/var\([^)]*\)/g, '').replace(/\/\*.*?\*\//g, '').trim();
 

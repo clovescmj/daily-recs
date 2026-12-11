@@ -13,7 +13,7 @@ import {
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagsOfAlbum } from './taste-profile.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
 import { DAILY_COUNT, emptyState, idsOfTodaysLists, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
-import { markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle } from './ranking.js';
+import { listGate, listGenres, mainGenre, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
 import { scanSources } from './scanner.js';
 
 const SAMPLES_PER_RUN = 60;
@@ -255,6 +255,19 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
       if (!more.length) break;
       await readWithProgress(fetchFn, state, more, report, { ...info, picked: more.length }, pacing);
       ids = await pickWithTaste({ fetchFn, state, mode, count: DAILY_COUNT, report, pacing, avoidIds });
+    }
+    // Still short: what the user's albums recommend has been heard. One step further: what the albums close to the taste recommend.
+    for (let hop = 0; hop < WIDEN_HOP_ROUNDS && ids.length < DAILY_COUNT; hop++) {
+      const seeds = tasteHopSeeds(state, mode, WIDEN_HOP_BATCH, ids);
+      if (!seeds.length) break;
+      await readHop(fetchFn, state, seeds, report, { ...info, picked: seeds.length }, pacing);
+      ids = await pickWithTaste({ fetchFn, state, mode, count: DAILY_COUNT, report, pacing, avoidIds });
+    }
+    // Below the minimum, and only then, up to it: Bandcamp's discover page in the genres of the collection (no one of the user's points at
+    // those albums, so they never fill a list that has enough of its own).
+    if (ids.length < MIN_LIST) {
+      await report({ phase: PHASE.DISCOVERING });
+      ids = [...ids, ...(await discoverForList(fetchFn, state, mode, [...ids, ...avoidIds], MIN_LIST - ids.length, pacing))];
     }
     markShown(state, ids);
     if (mode === 'surprise') state.surprise = { date: today, ids };
@@ -561,6 +574,51 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Beyond the collection: when what the user's albums recommend has all been heard
+// ---------------------------------------------------------------------------------------------------------------------
+
+const WIDEN_HOP_BATCH = 30;        // albums close to the taste whose "you may also like" is read, one step beyond the user's own...
+const WIDEN_HOP_ROUNDS = 2;        // ...at most this many times in a run
+const MIN_LIST = 20;               // Bandcamp's discover page is asked only for a list shorter than this, and only up to it (as for genre lists)
+const WIDEN_DISCOVER_GENRES = 6;   // genres of the user's asked for on Bandcamp's discover page when that is not enough either (the least present first)
+
+/**
+ * Albums that pass the list's genre test, are not the user's and were not read yet. Albums already heard count too: they are no longer shown,
+ * but they still say where the taste goes. They are taken genre by genre in turn, the genres least present in `ids` first, so the biggest genres
+ * of the collection do not decide where the list looks. Albums that came from a step beyond are never read in turn (one step, never further).
+ */
+function tasteHopSeeds(state, mode, count, ids = []) {
+  const passes = listGate(state, mode);
+  const own = new Set((state.owned && state.owned.urls) || []);
+  const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
+  const usable = Object.values(state.pool)
+    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && passes(c))
+    .sort((a, b) => supporters(b) - supporters(a));
+  const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => mainGenre(c) === genre));
+  const seeds = takeTurns(queues, count);
+  return seeds.map((c) => ({ url: c.url, title: c.title }));
+}
+
+/**
+ * Up to `count` albums of Bandcamp's discover page in the user's own genres (see listGenres), with the rules of every list: nothing owned, heard or
+ * hidden, nothing in `ids` or shown today in another list, one album per artist. They are put in the pool; returns their ids (none when the page does not answer).
+ */
+async function discoverForList(fetchFn, state, mode, ids, count, pacing) {
+  const keys = listGenres(state, mode, ids).slice(0, WIDEN_DISCOVER_GENRES);
+  if (!keys.length || count <= 0) return [];
+  const { found, failed } = await readDiscover(fetchFn, state, keys, pacing);
+  if (failed) return [];
+  // One queue per genre, whatever its spellings ("post-punk", "postpunk"): pickDiscover takes them in turn, so each genre gets the same share.
+  const byGenre = {};
+  for (const key of keys) byGenre[key] = discoverTags(key, (state.tagLabels || {})[key]).flatMap((tag) => found[tag] || []);
+  const taken = [...new Set([...ids, ...(state.shownToday || [])])];   // (nor what another list showed today: the same page answers them all)
+  const artists = taken.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
+  const picks = pickDiscover(state, byGenre, keys, count, { ids: taken, artists });
+  for (const pick of picks) state.pool[pick.id] ||= pick;
+  return picks.map((pick) => pick.id);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // One more album for a list (when the user hides one, a new one takes its place at the end)
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -651,14 +709,32 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
     // Each round reads more of the user's albums and then checks the genres of what they recommend: what is read is always checked.
     for (let round = 0; round < MANY_ROUNDS && added.length < count; round++) {
       const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
-      let sources = view === 'tags' ? unreadSeeds() : pickSources(state, EXTEND_READS);
-      if (view === 'tags' && !sources.length) {
-        await scanSources({ fetch: fetchFn, state, count: EXTEND_SCAN, tuning: pacing, now: now.getTime() });
-        sources = unreadSeeds();
+      if (view === 'tags') {
+        let sources = unreadSeeds();
+        if (!sources.length) {
+          await scanSources({ fetch: fetchFn, state, count: EXTEND_SCAN, tuning: pacing, now: now.getTime() });
+          sources = unreadSeeds();
+        }
+        if (!sources.length) break;
+        await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
+      } else {
+        // The user's albums not read today come first; once they are all read (what they recommend is known), one step further.
+        const startOfDay = new Date(now).setHours(0, 0, 0, 0);   // (the albums read on other days give candidates again: each day starts a new pool)
+        const own = pickSources(state, EXTEND_READS).filter((source) => !(state.sampled[source.url] >= startOfDay));
+        const sources = own.length ? own : tasteHopSeeds(state, view, EXTEND_READS, list.ids);
+        if (!sources.length) break;
+        if (own.length) await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
+        else await readHop(fetchFn, state, sources, quiet, {}, pacing);
       }
-      if (!sources.length) break;
-      await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
       await checkAndPick();
+    }
+    if (view !== 'tags' && list.ids.length < MIN_LIST) { // still below the minimum: Bandcamp's discover page up to it, in the genres of the collection
+      const found = await discoverForList(fetchFn, state, view, list.ids, Math.min(MIN_LIST - list.ids.length, count - added.length), pacing);
+      if (found.length) {
+        list.ids.push(...found);
+        added.push(...found);
+        markShown(state, found);
+      }
     }
     await store.save(state);   // (what was read is kept even when nothing new fits)
   } catch { /* the albums of the rounds before stay in the list */ }

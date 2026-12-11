@@ -403,7 +403,7 @@ describe('lists built around genres the user picked', () => {
       const section = state.tagLists.doom ? state.tagLists.doom.discover : [];
       assert.ok(section.every((id) => state.pool[id]), 'kept while the list is from today');
       assert.ok(rankedCandidates(state).every((candidate) => !candidate.discover), 'never ranked for other lists');
-      assert.ok(state.today.ids.every((id) => !state.pool[id].discover));
+      assert.ok(state.today.ids.every((id) => !section.includes(id)), 'the section of a genre list never goes into Best matches');
     });
 
     test('a short list of today that has no discovery section (built before it existed) gets only that section, and the rest is left as it was', async () => {
@@ -929,5 +929,48 @@ describe('surprise next to a long best list', () => {
     const state = await ctx.run({ mode: 'surprise' });
     assert.equal(state.surprise.ids.length, DAILY_COUNT);
     assert.ok(state.surprise.ids.every((id) => !best.includes(id)), 'and repeats nothing of the best list');
+  });
+});
+
+describe('when the albums the collection points at have all been heard', () => {
+  // Four albums of the user's: about thirty albums straight from them. Everything else is only reachable one step further.
+  const direct = (fake, sources = 4) => new Set(Array.from({ length: sources }, (_, n) => fake.recsFor(n)).flat().map((c) => c.id));
+  const discoverAlbums = Array.from({ length: 80 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `Found ${i}`, artist: `Found Artist ${i}`, url: `https://found${i}.bandcamp.com/album/found-${i}` }));
+
+  test('Best matches looks one step further, at what the albums close to the taste recommend', async () => {
+    const ctx = await setup({ libraryCount: 4, wishlistCount: 0, candidateCount: 2000, sourceTags: () => ['metal'], candidateTags: () => ['metal'] });
+    const state = await ctx.run();
+    assert.equal(state.today.ids.length, DAILY_COUNT);
+    const near = direct(ctx.fake);
+    assert.ok(state.today.ids.some((id) => !near.has(Number(id)) && !near.has(id)), 'some albums come from one step further');
+  });
+
+  test('Best matches below the minimum gets albums of Bandcamp Discover, in the genres of the collection, up to the minimum and no more', async () => {
+    let near;
+    const ctx = await setup({
+      libraryCount: 2, wishlistCount: 0, candidateCount: 2000, sourceTags: () => ['metal'],
+      candidateTags: (i) => (near.has(900000 + i) ? ['metal'] : ['polka']),
+      discover: (tag) => (tag === 'metal' ? discoverAlbums : []),
+    });
+    near = direct(ctx.fake, 2);
+    const state = await ctx.run();
+    assert.equal(state.today.ids.length, 20);
+    assert.ok(state.today.ids.some((id) => String(id).startsWith('7')), 'albums of the discover page fill the list');
+    assert.ok(ctx.fake.calls.some((c) => c.url.endsWith('/api/discover/1/discover_web')));
+  });
+
+  test('Bandcamp Discover is not asked when the list reaches the minimum', async () => {
+    let near;
+    const ctx = await setup({
+      libraryCount: 6, wishlistCount: 0, candidateCount: 2000, sourceTags: () => ['metal'],
+      candidateTags: (i) => (near.has(900000 + i) ? ['metal'] : ['polka']),
+      discover: (tag) => (tag === 'metal' ? discoverAlbums : []),
+    });
+    near = new Set(Array.from({ length: 6 }, (_, n) => ctx.fake.recsFor(n)).flat().map((c) => c.id));
+    const state = await ctx.run();
+    assert.ok(state.today.ids.length >= 20 && state.today.ids.length < DAILY_COUNT, `a short list: ${state.today.ids.length}`);
+    assert.ok(!ctx.fake.calls.some((c) => c.url.endsWith('/api/discover/1/discover_web')), 'the discover page was not asked');
+    await extendListMany({ fetch: ctx.fake.fetch, store: ctx.store, view: 'best', count: 20, tuning: TUNING, now: NOW });
+    assert.ok(!ctx.fake.calls.some((c) => c.url.endsWith('/api/discover/1/discover_web')), 'nor by the radio');
   });
 });

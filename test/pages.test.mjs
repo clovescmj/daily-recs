@@ -90,7 +90,7 @@ test('feedback links: store support page, and a prefilled GitHub bug report with
 
 test('the loading box has a second line only when there is something to say', () => {
   assert.equal(progressParts({ phase: PHASE.SIGNING_IN }).detail, '');
-  assert.equal(progressParts({ phase: PHASE.PICKING }).title, `Choosing your ${DAILY_COUNT}`);
+  assert.equal(progressParts({ phase: PHASE.PICKING }).title, `Picking ${DAILY_COUNT} for you`);
   assert.equal(progressParts({ phase: PHASE.SAMPLING, done: 12, total: 60 }).detail, '12 of 60 albums');
   assert.equal(progressParts({ phase: PHASE.RANKING, candidates: 340 }).detail, '340 found');
   assert.match(progressParts({ phase: PHASE.SAMPLING, mode: 'tags', tagLabels: ['ambient'], done: 1, total: 4 }).title, /ambient/);

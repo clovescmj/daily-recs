@@ -30,7 +30,7 @@ export function progressParts(status) {
     case PHASE.TASTE: return { title: 'Checking tags', detail: albums };
     case PHASE.RANKING: return { title: 'Ranking candidates', detail: status.candidates ? `${formatNumber(status.candidates)} found` : '' };
     case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
-    case PHASE.PICKING: return { title: `Choosing your ${DAILY_COUNT}`, detail: '' };
+    case PHASE.PICKING: return { title: `Picking ${DAILY_COUNT} for you`, detail: '' };
     default: return { title: 'Working', detail: '' };
   }
 }

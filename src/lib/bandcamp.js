@@ -279,7 +279,7 @@ const MAX_TAGS = 8;
 const TAG_SEPARATORS = /[#,;/]/;
 
 // The same genre is written many ways ("e.b.m", "EBM", "electronic body music"; "dark wave", "darkwave"): they must count as one.
-const TAG_ALIASES = Object.freeze({ electronicbodymusic: 'ebm' });
+const TAG_ALIASES = Object.freeze({ electronicbodymusic: 'ebm', gothic: 'goth' });   // one genre, two spellings: they count, and take turns, as one
 export function normalizeTag(text) {
   const key = String(text).toLowerCase().replace(/[\s._-]+/g, '');
   return TAG_ALIASES[key] || key;

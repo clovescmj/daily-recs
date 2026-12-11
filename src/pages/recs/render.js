@@ -125,7 +125,7 @@ function renderGrid(state, status) {
   if (list) session.fresh = false;
   renderDiscover(state, list);
   if (!list && (status.running || session.pending) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
-  if (!list) { setEmpty(status.error ? '' : 'Getting your recommendations ready…'); return; }
+  if (!list) { setEmpty(status.error ? '' : 'Getting today\'s recommendations ready…'); return; }
   if (!ids.length) {
     // a genre list with a discover section: the section says what was not found, the other one still shows
     if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); }

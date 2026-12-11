@@ -2,7 +2,7 @@
 import { hashSource } from './taste-sync.js';
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
 import { isKnownGenre } from './genres.js';
-import { GENERIC_GENRES, createSourceWeigher, savedAlbumIds, tagFit, tagShare } from './taste-profile.js';
+import { GENERIC_GENRES, createSourceWeigher, savedAlbumIds, tagFit } from './taste-profile.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Ownership lookup: Sets are built once per `owned` snapshot instead of scanning arrays for every candidate.
@@ -36,12 +36,7 @@ const BOOSTED_SOURCE_SHARE = 0.3;
 const REJECTED_SOURCE_NET = -2;
 const FOCUS_PRIMARY_TAGS = 4;     // in a genre list the chosen genre must be among an album's first four tags
 const PRIMARY_TAGS = 4;            // an album's first tags say what genre it is; later ones are incidental
-const TAG_CAP_SLACK = 1.5;         // a genre may take up to 1.5x its share of the user's library in a list
-const MIN_TAG_CAP = 2;
-const BROAD_TAG_SHARE = 0.4;       // tags this common ("electronic") are not limited: they say little and don't distort a list
 const MAX_SOURCES_PER_ARTIST = 2;  // an artist's albums recommend the same things: more than two add nothing
-const MAX_GENRE_SHARE = 0.2;       // one genre (the first tag of an album) takes at most a fifth of a list...
-const RELAXED_GENRE_SHARE = 0.35;  // ...and a little more when that would leave the list short
 
 /** Net taste points of a source: likes that came from it minus dislikes that came from it. */
 export const sourceNet = (state, sourceUrl) => {
@@ -110,25 +105,52 @@ export function rankedCandidates(state, exclude = {}) {
 }
 
 /**
+ * Takes items from `queues` in turn, one from each queue per round, until `count` are taken or the queues are empty. Items that are not `usable`
+ * (checked when their turn comes) are skipped; `onTake` is called for each one taken. Every list uses it so that no genre gets more room than the others.
+ */
+export function takeTurns(queues, count, usable = () => true, onTake = () => {}) {
+  const rest = queues.map((queue) => [...queue]);
+  const taken = [];
+  while (taken.length < count && rest.some((queue) => queue.length)) {
+    for (const queue of rest) {
+      while (queue.length && !usable(queue[0])) queue.shift();
+      if (queue.length && taken.length < count) { const item = queue.shift(); taken.push(item); onTake(item); }
+    }
+  }
+  return taken;
+}
+
+/**
+ * Like takeTurns, but a queue with twice the weight gets twice the turns (smooth weighted round robin: each round every queue that still has
+ * something gains its weight, the richest one gives an item and pays the total). Queues are { weight, items }; a weight of 0 counts as a small one.
+ */
+export function takeWeightedTurns(queues, count, usable = () => true, onTake = () => {}) {
+  const rest = queues.map(({ weight, items }) => ({ weight: Math.max(weight || 0, 0.01), items: [...items], credit: 0 }));
+  const taken = [];
+  while (taken.length < count) {
+    for (const queue of rest) while (queue.items.length && !usable(queue.items[0])) queue.items.shift();
+    const open = rest.filter((queue) => queue.items.length);
+    if (!open.length) break;
+    const total = open.reduce((sum, queue) => sum + queue.weight, 0);
+    for (const queue of open) queue.credit += queue.weight;
+    const next = open.reduce((best, queue) => (queue.credit > best.credit ? queue : best));
+    next.credit -= total;
+    const item = next.items.shift();
+    taken.push(item);
+    onTake(item);
+  }
+  return taken;
+}
+
+/**
  * The albums of the discover page that may be shown in a genre list: the same rules as the other lists (nothing owned, seen or hidden,
  * one album per artist), `count` of them at most. Each tag's albums are taken in turn, so no tag takes over. `found` is { tag: [candidates] }.
  */
 export function pickDiscover(state, found, keys, count, exclude = {}) {
   const { seen, seenArtists, avoided } = exclusions(state, { ...exclude, keys });
-  const queues = Object.values(found).map((items) => shuffle([...items]));
   const artists = new Set();
-  const picks = [];
   const usable = (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !artists.has(c.artistId) && !isOwned(c, state.owned);
-  while (picks.length < count && queues.some((queue) => queue.length)) {
-    for (const queue of queues) {
-      while (queue.length && !usable(queue[0])) queue.shift();
-      const next = queue.shift();
-      if (!next || picks.length >= count) continue;
-      artists.add(next.artistId);
-      picks.push(next);
-    }
-  }
-  return picks;
+  return takeTurns(Object.values(found).map((items) => shuffle([...items])), count, usable, (c) => artists.add(c.artistId));
 }
 
 /** The genre an album is filed under: its first tag that says something (not "electronic"), or '' when its tags are not known. */
@@ -149,58 +171,30 @@ export function spreadByGenre(ids, genreFor) {
   return out;
 }
 
-/**
- * Keeps a list in proportion to the user's taste. Recommendations from Bandcamp tend to pile up in a few popular
- * neighbourhoods (say, darkwave next to post-punk and EBM), so without a limit one of them can take a quarter of the
- * list although it is a small part of the user's library. A genre may appear in at most `slack` times its share of the
- * library (and at least MIN_TAG_CAP albums); only an album's first few tags count, and very common tags are not limited.
- */
-function createTagLimiter(state, count) {
-  const used = new Map();
-  const primary = (candidate) => (candidate.tags || []).slice(0, PRIMARY_TAGS).map(normalizeTag);
-  const cap = (tag) => Math.max(MIN_TAG_CAP, Math.ceil(count * tagShare(state, tag) * TAG_CAP_SLACK));
-  return {
-    allows: (candidate) => primary(candidate).every((tag) => tagShare(state, tag) >= BROAD_TAG_SHARE || (used.get(tag) || 0) < cap(tag)),
-    take: (candidate) => primary(candidate).forEach((tag) => used.set(tag, (used.get(tag) || 0) + 1)),
-  };
-}
+/** The genre an album is: the first real genre among its first tags (not an umbrella like "electronic", nor "female vocals"), or '' when none is known. */
+export const mainGenre = (candidate) => ((candidate && candidate.tags) || []).slice(0, PRIMARY_TAGS).map(normalizeTag)
+  .find((tag) => tag && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)) || '';
 
 /**
- * Walks `order` and picks `count` albums, one per artist, keeping genres in proportion (see createTagLimiter). If that
- * leaves the list short, the limit is relaxed rather than returning fewer albums.
+ * Walks `order` and picks `count` albums, one per artist. The genres take turns (the best album of each first), and a genre's turns grow with
+ * the square root of how many of the user's albums carry it: what they have most of leads, without crowding out the rest (with 794 industrial
+ * albums and 81 goth ones, industrial gets about 3 turns for each one of goth, not 10). An album counts for its main genre (see mainGenre);
+ * albums with no known genre take turns as one more group, with the weight of the smallest genre.
  */
-function pickInProportion(state, order, count, onPick = () => {}) {
-  const hasProfile = Object.keys(state.tasteTags || {}).length > 0;
-  const limiter = createTagLimiter(state, count);
-  const artists = new Set();
-  const picks = [];
-  const genres = new Map();
-  const take = (candidate) => {
-    artists.add(candidate.artistId); picks.push(candidate.id); limiter.take(candidate); onPick(candidate);
-    const genre = genreOf(candidate);
-    if (genre) genres.set(genre, (genres.get(genre) || 0) + 1);
-  };
-  const genreFull = (candidate, share) => {
-    const genre = genreOf(candidate);
-    return Boolean(genre) && (genres.get(genre) || 0) >= Math.max(MIN_TAG_CAP, Math.ceil(count * share));
-  };
-  // Four passes, from the strictest to the loosest, until the list is full: (1) in proportion to the library and no genre above a fifth
-  // of the list; (2) the same with a genre allowed up to about a third; (3) only the proportion to the library; (4) one album per artist.
-  const passes = [
-    { proportional: true, share: MAX_GENRE_SHARE },
-    { proportional: true, share: RELAXED_GENRE_SHARE },
-    { proportional: true, share: 1 },
-    { proportional: false, share: 1 },
-  ];
-  for (const { proportional, share } of passes) {
-    for (const candidate of order) {
-      if (picks.length >= count) break;
-      if (artists.has(candidate.artistId)) continue;
-      if (proportional && hasProfile && !limiter.allows(candidate)) continue;
-      if (genreFull(candidate, share)) continue;
-      take(candidate);
-    }
+function pickEvenly(state, order, count, onPick = () => {}) {
+  const queues = new Map();
+  for (const candidate of order) {
+    const genre = mainGenre(candidate);
+    if (!queues.has(genre)) queues.set(genre, []);
+    queues.get(genre).push(candidate);
   }
+  const { counts } = genreCounts(state);
+  const smallest = Math.min(...[...queues.keys()].map((genre) => counts.get(genre)).filter(Boolean), Infinity);
+  const weightOf = (genre) => Math.sqrt(counts.get(genre) || (Number.isFinite(smallest) ? smallest : 1));
+  const artists = new Set();
+  const picked = takeWeightedTurns([...queues].map(([genre, items]) => ({ weight: weightOf(genre), items })), count,
+    (candidate) => !artists.has(candidate.artistId), (candidate) => { artists.add(candidate.artistId); onPick(candidate); });
+  const picks = picked.map((candidate) => candidate.id);
   return spreadByGenre(picks, (id) => genreOf(state.pool[id]));
 }
 
@@ -208,15 +202,21 @@ const CLOSE_GENRE_SHARE = 0.05;   // a genre is part of the user's taste when at
 const SURPRISE_GENRE_SHARE = 0.01; // "Surprise me" is where variety belongs: it reaches the smaller genres too...
 const CLOSE_GENRE_MIN = 2;        // ...and neither list takes a genre that a single album has
 
-/** The real genres (not umbrella ones) that enough of the user's albums with known tags carry. */
-function ownGenres(state, share) {
+/** How many of the user's albums with known tags carry each real genre (two spellings of one genre count once per album), and how many albums that is out of. */
+function genreCounts(state) {
   const albums = Object.values(state.albumTags || {}).filter(Boolean);
   const counts = new Map();
   for (const stored of albums) {
-    for (const tag of stored.split('|')) counts.set(tag, (counts.get(tag) || 0) + 1);
+    for (const tag of new Set(stored.split('|').map(normalizeTag))) if (tag && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)) counts.set(tag, (counts.get(tag) || 0) + 1);
   }
-  const needed = Math.max(CLOSE_GENRE_MIN, Math.ceil(albums.length * share));
-  return new Set([...counts].filter(([tag, count]) => count >= needed && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)).map(([tag]) => tag));
+  return { counts, albums: albums.length };
+}
+
+/** The real genres (not umbrella ones) that enough of the user's albums with known tags carry. */
+function ownGenres(state, share) {
+  const { counts, albums } = genreCounts(state);
+  const needed = Math.max(CLOSE_GENRE_MIN, Math.ceil(albums * share));
+  return new Set([...counts].filter(([, count]) => count >= needed).map(([tag]) => tag));
 }
 
 /**
@@ -228,6 +228,29 @@ function closeToTaste(state, share = CLOSE_GENRE_SHARE) {
   if (!Object.keys(state.tasteTags || {}).length) return null;
   const genres = ownGenres(state, share);
   return genres.size ? (candidate) => (candidate.tags || []).slice(0, PRIMARY_TAGS).some((tag) => genres.has(normalizeTag(tag))) : null;
+}
+
+/**
+ * The test an album must pass to get into "Best matches" (`mode` 'best') or "Surprise me" ('surprise'): the same one pickBest and pickSurprise use,
+ * without the thermometer. An album whose tags were not read never passes.
+ */
+export function listGate(state, mode) {
+  const close = closeToTaste(state, mode === 'surprise' ? SURPRISE_GENRE_SHARE : CLOSE_GENRE_SHARE);
+  if (close) return (candidate) => Boolean(candidate.tags && candidate.tags.length) && close(candidate);
+  if (Object.keys(state.tasteTags || {}).length) return (candidate) => (tagFit(state, candidate.tags) ?? 0) > 0;
+  return (candidate) => Boolean(candidate.tags && candidate.tags.length);
+}
+
+/**
+ * The user's own genres for a list (see ownGenres), the ones the albums in `ids` carry least first, in random order among equals: where more
+ * albums are looked for when the recommendations run out. How many of the user's albums carry a genre plays no part, so the biggest genres
+ * of a collection do not get more room than the others.
+ */
+export function listGenres(state, mode, ids = []) {
+  const used = new Map();
+  for (const id of ids) { const genre = mainGenre(state.pool[id]); if (genre) used.set(genre, (used.get(genre) || 0) + 1); }
+  const genres = shuffle([...ownGenres(state, mode === 'surprise' ? SURPRISE_GENRE_SHARE : CLOSE_GENRE_SHARE)]);
+  return genres.sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0));
 }
 
 const SAMPLE_DEPTH = 3;   // "Best matches" draws from the top 3 × the list size, not only from the very top
@@ -242,7 +265,7 @@ function sampleFromTop(ranked, count) {
   return [...weightedShuffle(top, (candidate) => 1 / (1 + rank.get(candidate) / count)), ...ranked.slice(count * SAMPLE_DEPTH)];
 }
 
-/** "Best matches": good candidates drawn from the top of the ranking, one per artist, kept in proportion to the user's taste. */
+/** "Best matches": good candidates drawn from the top of the ranking, one per artist, the genres taking turns (see pickEvenly). */
 export function pickBest(state, count, exclude) {
   const all = rankedCandidates(state, exclude);
   // With a genre of their own an album must be close to the taste (see closeToTaste): "nothing to do with what I have" never gets in,
@@ -254,7 +277,7 @@ export function pickBest(state, count, exclude) {
     const fitting = all.filter((candidate) => (tagFit(state, candidate.tags) ?? 0) > 0);
     if (fitting.length) ranked = fitting;
   }
-  const picks = pickInProportion(state, sampleFromTop(ranked, count), count);
+  const picks = pickEvenly(state, sampleFromTop(ranked, count), count);
   for (const candidate of ranked) { // last resort: repeated artists
     if (picks.length >= count) break;
     if (!picks.includes(candidate.id)) picks.push(candidate.id);
@@ -276,7 +299,7 @@ export function pickSurprise(state, count, exclude) {
   const acceptable = (candidate) => candidateNet(candidate, state) >= 0 && close(candidate);
   const deeper = shuffle(ranked.slice(count).filter(acceptable));
   const top = shuffle(ranked.slice(0, count).filter(acceptable)); // fallback when the deeper part is small
-  return pickInProportion(state, [...deeper, ...top], count, (candidate) => { candidate.surprise = true; });
+  return pickEvenly(state, [...deeper, ...top], count, (candidate) => { candidate.surprise = true; });
 }
 
 /** Random order where heavier items tend to come first (weighted sampling without replacement). */

@@ -220,7 +220,7 @@ describe('how much each album counts', () => {
   });
 });
 
-describe('lists stay in proportion to the user taste', () => {
+describe('the genres take turns', () => {
   const album = (n, tags, srcs) => ({ id: String(n), artistId: `a${n}`, title: `T${n}`, artist: `A${n}`, url: `https://c.bandcamp.com/album/${n}`, srcs, tags });
 
   function crowdedState() {
@@ -234,11 +234,67 @@ describe('lists stay in proportion to the user taste', () => {
   }
   const withTag = (state, ids, tag) => ids.filter((id) => state.pool[id].tags.includes(tag)).length;
 
-  test('a small genre does not take over the list, even when it ranks first', () => {
+  test('a genre that ranks first does not take over the list', () => {
     const state = crowdedState();
     const picks = pickBest(state, 30);
     assert.equal(picks.length, 30);
-    assert.ok(withTag(state, picks, 'darkwave') <= 5, `darkwave: ${withTag(state, picks, 'darkwave')}`);
+    // three genres take turns: ten albums each
+    assert.equal(withTag(state, picks, 'darkwave'), 10);
+  });
+
+  test('the genres most of the collection carries get no more room than the others', () => {
+    const state = stateWith([]);
+    // industrial, ebm and techno are on most of the user's albums; coldwave, noise and synthpop on a few
+    state.tasteTags = { industrial: 90, ebm: 80, techno: 70, coldwave: 10, noise: 10, synthpop: 10 };
+    for (let i = 0; i < 100; i++) state.sampled[`https://s${i}.bandcamp.com/a`] = 1;
+    const big = ['industrial', 'ebm', 'techno'];
+    for (let i = 0; i < 60; i++) state.pool[`b${i}`] = album(`b${i}`, [big[i % 3], big[(i + 1) % 3]], { s1: 9, s2: 9, s3: 9 });   // rank first
+    for (const genre of ['coldwave', 'noise', 'synthpop']) for (let i = 0; i < 10; i++) state.pool[`${genre}${i}`] = album(`${genre}${i}`, [genre], { s1: 2 });
+    const picks = pickBest(state, 30);
+    const main = (genre) => picks.filter((id) => state.pool[id].tags[0] === genre).length;   // (an album counts for its main genre)
+    for (const genre of [...big, 'coldwave', 'noise', 'synthpop']) assert.equal(main(genre), 5, genre);
+  });
+
+  test('a genre the collection has more of gets more turns, by the square root of its size', () => {
+    const state = stateWith([]);
+    state.tasteTags = { industrial: 80, goth: 20 };
+    for (let i = 0; i < 100; i++) state.sampled[`https://s${i}.bandcamp.com/a`] = 1;
+    // 400 of the user's albums are industrial and 100 goth: 4 times as many, so 2 times the turns (the square root), not 4
+    state.albumTags = {};
+    for (let i = 0; i < 400; i++) state.albumTags[`i${i}`] = 'industrial';
+    for (let i = 0; i < 100; i++) state.albumTags[`g${i}`] = 'goth';
+    for (let i = 0; i < 40; i++) state.pool[`pi${i}`] = album(`pi${i}`, ['industrial'], { s1: 3 });
+    for (let i = 0; i < 40; i++) state.pool[`pg${i}`] = album(`pg${i}`, ['goth'], { s1: 3 });
+    const picks = pickBest(state, 30);
+    assert.equal(picks.filter((id) => id.startsWith('pi')).length, 20);
+    assert.equal(picks.filter((id) => id.startsWith('pg')).length, 10);
+  });
+
+  test('two spellings of one genre count and take turns as one ("gothic" is goth)', () => {
+    const state = stateWith([]);
+    state.tasteTags = { industrial: 50, goth: 50 };
+    for (let i = 0; i < 100; i++) state.sampled[`https://s${i}.bandcamp.com/a`] = 1;
+    state.albumTags = {};
+    for (let i = 0; i < 100; i++) state.albumTags[`i${i}`] = 'industrial';
+    for (let i = 0; i < 50; i++) state.albumTags[`g${i}`] = 'goth';
+    for (let i = 0; i < 50; i++) state.albumTags[`h${i}`] = 'gothic';   // 100 goth albums in all: the same weight as industrial
+    for (let i = 0; i < 30; i++) state.pool[`pi${i}`] = album(`pi${i}`, ['industrial'], { s1: 3 });
+    for (let i = 0; i < 15; i++) state.pool[`pg${i}`] = album(`pg${i}`, ['goth'], { s1: 3 });
+    for (let i = 0; i < 15; i++) state.pool[`ph${i}`] = album(`ph${i}`, ['gothic'], { s1: 3 });
+    const picks = pickBest(state, 20);
+    assert.equal(picks.filter((id) => id.startsWith('pi')).length, 10);
+    assert.equal(picks.filter((id) => id.startsWith('pg') || id.startsWith('ph')).length, 10);
+  });
+
+  test('a genre gets more than the others only when the others have nothing left', () => {
+    const state = stateWith([]);
+    state.tasteTags = { industrial: 90, noise: 10 };
+    for (let i = 0; i < 100; i++) state.sampled[`https://s${i}.bandcamp.com/a`] = 1;
+    for (let i = 0; i < 40; i++) state.pool[`i${i}`] = album(`i${i}`, ['industrial'], { s1: 3 });
+    for (let i = 0; i < 2; i++) state.pool[`n${i}`] = album(`n${i}`, ['noise'], { s1: 1 });
+    const picks = pickBest(state, 20);
+    assert.equal(picks.length, 20);
+    assert.equal(picks.filter((id) => id.startsWith('n')).length, 2);
   });
 
   test('the limit is relaxed instead of returning a short list', () => {
@@ -290,7 +346,7 @@ describe('a list that fits and varies', () => {
     assert.equal(pickBest(state, 4).length, 4);
   });
 
-  test('one genre does not take more than about a fifth of the list while others are available', () => {
+  test('one genre does not take more than the others while they have albums', () => {
     const state = profileState();
     for (let i = 0; i < 40; i++) state.pool[`p${i}`] = album(`p${i}`, ['postpunk'], { s1: 9, s2: 9 });   // ranks first
     for (let i = 0; i < 10; i++) state.pool[`d${i}`] = album(`d${i}`, ['darkwave']);
@@ -299,7 +355,7 @@ describe('a list that fits and varies', () => {
     const picks = pickBest(state, 20);
     assert.equal(picks.length, 20);
     const first = picks.filter((id) => id.startsWith('p')).length;
-    assert.ok(first <= 7, `postpunk: ${first}`);   // a third of 20, at most (the fifth is relaxed only when it has to)
+    assert.equal(first, 5, `postpunk: ${first}`);   // four genres take turns: five albums each
   });
 
   test('two albums of the same genre are not put next to each other when it can be avoided', () => {

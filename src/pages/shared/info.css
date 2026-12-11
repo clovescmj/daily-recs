@@ -15,6 +15,29 @@ body.info ul { padding-left: var(--dr-space-l); }
 /* The logo (symbol, name and "For Bandcamp") at the top of the About page, aligned to the left. */
 .about-logo { display: block; height: 56px; width: auto; margin: var(--dr-space-xs) 0 var(--dr-space-xl); }
 
+/* "Your listening": the taste match on its own, then the four counts it comes from. */
+.taste-match { display: flex; align-items: center; gap: var(--dr-space-l); margin: var(--dr-space-s) 0 0; padding: var(--dr-space-l); border: 1px solid var(--dr-border); border-radius: var(--dr-radius); }
+.taste-match-value { font-size: var(--dr-font-display); line-height: var(--dr-line-display); font-weight: var(--dr-weight-bold); font-variant-numeric: tabular-nums; color: var(--dr-text); }
+.taste-match-text { display: flex; flex-direction: column; gap: var(--dr-space-2xs); }
+.taste-match-title { font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
+.taste-match-detail { font-size: var(--dr-font-m); line-height: var(--dr-line-normal); color: var(--dr-text-muted); }
+body.info .listening-counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--dr-space-s); margin: var(--dr-space-s) 0; padding: 0; list-style: none; }
+body.info .listening-counts li { display: flex; flex-direction: column; gap: var(--dr-space-2xs); padding: var(--dr-space-m) var(--dr-space-l); border: 1px solid var(--dr-border); border-radius: var(--dr-radius); background: var(--dr-surface-soft); line-height: var(--dr-line-tight); }
+.listening-counts strong { font-size: var(--dr-font-title); font-weight: var(--dr-weight-bold); font-variant-numeric: tabular-nums; color: var(--dr-text); }
+.listening-counts span { font-size: var(--dr-font-m); color: var(--dr-text); }
+.listening-counts small { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
+.listening-empty span { color: var(--dr-text-muted); }
+.listening-empty[hidden] { display: none; }
+body.info p.listening-note { margin-top: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-normal); color: var(--dr-text-muted); }
+@media (max-width: 560px) { body.info .listening-counts { grid-template-columns: repeat(2, 1fr); } }
+
+/* The icon of a card button, next to its name under "What you get". */
+.action-icon { display: inline-flex; vertical-align: -.2em; margin-right: var(--dr-space-xs); }
+.action-icon svg { width: 1.15em; height: 1.15em; fill: currentColor; }
+
+/* The line between the big parts of About. */
+.section-rule { margin: var(--dr-space-2xl) 0; border: 0; border-top: 1px solid var(--dr-border-soft); }
+
 /* What the Google account holds (under "Sync"): the one fact of the page that changes, so it gets its own box. */
 .sync-status { display: flex; flex-direction: column; gap: var(--dr-space-2xs); margin: var(--dr-space-s) 0 var(--dr-space-m); padding: var(--dr-space-m) var(--dr-space-l); border: 1px solid var(--dr-border); border-radius: var(--dr-radius); background: var(--dr-surface-soft); }
 .sync-label { font-size: var(--dr-font-m); color: var(--dr-text-muted); }

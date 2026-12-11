@@ -5,7 +5,8 @@ import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, ref
 import { scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { dequeueWishlistOp, emptyState, markPlayed, queueWishlistOp } from '../lib/state.js';
-import { DECISIONS_KEY } from '../lib/storage-keys.js';
+import { countFeedback, countListen } from '../lib/listening.js';
+import { DECISIONS_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
 import { tagFit } from '../lib/taste-profile.js';
 import { syncState } from '../lib/taste-sync.js';
 import { loadStatus, store } from './storage.js';
@@ -129,6 +130,7 @@ export const runFillSongs = ({ ids }) => enqueue(async () => {
 export const runFeedback = ({ id, kind, tags, index, track, trackId }) => enqueue(async () => {
   const state = await applyFeedback({ fetch: (...args) => fetch(...args), store, id, kind, tags, index, track, trackId });
   await recordDecision(state, { id, kind, tags });
+  await updateListening((record) => countFeedback(record, kind));
   await syncNow();
 });
 
@@ -144,6 +146,18 @@ async function recordDecision(state, { id, kind, tags = [] }) {
     await chrome.storage.local.set({ [DECISIONS_KEY]: addDecision(stored, entry) });
   } catch { /* the record is a help for tuning: it never gets in the way */ }
 }
+
+/** Changes the counts of the About page (see lib/listening.js). Like the record of decisions, it never gets in the way. */
+async function updateListening(change) {
+  try {
+    const stored = (await chrome.storage.local.get(LISTENING_KEY))[LISTENING_KEY];
+    const next = change(stored);
+    if (next !== stored) await chrome.storage.local.set({ [LISTENING_KEY]: next });
+  } catch { /* storage unavailable */ }
+}
+
+/** A song of the lists played for a while ('played') or to the end ('heard'). In the queue, so two counts never overwrite each other. */
+export const runListen = (kind, source = null) => enqueue(() => updateListening((record) => countListen(record, kind, Date.now(), source)));
 
 export const runWishlistQueue = (op) => enqueue(async () => {
   const state = await store.load();

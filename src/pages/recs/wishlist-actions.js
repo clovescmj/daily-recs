@@ -1,5 +1,6 @@
 // Wishlist / dislike. The heart toggles the Bandcamp wishlist (the only control that changes the user's Bandcamp account); the
 // thumb down says "don't show music like this". Wishlist changes are made by Bandcamp's own function, run inside the profile tab.
+import { listenSource } from '../../lib/listening.js';
 import { MSG } from '../../lib/messages.js';
 import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
 import { loadState, send, updateLiked } from './data.js';
@@ -28,8 +29,15 @@ function wishTarget(album, on) {
   return song && song.trackId ? { id: song.trackId, itemType: 't' } : { id: album.id, itemType: 'a' };
 }
 
-/** Heart: the Bandcamp wishlist, for the song of the card. Adding counts only if Bandcamp confirms; removing is best effort. */
-export async function setWish(id, on) {
+/** Counts a song that came into (or left) Liked Songs from the lists, for "Your listening": one per action, however many songs it moved. */
+const countLiked = async (on, id) => send({ type: MSG.LISTEN, kind: on ? 'liked' : 'unliked', ...listenSource(session.view, await poolAlbum(id)) }).catch(() => {});
+
+/**
+ * Heart: the Bandcamp wishlist, for the song of the card. Adding counts only if Bandcamp confirms; removing is best effort.
+ * A song added to the wishlist goes into Liked Songs too (when it is known and not there yet). Taking the heart off leaves it in Liked
+ * Songs: Bandcamp takes an album out of the wishlist when it is bought, and the song should not go with it.
+ */
+export async function setWish(id, on, fromList = true) {
   if (busyHearts.has(id)) return;
   const album = await poolAlbum(id);
   if (!album) return;
@@ -44,11 +52,15 @@ export async function setWish(id, on) {
       toast("Couldn't add it to your wishlist. Try again.");
       return;
     }
-    toast(result.ok ? (on ? 'Added to your wishlist' : 'Removed from your wishlist') : "Couldn't confirm the wishlist removal.");
+    if (!on) toast(result.ok ? 'Removed from your wishlist' : "Couldn't confirm the wishlist removal.");
     if (on) {
       noteGoodMoment();
       session.wished.add(id);
       if (target.itemType === 't') session.wishedSongs.set(id, target.id);
+      const song = playingSongOf(id) || album.song;
+      const known = song && song.title && Number.isInteger(song.i);
+      if (known && !session.saved.has(`${id}:${song.i}`)) await setSongs([{ id, i: song.i, title: song.title }], true, 'Added to your wishlist and Liked Songs', fromList);
+      else toast('Added to your wishlist');
     } else {
       session.wished.delete(id);
       session.wishedSongs.delete(id);
@@ -61,11 +73,11 @@ export async function setWish(id, on) {
 }
 
 /** The + of the player bar: adds a song to (or takes it out of) Liked Songs. Its album then feeds the search like the library does. */
-export async function setSave({ id, i, title }, on) {
-  await setSongs([{ id, i, title }], on, on ? 'Added to Liked Songs' : 'Removed from Liked Songs');
+export async function setSave({ id, i, title }, on, fromList = false) {
+  await setSongs([{ id, i, title }], on, on ? 'Added to Liked Songs' : 'Removed from Liked Songs', fromList);
 }
 
-async function setSongs(songs, on, message) {
+async function setSongs(songs, on, message, fromList = false) {
   for (const { id, i, all } of songs) {
     if (on) { session.saved.add(`${id}:${i}`); if (all) session.savedAlbums.add(id); } else { session.saved.delete(`${id}:${i}`); session.savedAlbums.delete(id); }
   }
@@ -73,6 +85,7 @@ async function setSongs(songs, on, message) {
   toast(message);
   await updateLiked(songs.map(({ id, i, title, all }) => ({ id, i, title: String(title || '').slice(0, 200), ...(all ? { all: true } : {}) })), on); // saved for good before anything else
   for (const { id, i, title } of songs) await send({ type: MSG.FEEDBACK, id, kind: on ? 'save' : 'unsave', index: i, track: String(title || '').slice(0, 200) });
+  if (fromList && songs.length) countLiked(on, songs[0].id);
   if (on) noteGoodMoment();
 }
 
@@ -85,19 +98,19 @@ export async function saveAlbumSong(id) {
   if (album && album.song && album.song.title) {
     const song = { id, i: album.song.i, title: album.song.title };
     const on = !session.saved.has(`${id}:${song.i}`);
-    await setSongs([song], on, on ? 'Added song to Liked Songs' : 'Removed song from Liked Songs');
+    await setSongs([song], on, on ? 'Added song to Liked Songs' : 'Removed song from Liked Songs', true);
     return;
   }
   if (session.savedAlbums.has(id)) { // already in: take the album's songs out
     const keys = [...session.saved].filter((key) => key.startsWith(`${id}:`));
     const saved = ((await loadState()) || {}).saved || [];
     const songs = keys.map((key) => Number(key.split(':')[1])).map((i) => ({ id, i, title: (saved.find((item) => item.id === id && item.i === i) || {}).title }));
-    await setSongs(songs, false, 'Removed album from Liked Songs');
+    await setSongs(songs, false, 'Removed album from Liked Songs', true);
     return;
   }
   const songs = await albumSongs(id).catch(() => []);
   if (!songs.length) { toast("Couldn't read this album's songs. Try again."); return; }
-  await setSongs(songs.map((song) => ({ ...song, all: true })), true, 'Added album to Liked Songs');
+  await setSongs(songs.map((song) => ({ ...song, all: true })), true, 'Added album to Liked Songs', true);
 }
 
 export async function dislikeAlbum(id) {

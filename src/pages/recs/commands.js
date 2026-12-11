@@ -23,9 +23,10 @@ const COMMANDS = {
   vol: (v) => isFraction(v) && player.setVolume(v),
   playAlbum: (v) => isAlbumId(v) && player.playAlbum(String(v)),   // a card (or a row of the queue): its song, and the list goes on
   // the heart and the thumb down act on the album named in the command (the queue's items), or on the one that is playing
-  wish: (v) => { const id = targetId(v); return id && setWish(id, !session.wished.has(id)); },
+  // an action counts for "Your listening" when it comes from the lists: a card or a row of the queue, or the bar while the lists play
+  wish: (v) => { const id = targetId(v); return id && setWish(id, !session.wished.has(id), isAlbumId(v) || player.playContext() === 'list'); },
   // the + : the track that is playing, or the one named in the command (from the Liked list)
-  save: (v) => { const track = isTrack(v) ? v : player.currentTrack(); return track && setSave(track, !session.saved.has(`${track.id}:${track.i}`)); },
+  save: (v) => { const track = isTrack(v) ? v : player.currentTrack(); return track && setSave(track, !session.saved.has(`${track.id}:${track.i}`), !isTrack(v) && player.playContext() === 'list'); },
   // the + of a row of the queue or of a card: the song of the card (an album whose song is not known: the album)
   saveAlbum: (v) => isAlbumId(v) && saveAlbumSong(String(v)),
   exportLiked: () => exportLikedSongs(),
