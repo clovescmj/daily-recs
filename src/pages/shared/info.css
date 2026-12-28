@@ -48,6 +48,7 @@ body.info p.listening-note { margin-top: 0; font-size: var(--dr-font-s); line-he
 body.info .dialog h2 { margin-top: 0; }
 .dialog-status { min-height: 1lh; color: var(--dr-text-muted); overflow-wrap: anywhere; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--dr-space-s); }
+.dialog-actions > :first-child { margin-right: auto; }   /* the backup, on the left: apart from the answer */
 .button--plain { border-color: var(--dr-border); background: var(--dr-surface); color: var(--dr-text); }
 .button--plain:hover:not(:disabled) { border-color: var(--dr-border-hover); background: var(--dr-button-plain-hover); }
 .button--plain:active:not(:disabled) { border-color: var(--dr-border-active); background: var(--dr-button-plain-active); }
