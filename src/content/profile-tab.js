@@ -113,11 +113,12 @@
   const sendCommand = (cmd, v) => state.frame && state.frame.contentWindow.postMessage({ dr: 'cmd', cmd, v }, EXTENSION_ORIGIN);
 
   /** A confirmation (a song added, a wishlist change): one line that goes away by itself. */
-  function showToast(message, icon) {
+  function showToast(message, icon, name) {
     DRNotice.show({
       id: 'toast',
       text: message,
       icon,
+      name,
       closable: false,
       autoHide: TOAST_MS,
     });
@@ -153,7 +154,7 @@
         else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
         break;
       case 'toast':
-        if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '');
+        if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '', typeof message.name === 'string' ? message.name.slice(0, MAX_TOAST_LENGTH) : '');
         break;
       case 'close': // a click inside the page: the menu of the player bar closes too
         if (state.bar) state.bar.closeMenus();

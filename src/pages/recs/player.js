@@ -204,7 +204,7 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
     player.current = { id, tracks, index: first };
     player.context = context;
     if (context === 'list' && startIndex === null) {
-      if (player.list && player.list !== list) toast(`Now playing ${title}`, LIST_ICON_PATHS[view]);   // (playback moved to another list)
+      if (player.list && player.list !== list) toast('Now playing', { iconPath: LIST_ICON_PATHS[view], name: title });   // (playback moved to another list)
       player.list = list;
       places.move(list, id);
     }

@@ -5,7 +5,7 @@
 // text button at its end, and, when the notice can be dismissed, a close icon after it. A notice that asks for something (to update, to
 // reload) has no close icon: it stays until the action is taken.
 //
-// DRNotice.show({ id, text, icon, action: { label, onClick }, closable = true, autoHide = 0, onClose }) shows one (the same id replaces it); `icon` is the path of a 24×24 icon before the text; `autoHide`
+// DRNotice.show({ id, text, name, icon, action: { label, onClick }, closable = true, autoHide = 0, onClose }) shows one (the same id replaces it); `icon` is the path of a 24×24 icon before the text; `name` goes after it, in bold; `autoHide`
 // is the time in ms after which it goes away by itself (a confirmation); the pointer over it keeps it.
 // DRNotice.hide(id) takes one away without calling onClose. Only one notice is on screen: a new one waits for the previous one to fade out.
 window.DRNotice = (() => {
@@ -88,7 +88,7 @@ window.DRNotice = (() => {
   }
 
   function draw(notice) {
-    const { id, text, icon = '', action = null, closable = true, autoHide = 0, onClose = () => {} } = notice;
+    const { id, text, name = '', icon = '', action = null, closable = true, autoHide = 0, onClose = () => {} } = notice;
     if (!closable && !autoHide) sticky = notice;
     const el = document.createElement('section');
     el.className = 'dr-notice';
@@ -102,6 +102,11 @@ window.DRNotice = (() => {
     const message = document.createElement('span');
     message.className = 'dr-notice-text';
     message.textContent = text;   // (text only: what comes from a page is never markup)
+    if (name) {
+      const strong = document.createElement('strong');
+      strong.textContent = name;
+      message.append(' ', strong);
+    }
     el.appendChild(message);
     if (action) {
       const button = document.createElement('button');
