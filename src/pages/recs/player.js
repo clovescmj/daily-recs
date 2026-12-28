@@ -10,7 +10,7 @@ import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
-import { CHECK_CIRCLE, decorativeIcon } from './icons.js';
+import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
 import { createPlaces, listName, listTitle } from '../../lib/list-places.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -188,7 +188,8 @@ function playTrack(index) {
 export async function playAlbum(id, startIndex = null, context = 'list') {
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
   const list = listOnScreen();   // (the user may switch lists while the page of the album loads)
-  const title = listTitle({ view: session.view, labels: session.tagKeys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) });
+  const { view } = session;
+  const title = listTitle({ view, labels: session.tagKeys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) });
   const album = await poolAlbum(id);
   if (!album) return;
   player.waiting = false;
@@ -203,7 +204,7 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
     player.current = { id, tracks, index: first };
     player.context = context;
     if (context === 'list' && startIndex === null) {
-      if (player.list && player.list !== list) toast(`Now playing ${title}`);   // (playback moved to another list)
+      if (player.list && player.list !== list) toast(`Now playing ${title}`, LIST_ICON_PATHS[view]);   // (playback moved to another list)
       player.list = list;
       places.move(list, id);
     }

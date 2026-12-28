@@ -16,6 +16,7 @@
   const STORE_ID = 'fefclbgoafhlnelkmbhcjbafoimgnako';
   const reviewUrl = () => `https://chromewebstore.google.com/detail/${STORE_ID}/reviews`;
   const MAX_TOAST_LENGTH = 200;
+  const ICON_PATH = /^M[MLHVQTZmlhvqtz\d\s.,-]{1,4000}$/;   // the path of an icon, and nothing else
   const TOAST_MS = 4500;
   const REINJECT_DELAY_MS = 150;
   const TOOLBAR_RECHECK_MS = [400, 1500];
@@ -112,10 +113,11 @@
   const sendCommand = (cmd, v) => state.frame && state.frame.contentWindow.postMessage({ dr: 'cmd', cmd, v }, EXTENSION_ORIGIN);
 
   /** A confirmation (a song added, a wishlist change): one line that goes away by itself. */
-  function showToast(message) {
+  function showToast(message, icon) {
     DRNotice.show({
       id: 'toast',
       text: message,
+      icon,
       closable: false,
       autoHide: TOAST_MS,
     });
@@ -151,7 +153,7 @@
         else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
         break;
       case 'toast':
-        if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH));
+        if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '');
         break;
       case 'close': // a click inside the page: the menu of the player bar closes too
         if (state.bar) state.bar.closeMenus();

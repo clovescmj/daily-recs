@@ -5,7 +5,7 @@
 // text button at its end, and, when the notice can be dismissed, a close icon after it. A notice that asks for something (to update, to
 // reload) has no close icon: it stays until the action is taken.
 //
-// DRNotice.show({ id, text, action: { label, onClick }, closable = true, autoHide = 0, onClose }) shows one (the same id replaces it); `autoHide`
+// DRNotice.show({ id, text, icon, action: { label, onClick }, closable = true, autoHide = 0, onClose }) shows one (the same id replaces it); `icon` is the path of a 24×24 icon before the text; `autoHide`
 // is the time in ms after which it goes away by itself (a confirmation); the pointer over it keeps it.
 // DRNotice.hide(id) takes one away without calling onClose. Only one notice is on screen: a new one waits for the previous one to fade out.
 window.DRNotice = (() => {
@@ -53,20 +53,24 @@ window.DRNotice = (() => {
     if (el) remove(el);
   }
 
+  function svgIcon(d) {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    icon.appendChild(path);
+    return icon;
+  }
+
   function closeButton(onClick) {
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'dr-notice-close';
     close.setAttribute('aria-label', 'Close');
     close.title = 'Close';
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 24 24');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.setAttribute('focusable', 'false');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', CLOSE_PATH);
-    icon.appendChild(path);
-    close.appendChild(icon);
+    close.appendChild(svgIcon(CLOSE_PATH));
     close.addEventListener('click', onClick);
     return close;
   }
@@ -84,12 +88,17 @@ window.DRNotice = (() => {
   }
 
   function draw(notice) {
-    const { id, text, action = null, closable = true, autoHide = 0, onClose = () => {} } = notice;
+    const { id, text, icon = '', action = null, closable = true, autoHide = 0, onClose = () => {} } = notice;
     if (!closable && !autoHide) sticky = notice;
     const el = document.createElement('section');
     el.className = 'dr-notice';
     el.dataset.notice = id;
     el.setAttribute('role', 'status');
+    if (icon) {
+      const mark = svgIcon(icon);
+      mark.classList.add('dr-notice-icon');
+      el.appendChild(mark);
+    }
     const message = document.createElement('span');
     message.className = 'dr-notice-text';
     message.textContent = text;   // (text only: what comes from a page is never markup)

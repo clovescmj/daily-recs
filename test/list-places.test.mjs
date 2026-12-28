@@ -33,4 +33,6 @@ test('a list is called what its button says, and a Tags list says which genres',
   assert.equal(listTitle({ view: 'best' }), 'Best matches');
   assert.equal(listTitle({ view: 'surprise', labels: ['metal'] }), 'Surprise me');
   assert.equal(listTitle({ view: 'tags', labels: ['post-punk', 'goth'] }), 'Tags: post-punk + goth');
+  assert.equal(listTitle({ view: 'tags', labels: ['a', 'b', 'c'] }), 'Tags: a + b + c');
+  assert.equal(listTitle({ view: 'tags', labels: ['a', 'b', 'c', 'd', 'e'] }), 'Tags: a + b + 3 more');
 });
