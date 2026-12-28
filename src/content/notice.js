@@ -131,9 +131,9 @@ window.DRNotice = (() => {
 
   /**
    * A modal window over the page (what's new after an update): the title (with a caption and a subtitle), a list and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
-   * `actions` is a list of rows with a button: { title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
+   * `actions` is a list of rows with a button: { id, title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
    * DRNotice.modal({ id, title, caption, subtitle, lead, items, actions, rate: { text, label, url, onClick }, onClose })
-   * Returns say(text), which writes how an action went under the rows.
+   * Returns say(id, text), which writes how the action of a row went, under its text.
    */
   function modal({ id, title, caption = '', subtitle = '', lead = '', items = [], actions = [], rate = null, onClose = () => {} }) {
     document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
@@ -208,11 +208,12 @@ window.DRNotice = (() => {
       list.appendChild(li);
     }
     if (items.length) dialog.appendChild(list);
-    for (const action of actions) dialog.appendChild(actionRow(action));
-    const status = document.createElement('p');
-    status.className = 'dr-modal-status';
-    status.setAttribute('role', 'status');
-    if (actions.length) dialog.appendChild(status);
+    const results = new Map();   // id of the row -> where its result is written
+    for (const action of actions) {
+      const { row, result } = actionRow(action);
+      results.set(action.id, result);
+      dialog.appendChild(row);
+    }
     if (rate && /^https:\/\//.test(rate.url || '')) {   // (a line to rate the extension in the store: only when there is a link)
       const foot = document.createElement('p');
       foot.className = 'dr-modal-foot';
@@ -233,7 +234,7 @@ window.DRNotice = (() => {
     void veil.offsetWidth;
     veil.classList.add('show');
     x.focus();
-    return (text) => { status.textContent = text; };
+    return (action, text) => { if (results.has(action)) results.get(action).textContent = text; };
   }
 
   /** A row of a modal: what the action does, and its button. The button is read with the title of the row ("Export" alone does not say what). */
@@ -250,15 +251,18 @@ window.DRNotice = (() => {
       bold.textContent = strong;
       about.append(' ', bold);
     }
-    words.append(name, about);
+    const result = document.createElement('p');
+    result.className = 'dr-modal-result';
+    result.setAttribute('role', 'status');
+    words.append(name, about, result);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = primary ? 'dr-modal-button primary' : 'dr-modal-button';
     button.textContent = label;
     button.setAttribute('aria-label', title);
-    button.addEventListener('click', onClick);
+    button.addEventListener('click', () => { result.textContent = ''; onClick(); });   // (the last result goes: the same text is then read again)
     row.append(words, button);
-    return row;
+    return { row, result };
   }
 
   return { show, hide, modal };

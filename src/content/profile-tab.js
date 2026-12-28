@@ -157,7 +157,7 @@
         if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '', typeof message.name === 'string' ? message.name.slice(0, MAX_TOAST_LENGTH) : '');
         break;
       case 'backup':   // how an action of the window "Backup & export" went
-        if (typeof message.msg === 'string') sayBackup(message.msg.slice(0, MAX_TOAST_LENGTH));
+        if (typeof message.action === 'string' && typeof message.msg === 'string') sayBackup(message.action, message.msg.slice(0, MAX_TOAST_LENGTH));
         break;
       case 'close': // a click inside the page: the menu of the player bar closes too
         if (state.bar) state.bar.closeMenus();
@@ -203,9 +203,9 @@
       title: 'Backup & export',
       lead: 'Take what you have here to another browser, or keep a copy.',
       actions: [
-        { title: 'Export backup', text: 'One file with your Liked Songs, what you played, skipped or hid, your genres and your numbers.', label: 'Export', primary: true, onClick: () => sendCommand('exportBackup') },
-        { title: 'Import backup', text: 'Adds what is missing here.', strong: 'Nothing you have is overwritten.', label: 'Import', onClick: () => picker.click() },
-        { title: 'Export songs as CSV', text: "Just the list of songs, for a spreadsheet. It can't be imported.", label: 'Export', onClick: () => sendCommand('exportLiked') },
+        { id: 'export', title: 'Export backup', text: 'One file with your Liked Songs, what you played, skipped or hid, your genres and your numbers.', label: 'Export', primary: true, onClick: () => sendCommand('exportBackup') },
+        { id: 'import', title: 'Import backup', text: 'Adds what is missing here.', strong: 'Nothing you have is overwritten.', label: 'Import', onClick: () => picker.click() },
+        { id: 'csv', title: 'Export songs as CSV', text: "Just the list of songs, for a spreadsheet. It can't be imported.", label: 'Export', onClick: () => sendCommand('exportLiked') },
       ],
       onClose: () => { sayBackup = () => {}; },
     });
