@@ -181,6 +181,8 @@ function playTrack(index) {
   maintainRadio();
 }
 
+let playRequest = 0;   // the last album asked for: a slower one asked for before must not take its place
+
 /**
  * Plays the song of a card: the one the artist highlights (or the first). `startIndex` plays that song instead (a song of Liked Songs, or
  * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
@@ -190,8 +192,9 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
   const list = listOnScreen();   // (the user may switch lists while the page of the album loads)
   const { view } = session;
   const title = listTitle({ view, labels: session.tagKeys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) });
+  const request = ++playRequest;
   const album = await poolAlbum(id);
-  if (!album) return;
+  if (!album || request !== playRequest) return;
   player.waiting = false;
   setAlbum(album);
   player.busy = true;
@@ -199,6 +202,7 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
   emit(true);
   try {
     const tracks = await fetchTracks(album);
+    if (request !== playRequest) return;   // another album was chosen while this one loaded
     if (!tracks.length) throw new Error('no streamable tracks');
     const first = startIndex !== null && startIndex < tracks.length ? startIndex : startingTrack(tracks);
     player.current = { id, tracks, index: first };
@@ -211,6 +215,7 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
     else if (context === 'list') places.goBack(list, id);
     playTrack(first);
   } catch (error) {
+    if (request !== playRequest) return;
     player.busy = false;
     player.message = `Couldn't play (${error.message}). Open it on Bandcamp.`;
     emit(true);
@@ -711,7 +716,7 @@ export function initPlayer() {
   audio.addEventListener('ended', () => {
     if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)
     noteGoodMoment();
-    nextTrack();
+    if (!player.busy) nextTrack();   // (the album the user just chose is still loading: it is the next one)
   }); // (a song while waiting: another one, until the list is ready)
   audio.addEventListener('error', recoverFromAudioError);
   audio.addEventListener('play', markPlaying);

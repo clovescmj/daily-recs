@@ -128,6 +128,11 @@ describe('getFan', () => {
     await assert.rejects(getFan(async () => ({ json: async () => ({ error: true }) })), NotLoggedInError);
   });
 
+  test('a busy or broken Bandcamp is not the same as being signed out', async () => {
+    await assert.rejects(getFan(async () => response(429, '{}')), RateLimitedError);
+    await assert.rejects(getFan(async () => response(503, '<html>')), HttpError);
+  });
+
   test('rejects a profile URL that is not https', async () => {
     await assert.rejects(getFan(async () => ({ json: async () => ({ fan_id: 1, collection_summary: { url: 'http://evil.example/me' } }) })), NotLoggedInError);
   });
@@ -160,6 +165,12 @@ describe('loadLibrary', () => {
     const old = await loadLibrary(fake.fetch, fake.profileUrl, FAST, first, 1_000_000 + 8 * 86_400_000);
     assert.notEqual(old, first, 'a week later it is read again anyway');
     assert.equal(await loadLibrary(fake.fetch, fake.profileUrl, FAST, { ...first, fingerprint: undefined }, 1_000_000).then((l) => l.sources.length), 380, 'a copy from an older version is read again');
+  });
+
+  test('says it when Bandcamp asks to slow down, so the run waits and tries again', async () => {
+    const fake = createFakeBandcamp({ libraryCount: 250 });
+    fake.failures.push({ match: /collection_items$/, status: 429 });
+    await assert.rejects(loadLibrary(fake.fetch, fake.profileUrl, FAST), RateLimitedError);
   });
 
   test('stops instead of looping forever when the pagination token never advances', async () => {

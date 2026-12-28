@@ -377,15 +377,17 @@ function limitPerArtist(sources, limit) {
  *  1) albums the user liked become sources (their recommendations turn into suggestions);
  *  2) up to 30% of the slots go to sources that already produced likes;
  *  3) sources that produced a lot of dislikes are skipped;
- *  4) the rest: never-read sources first, then the ones read before; recent purchases and saves are more likely;
+ *  4) the rest: never-read sources first, then the ones read before, each with the same chance;
  *  5) no more than two albums per artist.
+ * `notSince`: the ones read from this time on are left out (what they recommend is already known).
  */
-export function pickSources(state, count) {
+export function pickSources(state, count, { notSince = Infinity } = {}) {
   const likedAlbums = [...(state.liked || []), ...savedAlbumIds(state)]
     .map((id) => state.pool[id]).filter(Boolean)
     .map((album) => ({ url: album.url, title: album.title, artist: album.artist }))
     .filter((source) => !state.sampled[source.url]);
-  const eligible = state.owned.sources.filter((source) => isBandcampUrl(source.url) && sourceNet(state, source.url) > REJECTED_SOURCE_NET);
+  const eligible = state.owned.sources.filter((source) => isBandcampUrl(source.url) && sourceNet(state, source.url) > REJECTED_SOURCE_NET
+    && !(state.sampled[source.url] >= notSince));
   const boosted = shuffle(eligible.filter((source) => sourceNet(state, source.url) > 0))
     .slice(0, Math.ceil(count * BOOSTED_SOURCE_SHARE));
   const boostedUrls = new Set(boosted.map((source) => source.url));
@@ -396,7 +398,7 @@ export function pickSources(state, count) {
   return limitPerArtist([...likedAlbums, ...boosted, ...neverRead, ...readBefore], MAX_SOURCES_PER_ARTIST).slice(0, count);
 }
 
-/** Remembers that these albums (and their artists) were shown today: from tomorrow on they never come back. */
+/** Remembers that these albums (and their artists) were shown today (what keeps an album out of the next days is having been played or skipped, see state.js). */
 export function markShown(state, ids) {
   state.shownToday = [...new Set([...(state.shownToday || []), ...ids])];
   state.shownArtistsToday = [...new Set([...(state.shownArtistsToday || []), ...ids.map((id) => state.pool[id].artistId)])];

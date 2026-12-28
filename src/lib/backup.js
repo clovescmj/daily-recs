@@ -104,7 +104,7 @@ function cleanAlbum(id, raw) {
 }
 
 function cleanHidden(raw, withKeys) {
-  const entry = { artistId: toNumericId(raw.artistId), near: idsOf(raw.near) };
+  const entry = { artistId: toNumericId(raw.artistId), near: idsOf(raw.near), ...(count(raw.at) ? { at: raw.at } : {}) };
   return withKeys ? { keys: listOf(raw.keys).map((key) => text(key, 60)).filter(Boolean), ...entry } : entry;
 }
 

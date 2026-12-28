@@ -10,7 +10,7 @@ export const MSG = Object.freeze({
   WISHLIST_OP: 'wishlist-op',        // content script -> runs Bandcamp's own wishlist function inside the profile tab
   WISHLIST_QUEUE: 'wishlist-queue',  // remember an operation for later (a failure)
   WISHLIST_DONE: 'wishlist-done',
-  MARK_PLAYED: 'mark-played',        // a song of this album played for a few seconds (the album is kept out of the next days' lists)
+  MARK_PLAYED: 'mark-played',        // a song of this album played for two seconds or more (the album and its artist are kept out of the next days' lists)
   MARK_SKIPPED: 'mark-skipped',      // a song of this album was skipped at once (the album is kept out too, but not its artist)
   EXTEND_LIST: 'extend-list',        // more albums at the end of a list: one when the user hides one, 50 at a time for the radio
   MORE_DISCOVER: 'more-discover',    // "Load more albums" under the discovery section of a genre list
@@ -31,7 +31,6 @@ export const MAX_FILL_SONGS = 20;    // cards asked for at a time
 const MAX_EXTEND_COUNT = 60;   // albums asked for at once at the end of a list (the radio asks for 50)
 const MAX_LABEL_LENGTH = 40;   // the text typed for a tag
 
-/** Returns the normalised message, or null if it isn't a well-formed message of ours. */
 /** The tags of a message: only valid keys, five at most. */
 const cleanTags = (tags) => (Array.isArray(tags) ? tags.filter(isTagKey).slice(0, 5) : []);
 
@@ -46,6 +45,7 @@ function cleanLabels(labels, tags) {
   return clean;
 }
 
+/** Returns the normalised message, or null if it isn't a well-formed message of ours. */
 export function parseMessage(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = toNumericId(raw.id);

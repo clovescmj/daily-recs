@@ -47,6 +47,12 @@ const withDefaults = (tuning = {}) => ({
 });
 const httpOptions = (pacing) => ({ baseDelayMs: pacing.retryDelayMs, pageDelayMs: pacing.pageDelayMs });
 
+/** The albums of today's other list: Best matches and Surprise me never repeat each other, whichever is made (or grows) first. A Tags list may repeat both. */
+const otherListIds = (state, mode, today) => {
+  const other = mode === 'surprise' ? state.today : mode === 'best' ? state.surprise : null;
+  return other && other.date === today ? other.ids : [];
+};
+
 const chooser = (mode) => (mode === 'surprise' ? pickSurprise : pickBest);
 
 function errorCode(error) {
@@ -186,7 +192,7 @@ async function pickWithTaste({ fetchFn, state, mode, count, report, pacing, avoi
   const limit = mode === 'surprise' ? TASTE_CHECK_SURPRISE : TASTE_CHECK_BEST;
   const total = await readCandidateTags(fetchFn, state, limit, (done, of) => report.throttled({ phase: PHASE.TASTE, done, total: of }), pacing, { ids: avoidIds });
   if (total) await report({ phase: PHASE.TASTE, done: total, total });
-  return chooser(mode)(state, count, { ids: avoidIds }); // "Surprise me" never repeats what "Best matches" already shows
+  return chooser(mode)(state, count, { ids: avoidIds });
 }
 
 /** Reads `sources`, publishing progress; `extra` is merged into every status update. */
@@ -206,7 +212,7 @@ async function readWithProgress(fetchFn, state, sources, report, extra, pacing, 
 /**
  * Builds a list for today. Two lists can exist side by side: `state.today` (best matches, built first) and
  * `state.surprise` (deeper in the ranking, built only when asked). Without `force` this is a no-op when the list for
- * `mode` already exists. A new best list invalidates the surprise one.
+ * `mode` already exists. Neither list repeats the other (see otherListIds).
  * mode: 'best' (top matches) or 'surprise'.
  */
 export async function refresh({ fetch: fetchFn, store, force = false, mode = 'best', sampleCount = SAMPLES_PER_RUN, now = new Date(), tuning }) {
@@ -240,6 +246,7 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
     const firstRun = Object.keys(state.sampled).length === 0;
     const bootstrap = !state.tasteBootstrapped;
     const wanted = bootstrap ? Math.max(sampleCount, TASTE_BOOTSTRAP_SOURCES) : firstRun ? sampleCount + FIRST_RUN_EXTRA_SAMPLES : sampleCount;
+    const startedAt = Date.now();
     const sources = pickSources(state, wanted);
     const likedUrls = new Set(state.liked.map((id) => state.pool[id] && state.pool[id].url).filter(Boolean));
     const info = {
@@ -253,13 +260,12 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
 
     await report({ phase: PHASE.RANKING, candidates: Object.keys(state.pool).length });
     await sleep(pacing.stagePauseMs);
-    const avoidIds = mode === 'surprise' && state.today && state.today.date === today ? state.today.ids : [];
+    const avoidIds = otherListIds(state, mode, today);
     let ids = await pickWithTaste({ fetchFn, state, mode, count: DAILY_COUNT, report, pacing, avoidIds });
     await report({ phase: PHASE.PICKING });
     for (let top = 0; top < MAX_TOP_UPS && ids.length < DAILY_COUNT; top++) { // make sure the list is full
-      const more = pickSources(state, TOP_UP_SAMPLES);
-      if (!more.length) break;
-      await readWithProgress(fetchFn, state, more, report, { ...info, picked: more.length }, pacing);
+      const more = pickSources(state, TOP_UP_SAMPLES, { notSince: startedAt });   // (none left in a small collection: more of the candidates found are checked)
+      if (more.length) await readWithProgress(fetchFn, state, more, report, { ...info, picked: more.length }, pacing);
       ids = await pickWithTaste({ fetchFn, state, mode, count: DAILY_COUNT, report, pacing, avoidIds });
     }
     // Still short: what the user's albums recommend has been heard. One step further: what the albums close to the taste recommend.
@@ -465,6 +471,7 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
   if (!list || list.date !== todayKey(now) || !list.discover || !state.owned) return [];
   const more = list.discoverMore || { items: [], next: [] };
   const added = [];
+  let slowDown = false;   // Bandcamp asked for it: nothing else is read, and what is missing waits for the next click
   const exclude = () => {
     const ids = [...list.ids, ...list.discover, ...added.map((pick) => pick.id)];
     return { ids, artists: ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) };
@@ -475,17 +482,18 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
       added.push(...picks);
       const taken = new Set(picks.map((pick) => pick.id));
       more.items = more.items.filter((item) => !taken.has(item.id));
-      if (added.length >= DISCOVER_COUNT || !more.next.length) break;
+      if (added.length >= DISCOVER_COUNT || !more.next.length || slowDown) break;
       const following = [];   // not enough left: the next page of each one is read
       for (const entry of more.next) {
+        if (slowDown) { following.push(entry); continue; }
         try {
           const page = await fetchDiscoverPage(fetchFn, entry.tag, { ...httpOptions(pacing), slice: entry.slice, cursor: entry.cursor });
           const known = new Set(more.items.map((item) => item.id));
           more.items.push(...page.albums.filter((item) => !known.has(item.id)));
           if (page.cursor) following.push({ ...entry, cursor: page.cursor });
         } catch (error) {
-          if (error instanceof RateLimitedError) break;
           following.push(entry);   // (it is tried again the next time)
+          if (error instanceof RateLimitedError) slowDown = true;
         }
         await politePause(pacing.delayMs);
       }
@@ -540,13 +548,15 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list', mode: 'tags', tagLabels: labels });
       return state;
     }
-    if (!state.owned) {
+    try { // what was bought or saved since the last list must not be recommended (one request when nothing changed)
       const fan = await getFan(fetchFn);
       await report({ phase: PHASE.LIBRARY });
-      state.owned = await loadLibrary(fetchFn, fan.profileUrl, httpOptions(pacing));
+      state.owned = await loadLibrary(fetchFn, fan.profileUrl, httpOptions(pacing), state.owned, now.getTime());
       reconcileWishlist(state);
       state.fanId = fan.fanId;
       state.profileUrl = fan.profileUrl;
+    } catch (error) { // the library of the last time is good enough, unless nobody is signed in or Bandcamp asked to slow down
+      if (!state.owned || error instanceof NotLoggedInError || error instanceof RateLimitedError) throw error;
     }
     let seeds = seedsFor(state, keys);
     if (seeds.length < MIN_SEEDS) { // not enough albums of this genre known yet: read more of the user's albums
@@ -677,9 +687,25 @@ async function discoverForList(fetchFn, state, mode, ids, count, pacing) {
 // ---------------------------------------------------------------------------------------------------------------------
 
 const EXTEND_TAG_CHECK = 400;   // how deep into the leftovers the tags are read when none of the checked ones is left
-const EXTEND_READS = 25;
-const EXTEND_SCAN = 40;    // for a genre list: how many more of the user's albums are scanned to find albums of that genre   // when the candidates left over from the run are used up: read this many more albums, quietly
+const EXTEND_READS = 25;        // when the candidates left over from the run are used up: read this many more albums, quietly
+const EXTEND_SCAN = 40;         // for a genre list: how many more of the user's albums are scanned to find albums of that genre
 const quiet = Object.assign(() => Promise.resolve(), { throttled: () => undefined });
+
+/** What a list that grows cannot take: its own albums and artists, and the albums of the other list (see otherListIds). */
+const excludeFor = (state, view, list) => ({
+  ids: [...list.ids, ...otherListIds(state, view, list.date)], artists: list.ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean),
+});
+
+/** Best matches and Surprise me: reads the user's albums not read today, or, once they all are, one step further. False when there is nothing to read. */
+async function readFurther(fetchFn, state, view, list, now, pacing) {
+  const startOfDay = new Date(now).setHours(0, 0, 0, 0);   // (the albums read on other days give candidates again: each day starts a new pool)
+  const own = pickSources(state, EXTEND_READS, { notSince: startOfDay });
+  const sources = own.length ? own : tasteHopSeeds(state, view, EXTEND_READS, list.ids);
+  if (!sources.length) return false;
+  if (own.length) await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
+  else await readHop(fetchFn, state, sources, quiet, {}, pacing);
+  return true;
+}
 
 /**
  * Adds one new album to the end of today's list for `view` ('best', 'surprise' or 'tags'), chosen like the others (same rules,
@@ -693,7 +719,7 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].sort();
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
   if (!list || list.date !== today || !state.owned) return null;
-  const exclude = () => ({ ids: list.ids, artists: list.ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) });
+  const exclude = () => excludeFor(state, view, list);
   // For a genre list the new album must really be of that genre: albums whose tags were never read are not taken on trust.
   const pick = () => (view === 'surprise' ? pickSurprise : view === 'tags' ? (s, n, e) => pickFocused(s, n, keys, e, { allowUnknown: false }) : pickBest)(state, 1, exclude());
 
@@ -705,16 +731,15 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
     }
     if (!id) { // nothing left from the run: read a few more albums
       const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
-      let sources = view === 'tags' ? unreadSeeds() : pickSources(state, EXTEND_READS);
+      let sources = view === 'tags' ? unreadSeeds() : [];
       if (view === 'tags' && !sources.length) { // every known album of the genre was used: look for more of them among the user's albums
         await scanSources({ fetch: fetchFn, state, count: EXTEND_SCAN, tuning: pacing, now: now.getTime() });
         sources = unreadSeeds();
       }
-      if (sources.length) {
-        await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
-        await readCandidateTags(fetchFn, state, TASTE_CHECK_FOCUSED, () => {}, pacing, exclude());
-        [id] = pick();
-      }
+      if (sources.length) await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
+      if (view !== 'tags') await readFurther(fetchFn, state, view, list, now, pacing);
+      await readCandidateTags(fetchFn, state, TASTE_CHECK_FOCUSED, () => {}, pacing, exclude());
+      [id] = pick();
     }
     if (!id) { await store.save(state); return null; }
     list.ids.push(id);
@@ -744,7 +769,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
   if (!list || list.date !== today || !state.owned) return [];
   const added = [];
-  const exclude = () => ({ ids: list.ids, artists: list.ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) });
+  const exclude = () => excludeFor(state, view, list);
   const pick = (n) => (view === 'surprise' ? pickSurprise : view === 'tags' ? (s, c, e) => pickFocused(s, c, keys, e, { allowUnknown: false }) : pickBest)(state, n, exclude());
 
   // What a round finds goes into the list and is saved at once: the page shows those albums while the next round is still reading.
@@ -771,15 +796,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
         }
         if (!sources.length) break;
         await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
-      } else {
-        // The user's albums not read today come first; once they are all read (what they recommend is known), one step further.
-        const startOfDay = new Date(now).setHours(0, 0, 0, 0);   // (the albums read on other days give candidates again: each day starts a new pool)
-        const own = pickSources(state, EXTEND_READS).filter((source) => !(state.sampled[source.url] >= startOfDay));
-        const sources = own.length ? own : tasteHopSeeds(state, view, EXTEND_READS, list.ids);
-        if (!sources.length) break;
-        if (own.length) await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
-        else await readHop(fetchFn, state, sources, quiet, {}, pacing);
-      }
+      } else if (!(await readFurther(fetchFn, state, view, list, now, pacing))) break;
       await checkAndPick();
     }
     if (view !== 'tags' && list.ids.length < MIN_LIST) { // still below the minimum: Bandcamp's discover page up to it, in the genres of the collection
@@ -803,6 +820,7 @@ export async function fillSongs({ fetch: fetchFn, store, ids, tuning }) {
   const pacing = withDefaults(tuning);
   const state = await store.load();
   if (!state || !state.pool) return 0;
+  migrateState(state);
   const queue = [...new Set(ids)].map((id) => state.pool[id]).filter((candidate) => candidate && needsSong(candidate) && isBandcampUrl(candidate.url));
   let filled = 0;
   async function worker() {
@@ -908,7 +926,7 @@ export async function applyFeedback({ fetch: fetchFn, store, id, kind, tags = []
   } else if (kind === 'dislike' && !state.dismissed.includes(id) && scopeKeys(tags).length) {
     // Hidden from a genre list: it holds only for lists of those genres. The album stays out of the votes (so it can show up elsewhere).
     const before = state.scoped[id];
-    const entry = { keys: scopeKeys([...(before ? before.keys : []), ...tags]), artistId: candidate.artistId || '', near: before ? before.near : [] };
+    const entry = { keys: scopeKeys([...(before ? before.keys : []), ...tags]), artistId: candidate.artistId || '', near: before ? before.near : [], at: Date.now() };
     state.scoped[id] = entry;
     await store.save(state);
     if (!before) entry.near = await neighboursOf(fetchFn, candidate, tuning);
@@ -918,7 +936,7 @@ export async function applyFeedback({ fetch: fetchFn, store, id, kind, tags = []
     recordVote(state, id, VOTE.DISLIKE);
     adjust(state.sourceDislikes, +1);
     rebuildVoteLists(state);
-    state.avoid[id] = { artistId: candidate.artistId || '', near: [] }; // the artist stops coming at once; the neighbours are found next
+    state.avoid[id] = { artistId: candidate.artistId || '', near: [], at: Date.now() }; // the artist stops coming at once; the neighbours are found next
     await store.save(state);
     state.avoid[id].near = await neighboursOf(fetchFn, candidate, tuning);
   } else if (kind === 'undislike' && state.scoped[id]) {
@@ -930,7 +948,7 @@ export async function applyFeedback({ fetch: fetchFn, store, id, kind, tags = []
     rebuildVoteLists(state);
   }
   for (const book of [state.avoid, state.scoped]) {
-    const hidden = Object.keys(book);
+    const hidden = Object.keys(book).sort((a, b) => (book[a].at || 0) - (book[b].at || 0));   // (the ones of older versions have no date: they are the oldest)
     for (const old of hidden.slice(0, Math.max(0, hidden.length - AVOID_MAX))) delete book[old];
   }
   await store.save(state);

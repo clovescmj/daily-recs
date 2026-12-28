@@ -19,8 +19,8 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 - The **heart** adds the song of a card to your Bandcamp wishlist and to Liked Songs, the **+** saves it to Liked Songs only (kept in your browser, exportable to a CSV file), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
 - **Tags:** albums with the genres you choose; type any tag. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
 - **Best matches:** the albums that the most fans of your albums also own.
-- **Surprise me:** albums from deeper in the same ranking, further from what you own but still in your genres. It never repeats Best matches.
-- A player bar in Bandcamp's style (queue, Liked Songs, media keys). Each card is one song: the player plays it and then the next card, in the order of the page; a song played from Liked Songs goes on with the Liked Songs. 50 more albums are asked for in the background when a list loads and again when 10 or fewer are left (up to 300 a day). While your first list is built, a random song from your collection can play.
+- **Surprise me:** albums from deeper in the same ranking, further from what you own but still in your genres. The two never repeat each other.
+- A player bar in Bandcamp's style (queue, Liked Songs, media keys). Each card is one song: the player plays it and then the next card, in the order of the page; a song played from Liked Songs goes on with the Liked Songs. 50 more albums are asked for in the background when a list loads and again when 20 or fewer are left (up to 300 a day). While your first list is built, a random song from your collection can play.
 - A tab left open past midnight shows a notice at the bottom to get the new day's list; a small dot on the toolbar icon says that a version with news was installed.
 
 ## Project layout

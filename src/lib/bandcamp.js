@@ -101,9 +101,11 @@ export const fetchText = async (fetchFn, url, options) => (await request(fetchFn
 // Who is signed in, and what they own
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Identifies the signed-in fan. Throws NotLoggedInError when nobody is signed in. */
+/** Identifies the signed-in fan. Throws NotLoggedInError when nobody is signed in (a busy or broken Bandcamp says nothing about that). */
 export async function getFan(fetchFn) {
   const response = await fetchFn(`${BANDCAMP_ORIGIN}/api/fan/2/collection_summary`, { credentials: 'include' });
+  if (response.status === 429) throw new RateLimitedError();
+  if (response.status >= 500) throw new HttpError(response.status, response.url);
   const json = await response.json().catch(() => null);
   if (!json || json.error) throw new NotLoggedInError();
   const summary = json.collection_summary || {};
@@ -133,7 +135,8 @@ async function fetchAllItems(fetchFn, blob, kind, options) {
         body: JSON.stringify({ fan_id: blob.fan_data.fan_id, older_than_token: token, count: 100 }),
       }, { retries: 3, ...options });
       json = await response.json();
-    } catch {
+    } catch (error) {
+      if (error instanceof RateLimitedError) throw error;   // (the run waits and tries again by itself)
       throw new Error(`Couldn't read your ${kind} from Bandcamp.`);
     }
     items.push(...(json.items || []));
