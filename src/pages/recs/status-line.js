@@ -3,7 +3,7 @@ import { $, esc, formatNumber, formatTime } from './dom.js';
 import { MSG } from '../../lib/messages.js';
 import { send } from './data.js';
 import { PHASE } from '../../lib/recommender.js';
-import { scanProgress } from '../../lib/taste-profile.js';
+import { scanProgress, tagName } from '../../lib/taste-profile.js';
 import { session } from './session.js';
 import { DAILY_COUNT } from '../../lib/state.js';
 import { onWaitingChange, waiting } from './waiting.js';
@@ -126,7 +126,7 @@ export function renderStatus(status) {
     // On the opening screen the day's list is built in the background: nothing to show until the user picks something.
     if (session.landing) { box.hidden = true; return; }
     const shown = starting
-      ? { mode: pending.view, phase: PHASE.SAMPLING, tagLabels: pending.keys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) }
+      ? { mode: pending.view, phase: PHASE.SAMPLING, tagLabels: pending.keys.map((key) => tagName(session.state, key)) }
       : status;
     const determinate = (shown.phase === PHASE.SAMPLING || shown.phase === PHASE.TASTE) && shown.total;
     box.hidden = false;

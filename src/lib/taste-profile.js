@@ -1,5 +1,5 @@
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
-import { isKnownGenre } from './genres.js';
+import { genreName, isKnownGenre } from './genres.js';
 import { isPlace } from './places.js';
 import { hashSource } from './taste-sync.js';
 
@@ -114,13 +114,19 @@ export function tagFit(state, rawTags) {
 // state.tagLabels: tag key -> readable name, as artists write it ("post-punk" for the key "postpunk").
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** How well a spelling reads: separate words ("zolo wave") over joined ones ("zolowave"), and plain letters ("ebm") over the rest ("e.b.m"). */
+const clarity = (label) => (!/^[a-z0-9 -]+$/.test(label) ? 0 : /[a-z0-9]{2}[ -]+[a-z0-9]{2}/.test(label) ? 2 : 1);
+
+/** The name of a tag on the page: one spelling for a known genre, and for any other tag the one the user's albums (or the user) gave it. */
+export const tagName = (state, key) => genreName(key) || ((state && state.tagLabels) || {})[key] || key;
+
 /** Remembers the tags of one of the user's albums. `tags` is the result of parseTagLabels. */
-function recordAlbumTags(state, url, tags) {
+export function recordAlbumTags(state, url, tags) {
   (state.albumTags ||= {})[hashSource(url)] = tags.map((tag) => tag.key).join('|');
   const labels = (state.tagLabels ||= {});
   for (const { key, label } of tags) {
-    // prefer the plainest spelling ("ebm" over "e.b.m")
-    if (!labels[key] || (label.length < labels[key].length && /^[a-z0-9 -]+$/.test(label))) labels[key] = label;
+    const better = labels[key] ? clarity(label) - clarity(labels[key]) : 1;
+    if (better > 0 || (better === 0 && label.length < labels[key].length)) labels[key] = label;
   }
 }
 
@@ -179,7 +185,7 @@ export function knownTags(state, minCount = 1) {
   }
   return Object.entries(counts)
     .filter(([, count]) => count >= minCount)
-    .map(([key, count]) => ({ key, label: (state.tagLabels || {})[key] || key, count }))
+    .map(([key, count]) => ({ key, label: tagName(state, key), count }))
     .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
 }
 

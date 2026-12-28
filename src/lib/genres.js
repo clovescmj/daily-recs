@@ -1,6 +1,8 @@
+import { normalizeTag } from './bandcamp.js';
+
 // Genres that people really use as tags. A tag from this list is trusted as soon as it shows up on two of the user's albums; any other tag
 // (a label, a club, a typo, a scene) has to be much more common in the library before it is offered as a genre (see selectableTags).
-// Written the way people write them; compared in the normalised form of normalizeTag (lower case, no spaces, dots, dashes or underscores).
+// Written the way people write them (the first spelling of a genre is the name shown on the page, and all of them are searched); compared in the normalised form of normalizeTag (lower case, no spaces, dots, dashes or underscores).
 const GENRES = [
   // rock and its neighbours
   'rock', 'indie', 'indie rock', 'indie pop', 'alternative', 'alt rock', 'alternative rock', 'post-rock', 'math rock', 'shoegaze', 'blackgaze',
@@ -65,3 +67,16 @@ const SET = new Set(GENRES.map(squash));
 
 /** True when the (normalised) tag is a genre people really use. */
 export const isKnownGenre = (key) => SET.has(squash(key));
+
+const SPELLINGS = new Map();   // key -> how it is written, the name of the page first
+for (const genre of GENRES) {
+  const key = normalizeTag(genre);
+  if (!SPELLINGS.has(key)) SPELLINGS.set(key, []);
+  if (!SPELLINGS.get(key).includes(genre)) SPELLINGS.get(key).push(genre);
+}
+
+/** Every way a known genre is written ("post-punk", "post punk"); none for any other tag. */
+export const genreSpellings = (key) => SPELLINGS.get(key) || [];
+
+/** The one name of a known genre on the page, or '' for any other tag. */
+export const genreName = (key) => genreSpellings(key)[0] || '';

@@ -436,10 +436,10 @@ describe('lists built around genres the user picked', () => {
       assert.equal(again.tagLabels.postpunk, 'post-punk');
     });
 
-    test('without the typed text only the key is asked for, as before', async () => {
+    test('without the typed text a known genre is still asked for in every spelling', async () => {
       const ctx = await setupTags({ ...noMetal, discover: () => found });
       await ctx.runTags({ tags: ['postpunk'] });
-      assert.deepEqual(discoverCalls(ctx.fake).map((c) => JSON.parse(c.body).tag_norm_names[0]), ['postpunk']);
+      assert.deepEqual(discoverCalls(ctx.fake).map((c) => JSON.parse(c.body).tag_norm_names[0]), ['postpunk', 'post-punk']);
     });
 
     test('they stay out of the other lists, and their cards are kept in the pool while the list lasts', async () => {
@@ -568,8 +568,8 @@ describe('lists built around genres the user picked', () => {
   test('discoverTags: the key and the hyphenated spelling of the label, both', () => {
     assert.deepEqual(discoverTags('postpunk', 'post-punk'), ['postpunk', 'post-punk']);
     assert.deepEqual(discoverTags('darkwave', 'dark wave'), ['darkwave', 'dark-wave']);
-    assert.deepEqual(discoverTags('ebm', 'EBM'), ['ebm']);
-    assert.deepEqual(discoverTags('ebm', undefined), ['ebm']);
+    assert.deepEqual(discoverTags('metal', 'METAL'), ['metal']);
+    assert.deepEqual(discoverTags('metal', undefined), ['metal']);
   });
 
   test('asking again the same day is free; the next day brings a list without what was played', async () => {

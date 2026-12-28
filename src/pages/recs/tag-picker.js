@@ -1,7 +1,7 @@
 // The genre picker: scanned genres as check boxes (with how many of the user's albums have each), and a field to type one that
 // isn't listed yet. Used in the pop-up of the "Tags" button and, inline, on the opening screen.
 import { typedTagKey } from '../../lib/bandcamp.js';
-import { scanProgress, selectableTags } from '../../lib/taste-profile.js';
+import { scanProgress, selectableTags, tagName } from '../../lib/taste-profile.js';
 import { esc, formatNumber } from './dom.js';
 import { session } from './session.js';
 
@@ -24,7 +24,10 @@ export const clickedInside = (event, selector) => event.composedPath().some((nod
  */
 export const typedLabels = (keys) => Object.fromEntries(keys.filter((key) => customLabels.has(key)).map((key) => [key, customLabels.get(key)]));
 
-export const labelOf = (state, key) => (state && state.tagLabels && state.tagLabels[key]) || customLabels.get(key) || key;
+export const labelOf = (state, key) => {
+  const name = tagName(state, key);
+  return name === key ? customLabels.get(key) || key : name;
+};
 
 /**
  * Fills `root` with the picker. `withButton`: add a "Find music" button (calls `onGo(keys)`); `onChange(keys)` runs whenever

@@ -3,6 +3,10 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.7.1
+- Fixed: the name of a tag was the shortest spelling found in your albums, so one album with "postpunk" was enough to lose the "post-punk" of all the others. Each known genre now has one name ("post-punk", "power electronics"), also for what was already saved.
+- Fixed: Bandcamp's discover page takes each spelling as another tag, and with a name like "postpunk" the one with more albums ("post-punk", 14 times more) was never asked for. Now every spelling of a known genre is: usually one more request for a genre of two words, none for a genre of one.
+
 ## 1.7.0
 - "Export liked songs", at the bottom of the Liked Songs list, is now "Backup & export": a window to export a backup, import one, or save the songs as a CSV file, as before. It says how each one went. The link is there with an empty list too, since a new browser is where you import.
 - New on the About page, under "Your data": Export backup and Import backup. The file has your Liked Songs, the albums you played, skipped or hid, the genres read from your collection and the numbers of "Your listening". Importing only adds: what you already have stays as it is, and the same file can be imported again without counting anything twice.

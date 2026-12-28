@@ -10,7 +10,8 @@
 import {
   NotLoggedInError, RateLimitedError, HttpError, featuredSong, fetchDiscoverPage, fetchText, getFan, isBandcampUrl, loadLibrary, normalizeTag, parseRecommendations, parseTagLabels, parseTags, sleep,
 } from './bandcamp.js';
-import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagsOfAlbum } from './taste-profile.js';
+import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagName, tagsOfAlbum } from './taste-profile.js';
+import { genreSpellings } from './genres.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
 import { DAILY_COUNT, emptyState, idsOfTodaysLists, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
 import { carriesGenre, groupBy, isTurnedDown, listGate, listGenres, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
@@ -375,10 +376,13 @@ async function readHop(fetchFn, state, sources, report, extra, pacing) {
   }
 }
 
-/** How Bandcamp's discover page spells a genre: lower case, words joined with hyphens ("post-punk"). Artists spell the same genre both ways ("dark wave", "darkwave"), so both are asked. */
+/**
+ * How Bandcamp's discover page spells a genre: lower case, words joined with hyphens ("post-punk"). For Bandcamp each spelling is
+ * another tag ("post-punk" has 14 times the albums of "postpunk"), and two tags in one request bring only the albums that have both: so each one is asked for.
+ */
 export function discoverTags(key, label) {
-  const spelled = String(label || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
-  return [...new Set([key, spelled].filter(Boolean))];
+  const spelled = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  return [...new Set([key, ...[...genreSpellings(key), label].map(spelled)].filter(Boolean))];
 }
 
 /**
@@ -534,7 +538,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
   const today = todayKey(now);
   rollShownOver(state, today);
   const listKey = tagListKey(keys);
-  const labels = keys.map((key) => (state.tagLabels || {})[key] || key);
+  const labels = keys.map((key) => tagName(state, key));
   const current = state.tagLists[listKey];
   const sameDay = !force && current && current.date === today;
   // A short list built earlier today, before discovery existed (or while the page was not answering): only the discovery section is added to it.

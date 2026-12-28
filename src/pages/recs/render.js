@@ -1,6 +1,6 @@
 // Draws the page from the stored state and the run status.
 import { hiddenIn, tagListKey, todayKey } from '../../lib/state.js';
-import { emptyCollectionCase } from '../../lib/taste-profile.js';
+import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
 import { cardHtml, findCard, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
 import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
@@ -46,7 +46,7 @@ function setEmpty(message, { note = false, aside = '' } = {}) {
  */
 function collectionNote(state, list) {
   const keys = list.tags || [];
-  const genres = esc(keys.map((key) => (state.tagLabels || {})[key] || key).join(' + '));
+  const genres = esc(keys.map((key) => tagName(state, key)).join(' + '));
   const { hasAlbums, scanning, scanned, total } = emptyCollectionCase(state, keys);
   if (hasAlbums) return { message: `Nothing new for ${genres} in your collection yet` };
   return { message: `None of your albums has ${genres}${scanning ? ' yet' : ''}`, aside: scanning ? `${formatNumber(scanned)} of ${formatNumber(total)} scanned` : '' };

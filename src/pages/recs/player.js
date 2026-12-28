@@ -13,6 +13,7 @@ import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../..
 import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
 import { createPlaces, listName, listTitle } from '../../lib/list-places.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
+import { tagName } from '../../lib/taste-profile.js';
 import { waiting } from './waiting.js';
 
 const TRACKS_TTL_MS = 20 * 60 * 1000;      // stream URLs expire, so cached track lists only live a few minutes
@@ -191,7 +192,7 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
   const list = listOnScreen();   // (the user may switch lists while the page of the album loads)
   const { view } = session;
-  const title = listTitle({ view, labels: session.tagKeys.map((key) => ((session.state && session.state.tagLabels) || {})[key] || key) });
+  const title = listTitle({ view, labels: session.tagKeys.map((key) => tagName(session.state, key)) });
   const request = ++playRequest;
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
