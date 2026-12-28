@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { refresh, refreshTags, extendList, extendListMany, applyFeedback, fillSongs, discoverTags, needsDiscover, moreDiscover, PHASE } from '../src/lib/recommender.js';
 import { rankedCandidates } from '../src/lib/ranking.js';
+import { scanSources } from '../src/lib/scanner.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import { DAILY_COUNT, markPlayed } from '../src/lib/state.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
@@ -241,6 +242,50 @@ describe('lists built around genres the user picked', () => {
     assert.equal(hops.indexOf(true), hops.length - hops.filter(Boolean).length, 'and they come last');
     assert.ok(Object.keys(state.albumTags).length <= 40, 'their tags did not enter the taste profile');
     assert.equal(store.getStatus().error, undefined);
+  });
+
+  test('an album hidden from a genre list is not where the next list of that genre looks one step further', async () => {
+    const { store, runTags } = await setupTags({
+      libraryCount: 40, wishlistCount: 0, candidateCount: 600, recsPerPage: 5,
+      sourceTags: (n) => (n % 13 === 0 ? ['metal'] : ['pop']), candidateTags: (i) => (i % 2 === 0 ? ['metal'] : ['pop']),
+    });
+    const steppedFrom = (state) => new Set(Object.values(state.pool).flatMap((c) => Object.keys(c.srcs || {})).filter((url) => /\/\/cand/.test(url)));
+    const first = await runTags({ now: new Date(2026, 0, 1, 12) });
+    const used = steppedFrom(first);
+    assert.ok(used.size > 1);
+    const hidden = Object.values(first.pool).find((c) => used.has(c.url));
+    first.scoped[hidden.id] = { keys: ['metal'], artistId: hidden.artistId, near: [] };
+    first.sampled = {};                       // (so that every album could be read again)
+    await store.save(first);
+    const second = steppedFrom(await runTags({ now: new Date(2026, 0, 2, 12) }));
+    assert.ok(second.size > 0);
+    assert.ok(!second.has(hidden.url));
+  });
+
+  test('a list of a big genre starts from other albums of the user each time, not always from the same ones', async () => {
+    const { fake, store, run, runTags } = await setupTags({ libraryCount: 300, wishlistCount: 0, candidateCount: 3000, sourceTags: () => ['metal'], candidateTags: () => ['metal'] });
+    await run();
+    const known = await store.load();      // the background scan has gone through the whole library: a list only knows the genres of what was read
+    await scanSources({ fetch: fake.fetch, state: known, count: 300, tuning: TUNING });
+    assert.equal(Object.keys(known.albumTags).length, 300);
+    await store.save(known);
+    const readBy = async (day) => {
+      fake.calls.length = 0;
+      await runTags({ now: new Date(2026, 0, day, 12) });
+      return new Set(fake.calls.map((c) => c.url).filter((url) => /\/\/src\d+/.test(url)));
+    };
+    const first = await readBy(1);
+    const second = await readBy(2);
+    assert.ok(first.size >= 50 && second.size >= 50);
+    const again = [...second].filter((url) => first.has(url)).length;
+    assert.ok(again < second.size / 4, `${again} of ${second.size} read again`);
+  });
+
+  test('the discovery section takes an album wherever its page has the genre: Bandcamp gives an artist\'s tags in alphabetical order', async () => {
+    const found = Array.from({ length: 60 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `F${i}`, artist: `FA${i}`, url: `https://found${i}.bandcamp.com/album/f` }));
+    const { runTags } = await setupTags({ ...metalOptions, sourceTags: () => ['pop'], discover: () => found, discoverPageTags: () => ['alternative', 'coldwave', 'darkwave', 'ebm', 'goth', 'shoegaze'] });
+    const state = await runTags({ tags: ['shoegaze'] });
+    assert.equal(state.tagLists.shoegaze.discover.length, 20);
   });
 
   test('a list with enough albums is not filled up to 50 with albums that do not match', async () => {
@@ -951,11 +996,15 @@ describe('when the albums the collection points at have all been heard', () => {
       libraryCount: 2, wishlistCount: 0, candidateCount: 2000, sourceTags: () => ['metal'],
       candidateTags: (i) => (near.has(900000 + i) ? ['metal'] : ['polka']),
       discover: (tag) => (tag === 'metal' ? discoverAlbums : []),
+      discoverPageTags: (n) => (n % 2 ? ['metal'] : ['pop', 'rock', 'polka', 'ska', 'metal']),   // half of them carry the genre only as a 5th tag
     });
     near = direct(ctx.fake, 2);
     const state = await ctx.run();
     assert.equal(state.today.ids.length, 20);
-    assert.ok(state.today.ids.some((id) => String(id).startsWith('7')), 'albums of the discover page fill the list');
+    const found = state.today.ids.filter((id) => String(id).startsWith('7'));
+    assert.ok(found.length, 'albums of the discover page fill the list');
+    assert.ok(found.every((id) => state.pool[id].tags[0] === 'metal'), 'and only the ones whose own page says they are close to the taste');
+    assert.ok(ctx.fake.calls.filter((c) => c.url.endsWith('/api/discover/1/discover_web')).every((c) => JSON.parse(c.body).slice === 'top'), 'best sellers, not whatever was uploaded last');
     assert.ok(ctx.fake.calls.some((c) => c.url.endsWith('/api/discover/1/discover_web')));
   });
 

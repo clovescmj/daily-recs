@@ -13,7 +13,7 @@ import {
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagsOfAlbum } from './taste-profile.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
 import { DAILY_COUNT, emptyState, idsOfTodaysLists, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
-import { listGate, listGenres, mainGenre, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
+import { groupBy, isTurnedDown, listGate, listGenres, mainGenre, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
 import { scanSources } from './scanner.js';
 
 const SAMPLES_PER_RUN = 60;
@@ -70,11 +70,12 @@ function createReporter(store, base) {
 // Reading sources
 // ---------------------------------------------------------------------------------------------------------------------
 
-function addCandidates(state, source, recommendations) {
+function addCandidates(state, source, recommendations, own) {
   for (const rec of recommendations) {
     if (!rec.artist || /^(various artists|compilation)$/i.test(rec.artist) || /various artists/i.test(rec.title)) continue;
     const candidate = (state.pool[rec.id] ||= { ...rec, srcs: {} });
     candidate.srcs[source.url] = rec.fans || 1;
+    if (own) delete candidate.hop;   // found one step beyond before, but an album of the user's recommends it too
     candidate.via = rec.ownedTitle || candidate.via || source.title;
   }
 }
@@ -92,7 +93,7 @@ async function readSources(fetchFn, state, sources, onProgress = () => {}, pacin
       const source = queue.shift();
       try {
         const html = await fetchText(fetchFn, source.url, httpOptions(pacing));
-        addCandidates(state, source, parseRecommendations(html));
+        addCandidates(state, source, parseRecommendations(html), learn);
         if (learn) recordSourceRead(state, source.url, parseTagLabels(html), weigh(source.url)); // tags of this album, and (once) its share of the profile
         state.sampled[source.url] = Date.now();
         consecutiveFailures = 0;
@@ -121,9 +122,9 @@ const TAG_CACHE_DAYS = 30;                      // an album's tags are read agai
 const needsSong = (candidate) => candidate.song === undefined || (candidate.song !== null && candidate.song.url === undefined);
 
 /** Gives the candidates whose tags were read in an earlier run their tags back, without a request. */
-function applyCachedTags(state) {
+function applyCachedTags(state, candidates = Object.values(state.pool)) {
   const cutoff = Date.now() - TAG_CACHE_DAYS * 86_400_000;
-  for (const candidate of Object.values(state.pool)) {
+  for (const candidate of candidates) {
     const entry = !candidate.tags && state.tagCache[candidate.id];
     if (entry && entry.at >= cutoff) {
       candidate.tags = entry.t ? entry.t.split('|') : [];
@@ -152,6 +153,11 @@ async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, excl
   // The `limit` counts only candidates still to read: the ones already read (and turned down for their genres) stay high in the ranking,
   // and would otherwise fill the window, so the new candidates further down were never read and the radio brought fewer albums each time.
   const queue = rankedCandidates(state, exclude).filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url)).slice(0, limit);
+  return readTagsOf(fetchFn, state, queue, onProgress, pacing);
+}
+
+/** Reads the page of each candidate of `queue`: its genre tags and the song its card shows. Returns how many there were. */
+async function readTagsOf(fetchFn, state, queue, onProgress, pacing) {
   const total = queue.length;
   let done = 0;
   let consecutiveFailures = 0;
@@ -300,25 +306,44 @@ const MAX_TAG_LISTS = 6;
 export const needsDiscover = (list) => Boolean(list && list.ids.length < MIN_GENRE_LIST && (list.discover === undefined || list.discoverFailed));
 const DISCOVER_COUNT = 20;          // albums of Bandcamp's discover page added to a genre list that came out short (fewer than MIN_GENRE_LIST)
 
-/** The user's albums that carry any of the tags, the ones with more of them first. */
+/**
+ * The user's albums that carry any of the tags, in the order they are read: the ones with more of them first (wherever they are among
+ * the album's tags: Bandcamp gives them in alphabetical order). Among equals, those not read yet come first and then those read longest ago:
+ * a big genre has far more albums than a list reads, and in a fixed order every list would start from the same ones. With several genres
+ * they take turns, or the bigger one would leave no room for the albums of the others.
+ */
 function seedsFor(state, keys) {
   const wanted = new Set(keys);
   const own = new Set((state.owned.sources || []).map((source) => source.url));
   const liked = savedAlbumIds(state).map((id) => state.pool[id]).filter((album) => album && !own.has(album.url)) // the Liked list counts as the user's own albums
     .map((album) => ({ url: album.url, title: album.title, artist: album.artist }));
-  return [...(state.owned.sources || []), ...liked]
+  const seeds = shuffle([...(state.owned.sources || []), ...liked])
     .filter((source) => isBandcampUrl(source.url))
-    .map((source) => ({ source, matches: tagsOfAlbum(state, source.url).filter((tag) => wanted.has(tag)).length }))
+    .map((source) => {
+      const tags = tagsOfAlbum(state, source.url).map(normalizeTag);
+      const matching = tags.filter((tag) => wanted.has(tag));
+      return { source, genre: matching[0], matches: matching.length, readAt: state.sampled[source.url] || 0 };
+    })
     .filter(({ matches }) => matches > 0)
-    .sort((a, b) => b.matches - a.matches)
+    .sort((a, b) => b.matches - a.matches || a.readAt - b.readAt);
+  return groupBy(seeds, ({ matches }) => matches)
+    .flatMap((group) => takeTurns(groupBy(group, ({ genre }) => genre), group.length))
     .map(({ source }) => source);
 }
 
-/** Recommended albums that carry the genre and were not read yet, the best-ranked first: they stand in for the user's own albums. */
+/**
+ * Recommended albums that carry the genre and were not read yet, the ones more of the user's albums point at first: they stand in
+ * for the user's own albums. The ones already heard count too, as in tasteHopSeeds; the ones the user turned down do not.
+ */
 function hopSeeds(state, keys, count) {
   const wanted = new Set(keys);
-  return rankedCandidates(state)
-    .filter((c) => !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && (c.tags || []).some((tag) => wanted.has(normalizeTag(tag))))
+  const own = new Set((state.owned && state.owned.urls) || []);
+  const turnedDown = isTurnedDown(state, keys);
+  const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
+  return Object.values(state.pool)
+    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c)
+      && (c.tags || []).some((tag) => wanted.has(normalizeTag(tag))))
+    .sort((a, b) => supporters(b) - supporters(a))
     .slice(0, count)
     .map((c) => ({ url: c.url, title: c.title }));
 }
@@ -359,14 +384,14 @@ function rememberTypedLabels(state, keys, typed) {
  * the following page of each one starts). A spelling whose page does not answer is left out; `failed` is true when none did. Rate limiting stops
  * everything (Bandcamp asked us to slow down).
  */
-async function readDiscover(fetchFn, state, keys, pacing) {
+async function readDiscover(fetchFn, state, keys, pacing, options = {}) {
   const found = {};
   const next = [];
   let answered = 0;
   for (const key of keys) {
     for (const tag of discoverTags(key, (state.tagLabels || {})[key])) {
       try {
-        const page = await fetchDiscoverPage(fetchFn, tag, httpOptions(pacing));
+        const page = await fetchDiscoverPage(fetchFn, tag, { ...httpOptions(pacing), ...options });
         found[tag] = page.albums;
         if (page.cursor) next.push({ tag, slice: page.slice, cursor: page.cursor });
         answered++;
@@ -377,6 +402,32 @@ async function readDiscover(fetchFn, state, keys, pacing) {
     }
   }
   return { found, next, failed: !answered };
+}
+
+const DISCOVER_READS = 3;            // pages read for each album wanted, at most, to find the ones that are really of the genre
+
+/**
+ * pickDiscover, with the genres of each album checked on its own page: `fits(candidate)` says if it gets in (one whose page could not be read
+ * does not). Not for the section of a genre list: those albums carry the genre already, and Bandcamp gives an artist's tags in alphabetical
+ * order, so how far down the page the genre is says nothing about the album.
+ */
+async function pickCheckedDiscover(fetchFn, state, found, keys, count, exclude, fits, pacing) {
+  const picks = [];
+  const rejected = new Set();
+  for (let left = count * DISCOVER_READS; picks.length < count && left > 0;) {
+    const round = pickDiscover(state, found, keys, Math.min(count - picks.length, left), {
+      ids: [...(exclude.ids || []), ...rejected, ...picks.map((pick) => pick.id)], artists: [...(exclude.artists || []), ...picks.map((pick) => pick.artistId)],
+    });
+    if (!round.length) break;
+    left -= round.length;
+    applyCachedTags(state, round);
+    await readTagsOf(fetchFn, state, round.filter((candidate) => (!candidate.tags || needsSong(candidate)) && isBandcampUrl(candidate.url)), () => {}, pacing);
+    for (const candidate of round) {
+      if (candidate.tags && candidate.tags.length && fits(candidate)) picks.push(candidate);
+      else rejected.add(candidate.id);
+    }
+  }
+  return picks;
 }
 
 const DISCOVER_LEFTOVER_MAX = 150;   // albums of the discover page that were read but not shown yet, kept for "Load more albums"
@@ -584,15 +635,16 @@ const WIDEN_DISCOVER_GENRES = 6;   // genres of the user's asked for on Bandcamp
 
 /**
  * Albums that pass the list's genre test, are not the user's and were not read yet. Albums already heard count too: they are no longer shown,
- * but they still say where the taste goes. They are taken genre by genre in turn, the genres least present in `ids` first, so the biggest genres
+ * but they still say where the taste goes (not the ones the user turned down). They are taken genre by genre in turn, the genres least present in `ids` first, so the biggest genres
  * of the collection do not decide where the list looks. Albums that came from a step beyond are never read in turn (one step, never further).
  */
 function tasteHopSeeds(state, mode, count, ids = []) {
   const passes = listGate(state, mode);
   const own = new Set((state.owned && state.owned.urls) || []);
+  const turnedDown = isTurnedDown(state);
   const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
   const usable = Object.values(state.pool)
-    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && passes(c))
+    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
     .sort((a, b) => supporters(b) - supporters(a));
   const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => mainGenre(c) === genre));
   const seeds = takeTurns(queues, count);
@@ -601,19 +653,20 @@ function tasteHopSeeds(state, mode, count, ids = []) {
 
 /**
  * Up to `count` albums of Bandcamp's discover page in the user's own genres (see listGenres), with the rules of every list: nothing owned, heard or
- * hidden, nothing in `ids` or shown today in another list, one album per artist. They are put in the pool; returns their ids (none when the page does not answer).
+ * hidden, nothing in `ids` or shown today in another list, one album per artist, and the list's own genre test (see listGate) on the album's page.
+ * Only the best sellers are asked for: no album of the user's vouches for these, and the newest ones have nobody who does. They are put in the pool; returns their ids (none when the page does not answer).
  */
 async function discoverForList(fetchFn, state, mode, ids, count, pacing) {
   const keys = listGenres(state, mode, ids).slice(0, WIDEN_DISCOVER_GENRES);
   if (!keys.length || count <= 0) return [];
-  const { found, failed } = await readDiscover(fetchFn, state, keys, pacing);
+  const { found, failed } = await readDiscover(fetchFn, state, keys, pacing, { slice: 'top' });
   if (failed) return [];
   // One queue per genre, whatever its spellings ("post-punk", "postpunk"): pickDiscover takes them in turn, so each genre gets the same share.
   const byGenre = {};
   for (const key of keys) byGenre[key] = discoverTags(key, (state.tagLabels || {})[key]).flatMap((tag) => found[tag] || []);
   const taken = [...new Set([...ids, ...(state.shownToday || [])])];   // (nor what another list showed today: the same page answers them all)
   const artists = taken.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
-  const picks = pickDiscover(state, byGenre, keys, count, { ids: taken, artists });
+  const picks = await pickCheckedDiscover(fetchFn, state, byGenre, keys, count, { ids: taken, artists }, listGate(state, mode), pacing);
   for (const pick of picks) state.pool[pick.id] ||= pick;
   return picks.map((pick) => pick.id);
 }

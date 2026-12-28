@@ -93,6 +93,13 @@ function exclusions(state, exclude = {}) {
   return { seen, seenArtists, avoided };
 }
 
+/** True when the user turned this album down: hidden, tied to a hidden one, or from sources the thermometer rejected. It is no guide to where to look next. `keys`: the genres of the list, for what was hidden only from lists of those genres. */
+export function isTurnedDown(state, keys = []) {
+  const hidden = new Set([...(state.dismissed || []), ...Object.entries(state.scoped || {}).filter(([, entry]) => keys.some((key) => entry.keys.includes(key))).map(([id]) => id)]);
+  const { avoided } = exclusions(state, { keys });
+  return (candidate) => hidden.has(candidate.id) || avoided.has(candidate.id) || candidateNet(candidate, state) < 0;
+}
+
 /** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
 export function rankedCandidates(state, exclude = {}) {
   const weigh = createSourceWeigher(state);
@@ -118,6 +125,17 @@ export function takeTurns(queues, count, usable = () => true, onTake = () => {})
     }
   }
   return taken;
+}
+
+/** Splits `items` into lists with the same key, in the order the keys first come up. */
+export function groupBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return [...groups.values()];
 }
 
 /**
@@ -176,21 +194,33 @@ export const mainGenre = (candidate) => ((candidate && candidate.tags) || []).sl
   .find((tag) => tag && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)) || '';
 
 /**
+ * The first of the user's `own` genres an album carries, or '' when they are less than half of its genres. It counts all of its tags, not the
+ * first ones: Bandcamp gives an artist's tags in alphabetical order, so which one comes first says nothing about the album.
+ */
+function ownGenreOf(candidate, own) {
+  const genres = (candidate.tags || []).map(normalizeTag).filter((tag) => isKnownGenre(tag) && !GENERIC_GENRES.has(tag));
+  const theirs = genres.filter((tag) => own.has(tag));
+  return theirs.length * 2 >= genres.length ? theirs[0] || '' : '';
+}
+
+/**
  * Walks `order` and picks `count` albums, one per artist. The genres take turns (the best album of each first), and a genre's turns grow with
  * the square root of how many of the user's albums carry it: what they have most of leads, without crowding out the rest (with 794 industrial
  * albums and 81 goth ones, industrial gets about 3 turns for each one of goth, not 10). An album counts for its main genre (see mainGenre);
- * albums with no known genre take turns as one more group, with the weight of the smallest genre.
+ * albums with no known genre take turns as one more group, with the weight of the smallest genre. With `own` (a set of genres), so do the
+ * albums made mostly of genres not in it (see ownGenreOf): a queue for each of those would add up to more turns than the user's genres have.
+ * That group weighs as much as a genre a single album of the user's carries.
  */
-function pickEvenly(state, order, count, onPick = () => {}) {
+function pickEvenly(state, order, count, onPick = () => {}, own = null) {
   const queues = new Map();
   for (const candidate of order) {
-    const genre = mainGenre(candidate);
+    const genre = own && own.size ? ownGenreOf(candidate, own) : mainGenre(candidate);
     if (!queues.has(genre)) queues.set(genre, []);
     queues.get(genre).push(candidate);
   }
   const { counts } = genreCounts(state);
   const smallest = Math.min(...[...queues.keys()].map((genre) => counts.get(genre)).filter(Boolean), Infinity);
-  const weightOf = (genre) => Math.sqrt(counts.get(genre) || (Number.isFinite(smallest) ? smallest : 1));
+  const weightOf = (genre) => Math.sqrt(counts.get(genre) || (Number.isFinite(smallest) && !(own && own.size) ? smallest : 1));
   const artists = new Set();
   const picked = takeWeightedTurns([...queues].map(([genre, items]) => ({ weight: weightOf(genre), items })), count,
     (candidate) => !artists.has(candidate.artistId), (candidate) => { artists.add(candidate.artistId); onPick(candidate); });
@@ -310,9 +340,19 @@ export function pickSurprise(state, count, exclude) {
   const hasProfile = Object.keys(state.tasteTags || {}).length > 0;
   const close = closeToTaste(state, SURPRISE_GENRE_SHARE) || (hasProfile ? (candidate) => (tagFit(state, candidate.tags) ?? 0) > 0 : () => true);
   const acceptable = (candidate) => candidateNet(candidate, state) >= 0 && close(candidate);
-  const deeper = shuffle(ranked.slice(count).filter(acceptable));
-  const top = shuffle(ranked.slice(0, count).filter(acceptable)); // fallback when the deeper part is small
-  return pickEvenly(state, [...deeper, ...top], count, (candidate) => { candidate.surprise = true; });
+  // Deeper does not mean any album will do: the better ones there have the better chance (see sampleFromTop). The genres take turns over the
+  // whole of it, not only over its top as in "Best matches", so the smaller ones get in, each with its best albums.
+  const own = ownGenres(state, SURPRISE_GENRE_SHARE);
+  const top = new Set(ranked.slice(0, count));
+  const picks = [];
+  const artists = new Set();
+  for (const beyond of [false, true]) { // what the user's own albums recommend first; one step beyond them only for what is missing
+    const usable = ranked.filter((candidate) => Boolean(candidate.hop) === beyond && acceptable(candidate) && !artists.has(candidate.artistId));
+    const deeper = sampleFromTop(usable.filter((candidate) => !top.has(candidate)), count);
+    const fallback = shuffle(usable.filter((candidate) => top.has(candidate))); // for when the deeper part is small
+    picks.push(...pickEvenly(state, [...deeper, ...fallback], count - picks.length, (candidate) => { artists.add(candidate.artistId); candidate.surprise = true; }, own));
+  }
+  return picks;
 }
 
 /** Random order where heavier items tend to come first (weighted sampling without replacement). */
@@ -365,27 +405,30 @@ export function markShown(state, ids) {
 
 /**
  * List for a set of genres the user picked ("what do I want to hear today?"): albums that carry at least one of those tags,
- * the ones with more of them first. Albums whose tags weren't read still come from the user's albums of that genre, so they
- * fill the end of the list.
+ * the ones with more of them first. Among those, the closest to the taste come first (see score). With several genres they take turns, so the one with more albums does not leave
+ * the others out. Albums whose tags weren't read still come from the user's albums of that genre, so they fill the end of the list.
  */
 export function pickFocused(state, count, keys, exclude, { allowUnknown = true } = {}) {
   const wanted = new Set(keys.map(normalizeTag));
   const ranked = rankedCandidates(state, { ...exclude, keys: [...wanted] });
   // The genre must be one of the album's first tags: a tag far down the list is incidental, and a list for a DJ needs close matches.
   // What comes only from albums the user doesn't own (`hop`, see recommender.js) goes after what comes from theirs.
-  const matches = (candidate) => (candidate.tags || []).slice(0, FOCUS_PRIMARY_TAGS).map(normalizeTag).filter((tag) => wanted.has(tag)).length;
-  // How many of the user's albums recommend it: the more that do, the closer it is to what they have of that genre.
-  const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
-  const tagged = shuffle(ranked.filter((candidate) => matches(candidate) > 0)) // ties are broken at random, so lists are not always the same
-    .sort((a, b) => Boolean(a.hop) - Boolean(b.hop) || matches(b) - matches(a) || supporters(b) - supporters(a));
-  const unknown = allowUnknown ? ranked.filter((candidate) => !candidate.tags) : [];
+  const weigh = createSourceWeigher(state);
+  const tagged = shuffle(ranked).map((candidate) => { // ties are broken at random, so lists are not always the same
+    const primary = (candidate.tags || []).slice(0, FOCUS_PRIMARY_TAGS).map(normalizeTag);
+    const matching = primary.filter((tag) => wanted.has(tag));
+    return { candidate, genre: matching[0], matches: matching.length, points: score(candidate, state, weigh) };
+  }).filter(({ matches }) => matches > 0)
+    .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.points - a.points);
+  const groups = groupBy(tagged, (entry) => `${Boolean(entry.candidate.hop)}|${entry.matches}`);
   const artists = new Set();
+  const usable = (candidate) => !artists.has(candidate.artistId);
+  const onTake = (candidate) => artists.add(candidate.artistId);
   const picks = [];
-  for (const candidate of [...tagged, ...unknown]) {
-    if (picks.length >= count) break;
-    if (artists.has(candidate.artistId)) continue;
-    artists.add(candidate.artistId);
-    picks.push(candidate.id);
+  for (const group of groups) {
+    const queues = groupBy(group, (entry) => entry.genre).map((queue) => queue.map(({ candidate }) => candidate));
+    picks.push(...takeTurns(queues, count - picks.length, usable, onTake));
   }
-  return picks;
+  if (allowUnknown) picks.push(...takeTurns([ranked.filter((candidate) => !candidate.tags)], count - picks.length, usable, onTake));
+  return picks.map((candidate) => candidate.id);
 }

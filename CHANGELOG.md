@@ -3,6 +3,13 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.9
+- Fixed: a Tags list of a big genre always started from the same 60 of your albums. Now it starts from the ones not read yet, or read longest ago, so each day looks at another part of your collection.
+- Fixed: a Tags list did not tell a close album from a distant one. Now, among the albums of the genre, the ones closest to your taste come first (how many of your albums recommend them, fans in common, what you hid or liked, the other genres they carry). With several tags, each one gets its turn: before, the one with more albums could leave the others out.
+- Fixed: Surprise me took albums that have little to do with your collection. The albums made mostly of genres you do not have now share one small turn (before, each of those genres had a turn of its own, and together they had more room than yours), the better albums of the deeper part of the ranking have the better chance, and what your albums recommend comes before what was found one step beyond them.
+- When a Best matches or Surprise me list is still under 20 albums, only best sellers come from Bandcamp's discover page, and the page of each one is read first: it must pass the same genre rule as the rest of the list. The discovery section of Tags does not change.
+- The step beyond your albums no longer starts from albums you hid (also the ones hidden from a Tags list), albums tied to them, or albums that came from sources you turned down. In Tags it can start from albums already heard, as in Best matches.
+
 ## 1.6.8
 - Fixed: Best matches got worse in 1.6.7. When the list came out short and the extension looked one step beyond your albums, the whole list was picked again and those albums could take the place of the ones your own collection recommends. Now what your albums recommend always comes first, and the step beyond only fills what is missing, at the end of the list.
 - Fixed: the genres took turns over the whole ranking, so a small genre brought albums from the bottom of it. Now they take turns among the best-ranked albums (the top 150 for a list of 50), and the rest is used only when those are not enough. The turns by the square root of each genre stay as they were. Surprise me does not change.

@@ -77,6 +77,44 @@ describe('pickSurprise', () => {
     assert.ok(!picks.includes('111'), 'rejected source excluded');
     assert.ok(picks.every((id) => state.pool[id].surprise === true));
   });
+  const tagged = (id, tags, srcs, extra = {}) => ({ ...candidate(id, `a${id}`, srcs), tags, ...extra });
+  test('goes deeper in the ranking, but the better albums there still have the better chance', () => {
+    let close = 0;
+    for (let run = 0; run < 40; run++) {
+      const state = stateWith([]);
+      state.tasteTags = { darkwave: 40, goth: 20 };
+      state.albumTags = { a: 'darkwave|goth', b: 'darkwave|goth' };
+      for (let i = 0; i < 20; i++) state.pool[`top${i}`] = tagged(`top${i}`, ['darkwave', 'goth'], { a: 9, b: 9, c: 9 });
+      for (let i = 0; i < 40; i++) state.pool[`close${i}`] = tagged(`close${i}`, ['darkwave', 'goth'], { a: 9, b: 9 });
+      for (let i = 0; i < 120; i++) state.pool[`far${i}`] = tagged(`far${i}`, ['darkwave', 'polka', 'ska'], { a: 1 });
+      close += pickSurprise(state, 20).filter((id) => id.startsWith('close')).length;
+    }
+    assert.ok(close / 40 > 8, `close: ${close / 40} of 20`);   // (a plain draw gives 5)
+  });
+  test('albums made mostly of genres the user does not have share one small turn, wherever their tags are (Bandcamp sorts them)', () => {
+    const outside = ['house', 'reggae', 'ska', 'trance', 'salsa', 'cumbia', 'funk', 'soul', 'disco', 'emo', 'trap', 'blues'];
+    let close = 0;
+    for (let run = 0; run < 20; run++) {
+      const state = stateWith([]);
+      state.tasteTags = { darkwave: 60, goth: 30, ebm: 10 };
+      for (let i = 0; i < 60; i++) state.albumTags[`d${i}`] = i % 2 ? 'darkwave|goth' : 'darkwave';
+      for (let i = 0; i < 10; i++) state.albumTags[`e${i}`] = 'ebm';
+      for (let i = 0; i < 60; i++) state.pool[`close${i}`] = tagged(`close${i}`, ['alternative', 'coldwave', 'darkwave', i % 2 ? 'goth' : 'ebm'], { a: 9, b: 9 });
+      for (let i = 0; i < 120; i++) state.pool[`far${i}`] = tagged(`far${i}`, ['alternative', ...[outside[i % 12], outside[(i + 5) % 12], 'darkwave'].sort()], { a: 1 });   // one genre of the user's in three
+      close += pickSurprise(state, 50).filter((id) => id.startsWith('close')).length;
+    }
+    assert.ok(close / 20 > 40, `close: ${close / 20} of 50`);
+  });
+  test('albums found one step beyond the collection only fill what its own recommendations leave empty', () => {
+    const state = stateWith([]);
+    state.tasteTags = { darkwave: 40 };
+    state.albumTags = { a: 'darkwave', b: 'darkwave' };
+    for (let i = 0; i < 12; i++) state.pool[`own${i}`] = tagged(`own${i}`, ['darkwave'], { a: 1 });
+    for (let i = 0; i < 80; i++) state.pool[`hop${i}`] = tagged(`hop${i}`, ['darkwave'], { h: 20, k: 20 }, { hop: true });
+    const picks = pickSurprise(state, 20);
+    assert.equal(picks.length, 20);
+    assert.equal(picks.slice(0, 12).filter((id) => id.startsWith('own')).length, 12);
+  });
 });
 
 describe('pickSources', () => {
@@ -132,6 +170,25 @@ describe('pickFocused', () => {
     assert.deepEqual(picks.slice(1, 3).sort(), ['2', '5'], 'then those with one (their order between them is random)');
     assert.equal(picks[3], '4', 'and the unknown last');
     assert.ok(!pickFocused(state, 10, ['metal']).includes('1'), 'an album of another genre is never picked');
+  });
+  test('among albums of the genre, the closest to the taste come first: sources, fans, thermometer and the other tags', () => {
+    const state = stateWith([]);
+    state.tasteTags = { metal: 20, doom: 20, sludge: 20 };
+    for (let i = 0; i < 10; i++) {
+      state.pool[`strong${i}`] = album(`strong${i}`, ['metal', 'doom', 'sludge'], { s: 15 });
+      state.pool[`late${i}`] = album(`late${i}`, ['polka', 'ska', 'house', 'metal'], { s: 15 });      // nothing else in common with the taste
+      state.pool[`rejected${i}`] = album(`rejected${i}`, ['metal', 'doom'], { bad: 15 });             // from an album whose suggestions were turned down
+    }
+    state.sourceDislikes[hashSource('bad')] = 6;
+    const picks = pickFocused(state, 10, ['metal']);
+    assert.ok(picks.every((id) => id.startsWith('strong')), picks.join(' '));
+  });
+  test('with several genres each one gets its turn: the one with more albums does not leave the others out', () => {
+    const state = stateWith([]);
+    for (let i = 0; i < 80; i++) state.pool[`i${i}`] = album(`i${i}`, ['industrial'], { s: 9, t: 9 });
+    for (let i = 0; i < 40; i++) state.pool[`g${i}`] = album(`g${i}`, ['goth'], { s: 1 });
+    const picks = pickFocused(state, 50, ['industrial', 'goth']);
+    assert.equal(picks.filter((id) => id.startsWith('g')).length, 25);
   });
   test('one album per artist', () => {
     const state = stateWith([album(1, ['metal']), { ...album(2, ['metal']), artistId: 'a1' }]);
