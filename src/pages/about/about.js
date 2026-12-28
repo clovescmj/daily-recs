@@ -58,10 +58,11 @@ chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' &
 // Backup: the file is built here, from what is stored. An import goes through the service worker, which is the one that writes the state.
 const tell = (message) => { $('backup-done').textContent = message; };
 
-$('backup-export').addEventListener('click', async () => {
+/** Builds the file and saves it as a download. `say` shows how it went. */
+async function exportBackup(say) {
   try {
     const stored = await chrome.storage.local.get([STATE_KEY, LIKED_KEY, LISTENING_KEY, IMPORTED_KEY, DECISIONS_KEY, BROWSER_ID_KEY]);
-    if (!stored[STATE_KEY] && !stored[LIKED_KEY]) { tell('There is nothing to export yet.'); return; }
+    if (!stored[STATE_KEY] && !stored[LIKED_KEY]) { say('There is nothing to export yet.'); return; }
     const id = stored[BROWSER_ID_KEY] || crypto.randomUUID();
     if (!stored[BROWSER_ID_KEY]) await chrome.storage.local.set({ [BROWSER_ID_KEY]: id });
     const state = migrateState(stored[STATE_KEY] || emptyState());
@@ -74,11 +75,12 @@ $('backup-export').addEventListener('click', async () => {
     link.download = backupName();
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-    tell(`Exported to ${link.download}.`);
+    say(`Exported to ${link.download}.`);
   } catch {
-    tell("Couldn't export the backup. Try again.");
+    say("Couldn't export the backup. Try again.");
   }
-});
+}
+$('backup-export').addEventListener('click', () => exportBackup(tell));
 
 $('backup-import').addEventListener('click', () => $('backup-file').click());
 $('backup-file').addEventListener('change', async () => {
@@ -105,12 +107,13 @@ $('backup-file').addEventListener('change', async () => {
 });
 
 // Clear saved data: the local copy first (so the sync that follows has nothing to send back), then the part kept in the Google account.
-function showClearStep(step) {
-  $('clear-data').hidden = step !== 'ask';
-  $('clear-confirm').hidden = step !== 'confirm';
-}
-$('clear-data').addEventListener('click', () => { $('clear-done').textContent = ''; showClearStep('confirm'); });
-$('clear-no').addEventListener('click', () => showClearStep('ask'));
+// A window asks first; closing it in any way but "Clear everything" changes nothing.
+const clearDialog = $('clear-dialog');
+const tellClear = (message) => { $('clear-status').textContent = message; };
+$('clear-data').addEventListener('click', () => { $('clear-done').textContent = ''; tellClear(''); clearDialog.showModal(); });
+$('clear-no').addEventListener('click', () => clearDialog.close());
+$('clear-backup').addEventListener('click', () => exportBackup(tellClear));
+clearDialog.addEventListener('click', (event) => { if (event.target === clearDialog) clearDialog.close(); });   // (the dark area around it)
 $('clear-yes').addEventListener('click', async () => {
   try {
     await chrome.storage.local.clear();
@@ -121,7 +124,7 @@ $('clear-yes').addEventListener('click', async () => {
   } catch {
     $('clear-done').textContent = "Couldn't clear everything. Try again.";
   }
-  showClearStep('ask');
+  clearDialog.close();
   showSyncSummary();
   showListening();
 });
