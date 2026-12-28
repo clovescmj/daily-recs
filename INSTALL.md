@@ -47,4 +47,4 @@ Download the new zip from the [releases page](https://github.com/clovescmj/daily
 ## Common problems
 - **I don't see the "daily recs" tab:** make sure you are signed in and on your own profile, then reload the page (F5).
 - **Chrome warns about developer mode extensions when it starts:** this is normal for extensions installed this way. Choose to keep them.
-- **Something else:** [open an issue](https://github.com/clovescmj/daily-recs/issues).
+- **Something else:** [report it in this form](https://docs.google.com/forms/d/e/1FAIpQLScHZ8KaCRS7tWZKhFJgsBWV_M5PV1aIHKRD__HASU1awwfOgw/viewform) (no account needed), or [open an issue](https://github.com/clovescmj/daily-recs/issues).

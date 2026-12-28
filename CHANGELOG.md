@@ -4,6 +4,7 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.7.1
+- "Report a bug" opens a form instead of GitHub, so no account is needed. The version and the browser come filled in.
 - Fixed: when a song ended while a Tags list was still being made, the player started the list that happened to be open on the page. It now goes on with the list that was playing, also in the queue, until the new one is ready. The same when a tag brings no albums, and when you hide the song that plays while another list is open.
 - Fixed: the name of a tag was the shortest spelling found in your albums, so one album with "postpunk" was enough to lose the "post-punk" of all the others. Each known genre now has one name ("post-punk", "power electronics"), also for what was already saved.
 - Fixed: Bandcamp's discover page takes each spelling as another tag, and with a name like "postpunk" the one with more albums ("post-punk", 14 times more) was never asked for. Now every spelling of a known genre is: usually one more request for a genre of two words, none for a genre of one.

@@ -29,7 +29,7 @@ New music picked for you every day, from your own taste. Never shows what you al
 >
 > You need to be signed in to Bandcamp. This is an independent project, not made, endorsed or supported by Bandcamp.
 
-**Support URL:** https://github.com/clovescmj/daily-recs/issues  (or leave the store's own Support tab on)
+**Support URL:** https://docs.google.com/forms/d/e/1FAIpQLScHZ8KaCRS7tWZKhFJgsBWV_M5PV1aIHKRD__HASU1awwfOgw/viewform  (or leave the store's own Support tab on)
 **Homepage URL:** https://github.com/clovescmj/daily-recs
 
 ## Graphics (you need to make these with the extension running)

@@ -23,7 +23,7 @@ export function registerMenu() {
   });
   chrome.contextMenus.onClicked.addListener((info) => {
     if (info.menuItemId === 'open') return openMainPage();
-    if (info.menuItemId === 'bug') return chrome.tabs.create({ url: reportBugUrl(chrome.runtime.getManifest().version) });
+    if (info.menuItemId === 'bug') return chrome.tabs.create({ url: reportBugUrl(chrome.runtime.getManifest().version, navigator.userAgent) });
     if (info.menuItemId === 'feedback') return chrome.tabs.create({ url: supportUrl(chrome.runtime.id) });
     if (PAGES[info.menuItemId]) return openExtensionPage(PAGES[info.menuItemId]);
   });

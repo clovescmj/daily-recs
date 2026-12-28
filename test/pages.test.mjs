@@ -80,12 +80,12 @@ test('the page only sends messages the service worker accepts', () => {
 });
 
 import { reportBugUrl, supportUrl } from '../src/lib/config.js';
-test('feedback links: store support page, and a prefilled GitHub bug report with nothing personal', () => {
+test('feedback links: store support page, and a bug form with only the version and browser filled in', () => {
   assert.equal(supportUrl('abcdefg'), 'https://chromewebstore.google.com/detail/abcdefg/support');
   const url = new URL(reportBugUrl('1.2.3', 'Mozilla/5.0 Test'));
-  assert.equal(url.origin + url.pathname, 'https://github.com/clovescmj/daily-recs/issues/new');
-  assert.equal(url.searchParams.get('labels'), 'bug');
-  assert.match(url.searchParams.get('body'), /Daily Recs v1\.2\.3\nMozilla\/5\.0 Test/);
+  assert.equal(url.origin + url.pathname, 'https://docs.google.com/forms/d/e/1FAIpQLScHZ8KaCRS7tWZKhFJgsBWV_M5PV1aIHKRD__HASU1awwfOgw/viewform');
+  assert.deepEqual([...url.searchParams], [['usp', 'pp_url'], ['entry.2130037802', 'Daily Recs v1.2.3 · Mozilla/5.0 Test']]);
+  assert.equal(new URL(reportBugUrl('1.2.3')).searchParams.get('entry.2130037802'), 'Daily Recs v1.2.3');
 });
 
 test('the loading box has a second line only when there is something to say', () => {

@@ -30,7 +30,7 @@ Daily Recs for Bandcamp is an independent extension. It is not made, endorsed or
 - It does not run on Bandcamp's sign-in, account settings, cart and checkout, or purchases pages, nor on artist subdomains (`artist.bandcamp.com`), where it only fetches album pages in the background.
 
 ## Links
-The "Feedback" and "Report a bug" links open the Chrome Web Store and GitHub in a new tab, only when you click them. The bug report link pre-fills the extension version and your browser's name, which you can edit or delete before sending.
+The "Feedback" and "Report a bug" links open the Chrome Web Store and a Google Forms page in a new tab, only when you click them. The bug form comes with the extension version and your browser's name filled in, which you can edit or delete. Nothing is sent until you submit it. What you write there goes to the developer, through Google, and is used only to look into the problem; your email is optional, for a reply.
 
 ## Contact
-Open an issue at https://github.com/clovescmj/daily-recs/issues
+Use the [bug form](https://docs.google.com/forms/d/e/1FAIpQLScHZ8KaCRS7tWZKhFJgsBWV_M5PV1aIHKRD__HASU1awwfOgw/viewform) (no account needed), or open an issue at https://github.com/clovescmj/daily-recs/issues
