@@ -2,7 +2,7 @@
 // The service worker can be terminated at any time, so nothing here is kept only in memory in a way that matters:
 // the queue and the in-flight map are just coordination for the current worker instance.
 import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
-import { scanSources } from '../lib/scanner.js';
+import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { dequeueWishlistOp, emptyState, markPlayed, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
@@ -96,15 +96,26 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
   return job;
 }
 
-/** Background scan of the user's albums for genre tags: a few pages per call, never while a run is in progress or cooling down. */
-export const runScan = () => enqueue(async () => {
+const SCAN_BLOCKS = 4;   // of SCAN_BLOCK albums each: 20 in all
+
+/** One block of the background scan. Resolves with true when there may be more to read now. */
+const scanBlock = (tuning) => enqueue(async () => {
   const status = await loadStatus();
-  if ((status && status.running) || (await isCoolingDown())) return;
+  if ((status && status.running) || (await isCoolingDown())) return false;
   const state = await store.load();
-  if (!state || !state.owned) return;
-  const { paused } = await scanSources({ fetch: (...args) => fetch(...args), state });
+  if (!state || !state.owned) return false;
+  const { read, paused } = await scanSources({ fetch: (...args) => fetch(...args), state, count: SCAN_BLOCK, tuning });
   if (!paused) await store.save(state);
+  return read > 0;
 });
+
+/**
+ * Background scan of the user's albums for genre tags, never while a run is in progress or cooling down. Each block is saved on its own (the
+ * browser may end an idle worker after 30 seconds, and the whole scan takes longer) and is a task of its own, so a click waits for one at most.
+ */
+export async function runScan(tuning) {
+  for (let block = 0; block < SCAN_BLOCKS; block++) if (!(await scanBlock(tuning))) return;
+}
 
 /** One more album for the end of a list. Resolves with its id, or null. Never shown as progress: it happens in the background. */
 export const runExtend = ({ view, tags, count = 1 }) => enqueue(async () => {

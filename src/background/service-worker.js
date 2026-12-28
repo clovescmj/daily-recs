@@ -15,7 +15,7 @@ import { clearStaleStatus } from './storage.js';
 
 const DAILY_ALARM = 'daily';
 const SCAN_ALARM = 'scan';
-const SCAN_PERIOD_MINUTES = 30;   // a few albums at a time: see lib/scanner.js
+const SCAN_PERIOD_MINUTES = 30;   // 20 albums each time: see runScan in jobs.js
 const UPDATE_ALARM = 'update-check';
 const UPDATE_CHECK_MINUTES = 360;   // asks the browser if a new version is ready, a few times a day
 

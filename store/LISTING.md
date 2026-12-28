@@ -48,7 +48,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 
 **Permission justifications**
 - `storage`: keeps the library snapshot, the recommendations and the user's taste on this computer, and syncs the albums the user hides (with a score per source of recommendations) through the user's Google account.
-- `alarms`: about every 30 minutes, reads a handful of the pages of the user's own albums in the background, only to learn their genre tags (it pauses when Bandcamp asks to slow down), and schedules a retry after such a request. A few times a day it also asks the browser whether a new version of the extension is ready, so the page can offer to update.
+- `alarms`: about every 30 minutes, reads up to 20 pages of the user's own albums in the background, until all of them were read, only to learn their genre tags (it pauses when Bandcamp asks to slow down), and schedules a retry after such a request. A few times a day it also asks the browser whether a new version of the extension is ready, so the page can offer to update.
 - `offscreen`: opens a hidden page that only checks whether the browser is in dark or light mode, so the toolbar icon can use the symbol that is visible on the user's toolbar (the service worker cannot check this itself). It reads and sends no other data.
 - `contextMenus`: adds the right-click menu on the toolbar icon (Open Daily Recs, Feedback, Report a bug, About).
 - `scripting`: when the user clicks the heart, runs Bandcamp's own "add to wishlist" function in the user's Bandcamp tab, so the wishlist changes exactly as if they had clicked Bandcamp's button.

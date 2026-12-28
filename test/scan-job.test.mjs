@@ -14,15 +14,44 @@ function memoryArea() {
   };
 }
 globalThis.chrome = { storage: { local: memoryArea(), session: memoryArea(), sync: memoryArea() } };
-const { runScan } = await import('../src/background/jobs.js');
+const { enqueue, runScan } = await import('../src/background/jobs.js');
 const { store } = await import('../src/background/storage.js');
 
-test('the tags the background scan reads are saved', async () => {
-  const fake = createFakeBandcamp({ libraryCount: 1, wishlistCount: 0, sourceTags: () => ['metal'] });   // (one album: the scan waits between pages)
+const FAST = { delayMs: 0, retryDelayMs: 1 };
+async function library(libraryCount) {
+  const fake = createFakeBandcamp({ libraryCount, wishlistCount: 0, sourceTags: () => ['metal'] });
   globalThis.fetch = fake.fetch;
   const state = emptyState();
   state.owned = await loadLibrary(fake.fetch, fake.profileUrl, { pageDelayMs: 0 });
   await store.save(state);
-  await runScan();
-  assert.deepEqual(Object.values((await store.load()).albumTags), ['metal']);
+  return fake;
+}
+const known = async () => Object.keys((await store.load()).albumTags).length;
+const pagesRead = (fake) => fake.calls.filter((call) => /\/\/src\d+/.test(call.url)).length;
+
+test('the background scan reads 20 albums and saves what it learned', async () => {
+  const fake = await library(30);
+  await runScan(FAST);
+  assert.equal(pagesRead(fake), 20);
+  assert.equal(await known(), 20);
+});
+
+test('it saves as it goes, and what the user does meanwhile does not wait for all of it', async () => {
+  await library(30);
+  const scan = runScan(FAST);
+  const meanwhile = await enqueue(known);
+  assert.ok(meanwhile > 0 && meanwhile < 20, `${meanwhile} albums known when the click got its turn`);
+  await scan;
+  assert.equal(await known(), 20);
+});
+
+test('it stops when Bandcamp asks to slow down, and keeps what it had', async () => {
+  const fake = await library(30);
+  const answer = fake.fetch;
+  globalThis.fetch = async (url, options) => { if (pagesRead(fake) >= 7) fake.failures.push({ match: /src\d+/, status: 429 }); return answer(url, options); };
+  await runScan(FAST);
+  assert.equal(await known(), 7);
+  const before = pagesRead(fake);
+  await runScan(FAST);
+  assert.equal(pagesRead(fake), before, 'it rests');
 });
