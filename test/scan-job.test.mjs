@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
 import { loadLibrary } from '../src/lib/bandcamp.js';
 import { emptyState } from '../src/lib/state.js';
+import { hashSource } from '../src/lib/taste-sync.js';
 
 function memoryArea() {
   const data = {};
@@ -54,4 +55,20 @@ test('it stops when Bandcamp asks to slow down, and keeps what it had', async ()
   const before = pagesRead(fake);
   await runScan(FAST);
   assert.equal(pagesRead(fake), before, 'it rests');
+});
+
+test('after an update the scan knows which tags were cut before it reads: nothing is read twice', async () => {
+  const eight = 'metal|doom|sludge|noise|drone|techno|house|ebm';
+  await library(12);
+  const old = await store.load();
+  delete old.allTags; delete old.rescan;   // (saved by version 1.6.8)
+  const [cut] = old.owned.sources;
+  old.albumTags = { [hashSource(cut.url)]: eight };
+  await store.save(old);
+  await runScan(FAST);
+  const state = await store.load();
+  assert.equal(Object.keys(state.albumTags).length, 12);
+  assert.equal(state.allTags, true);
+  assert.deepEqual(state.rescan, []);
+  assert.equal(state.albumTags[hashSource(cut.url)], 'metal', 'the cut one was read again');
 });

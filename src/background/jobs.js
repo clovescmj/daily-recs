@@ -106,6 +106,7 @@ const scanBlock = (tuning) => enqueue(async () => {
   if ((status && status.running) || (await isCoolingDown())) return false;
   const state = await store.load();
   if (!state || !state.owned) return false;
+  migrateState(state);   // (after an update the scan may come before any list: it must know which tags an older version cut)
   const { read, paused } = await scanSources({ fetch: (...args) => fetch(...args), state, count: SCAN_BLOCK, tuning });
   if (!paused) await store.save(state);
   return read > 0;

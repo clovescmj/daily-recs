@@ -24,7 +24,7 @@ New music picked for you every day, from your own taste. Never shows what you al
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
 > • The albums you hide sync between your computers through your Google account. Liked Songs stay in your browser, and the wishlist stays in your Bandcamp account.
 >
-> It runs in your browser and only talks to Bandcamp (bandcamp.com and the servers of its audio and covers). It uses the session you already have open and never sees your password. There are no analytics, no ads and no accounts. The About page (right-click the toolbar icon) has a button that clears everything it saved.
+> It runs in your browser and only talks to Bandcamp (bandcamp.com and the servers of its audio and covers). It uses the session you already have open and never sees your password. There are no analytics, no ads and no accounts. The About page (right-click the toolbar icon) can export a backup, import it in another browser and clear everything it saved.
 >
 > You need to be signed in to Bandcamp. This is an independent project, not made, endorsed or supported by Bandcamp.
 
