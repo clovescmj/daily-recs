@@ -20,11 +20,12 @@ New music picked for you every day, from your own taste. Never shows what you al
 > • Best matches: the albums that the most fans of your albums also own.
 > • Tags: albums with the genres you pick.
 > • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
-> • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser and can be exported to a CSV file. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
+> • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
+> • Backup & export: save everything to a file and import it in another browser. Importing only adds what is missing and never overwrites what you have. You can also export your Liked Songs as a CSV file.
 > • The albums you hide sync between your computers through your Google account. Liked Songs stay in your browser, and the wishlist stays in your Bandcamp account.
 >
-> It runs in your browser and only talks to Bandcamp (bandcamp.com and the servers of its audio and covers). It uses the session you already have open and never sees your password. There are no analytics, no ads and no accounts. The About page (right-click the toolbar icon) can export a backup, import it in another browser and clear everything it saved.
+> It runs in your browser and only talks to Bandcamp (bandcamp.com and the servers of its audio and covers). It uses the session you already have open and never sees your password. There are no analytics, no ads and no accounts. The About page (right-click the toolbar icon) can clear everything it saved.
 >
 > You need to be signed in to Bandcamp. This is an independent project, not made, endorsed or supported by Bandcamp.
 
@@ -36,7 +37,7 @@ New music picked for you every day, from your own taste. Never shows what you al
 - Screenshots, 1280×800 (at least 1, up to 5). Done, in this order. Each one has the logo and a headline on the dark background; the first shows the page in a browser frame, the others show the feature alone. Made from a real profile (`store/images/source-profile-1280x800.png`) by `node tools/store-shots/build.mjs` (local, not in git):
   1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, from your own taste").
   2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me and Tags ("Three ways to dig").
-  3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its CSV export ("Keep the songs you love").
+  3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its Backup & export link ("Keep the songs you love").
   4. `store/images/screenshot-4-queue-1280x800.png`: the recommendations queue ("Always know what's next").
   5. `store/images/screenshot-5-wishlist-1280x800.png`: the heart adds to the Bandcamp wishlist ("Straight to your wishlist").
 - Small promo tile 440×280 (required) and marquee 1400×560: already in `store/images/`.
@@ -66,6 +67,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 ## Before submitting
 - [x] The code is on GitHub (so the privacy policy URL exists).
 - [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
+- [ ] For 1.7.0: paste the new description, and replace screenshots 2 (modes) and 3 (liked).
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).
 - [ ] Re-read the Bandcamp terms about automated access.
