@@ -11,7 +11,7 @@ import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
-import { createPlaces, listName, listTitle } from '../../lib/list-places.js';
+import { createPlaces, listAlbums, listName, listTitle } from '../../lib/list-places.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { tagName } from '../../lib/taste-profile.js';
 import { waiting } from './waiting.js';
@@ -34,7 +34,19 @@ const player = {
 };
 const places = createPlaces();   // the card each list goes on from (the last one that played from it)
 const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
-const cursor = () => places.at(listOnScreen());
+
+/**
+ * The list playback goes on with: { name, ids, onScreen }. It is the one on the page, except while the list the user asked for is not there (it is
+ * still being made, or came out empty): the page then shows another one that nobody asked to hear, so the list that was playing goes on.
+ */
+function sourceList() {
+  const screen = listOnScreen();
+  if (player.list && player.list !== screen && (session.pending || !listAlbums(session.state, screen))) {
+    const ids = (listAlbums(session.state, player.list) || []).filter((id) => !session.dislikedThisVisit.has(id));
+    if (ids.indexOf(places.at(player.list)) < ids.length - 1) return { name: player.list, ids, onScreen: false };   // (at its end, the page is what is left)
+  }
+  return { name: screen, ids: visibleCardIds(), onScreen: true };
+}
 const history = [];              // the songs that played, in order: { id, index, title } (the previous button goes back along it)
 const PLAYED_KEY = 'playedToday';   // chrome.storage.local: what played today, so a reload of the page or of the extension does not forget it (only today's counts)
 const todayKey = () => { const d = new Date(); const pad = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -54,7 +66,7 @@ function countAsPlayed() {
   const { current } = player;
   if (player.waiting || !/^\d+$/.test(String(current.id)) || audio.paused) return;
   // For About, a song of the lists counts as played after PLAYED_SECONDS, once (a song played again from Liked Songs is not a new recommendation)
-  if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(session.view, player.album) }).catch(() => {}); }
+  if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(player.list ? player.list.split('|')[0] : session.view, player.album) }).catch(() => {}); }
   if (playedSent.has(current.id) || audio.currentTime < PLAYED_AFTER_S) return;
   playedSent.add(current.id);
   send({ type: MSG.MARK_PLAYED, id: current.id });
@@ -188,9 +200,8 @@ let playRequest = 0;   // the last album asked for: a slower one asked for befor
  * Plays the song of a card: the one the artist highlights (or the first). `startIndex` plays that song instead (a song of Liked Songs, or
  * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
  */
-export async function playAlbum(id, startIndex = null, context = 'list') {
+export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen()) {   // (`list` is read now: the user may switch lists while the page of the album loads)
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
-  const list = listOnScreen();   // (the user may switch lists while the page of the album loads)
   const { view } = session;
   const title = listTitle({ view, labels: session.tagKeys.map((key) => tagName(session.state, key)) });
   const request = ++playRequest;
@@ -236,10 +247,14 @@ export async function albumSongs(id) {
 export const playSavedTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, 'liked'); };
 
 /** A song that played before (a row of "Played"): it plays again, and playback goes on from where it was. */
-export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context); };
+export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context, sourceList().name); };
 
 /** A card or a row of the queue that the user clicked. */
-export const chooseAlbum = (id) => { noteSkip(id); return playAlbum(id); };
+export const chooseAlbum = (id) => {
+  noteSkip(id);
+  const source = sourceList();   // (a row of the queue can be of the list that goes on playing, with no card on the page)
+  return playAlbum(id, null, 'list', !source.onScreen && !findCard(id) ? source.name : undefined);
+};
 
 /** The song of album `id` that is playing right now (with the id Bandcamp gives it), or null when another album plays. */
 export function playingSongOf(id) {
@@ -311,35 +326,38 @@ let waitingKey = '';
 
 // ── Transport ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The cards of the list, in the order of the page. */
-const listIds = () => visibleCardIds();
+/** The albums of the list playback goes on with, in the order of the page. */
+const listIds = () => sourceList().ids;
 
-/** The card after the cursor, or null at the end of what is loaded. */
+/** The album after the last one that played from the list, or null at the end of what is loaded. */
 const cardAfterCursor = () => {
-  const ids = listIds();
-  return ids.slice(ids.indexOf(cursor()) + 1).find((id) => id !== player.current.id) || null;   // (not the album that plays now)
+  const { name, ids } = sourceList();
+  const id = ids.slice(ids.indexOf(places.at(name)) + 1).find((next) => next !== player.current.id);   // (not the album that plays now)
+  return id ? { id, index: null, context: 'list', list: name } : null;
 };
 
 /** Albums of the list that are still to come (the radio asks for more when this runs low). */
 const cardsLeft = () => {
-  const ids = listIds();
-  const at = ids.indexOf(cursor());
+  const { name, ids } = sourceList();
+  const at = ids.indexOf(places.at(name));
   return at < 0 ? ids.length : ids.length - 1 - at;
 };
 
-/** What plays next: { id, index } (index null: the song of the card), or null at the end. In Liked Songs it is the next Liked Song. */
-function whatIsNext() {
+/** What plays next: { id, index, context, list } (index null: the song of the card), or null at the end. In Liked Songs it is the next Liked Song. */
+export function whatIsNext() {
   if (player.context === 'liked') {
     const liked = savedItems().items;
     const at = liked.findIndex((song) => song.id === player.current.id && song.i === player.current.index);
     if (at >= 0 && liked[at + 1]) return { id: liked[at + 1].id, index: liked[at + 1].i, context: 'liked' };
     // the Liked Songs ran out: the list goes on from where it was
   }
-  const id = cardAfterCursor();
-  return id ? { id, index: null, context: 'list' } : null;
+  return cardAfterCursor();
 }
 
-const startFirst = () => { const first = listIds()[0]; return first && playAlbum(first); };
+/** Plays what whatIsNext gave. */
+const playNext = ({ id, index, context, list }) => playAlbum(id, index, context, list);
+
+const startFirst = () => { const { name, ids } = sourceList(); return ids[0] && playAlbum(ids[0], null, 'list', name); };
 
 export const togglePlay = () => {
   if (!player.current.id) return startFirst();
@@ -357,7 +375,7 @@ export async function nextTrack() {
     if (await moreForRadio()) next = whatIsNext();
     else toast('No more albums for today. Come back tomorrow, or pick another list.');
   }
-  return next && playAlbum(next.id, next.index, next.context);
+  return next && playNext(next);
 }
 
 /** The next button (or media key), pressed by the user: the player itself uses nextTrack when a song ends. */
@@ -374,7 +392,7 @@ export async function previousTrack() {
   if (audio.currentTime > 3 || history.length < 2) { audio.currentTime = 0; return; }
   history.pop();
   const before = history.pop();
-  playAlbum(before.id, before.index, player.context);
+  playAlbum(before.id, before.index, player.context, sourceList().name);
 }
 
 export const seekBy = (seconds) => {
@@ -492,9 +510,9 @@ export function maintainRadio() {
   loadMoreAlbums();
 }
 
-/** The album that was playing was removed from the list: move on to the next card. */
-export function continueAfterRemoval(nextId) {
-  if (nextId) playAlbum(nextId);
+/** The album that was playing was removed from the list: move on to `next` (see whatIsNext). */
+export function continueAfterRemoval(next) {
+  if (next) playNext(next);
   else audio.pause();
 }
 
@@ -545,8 +563,8 @@ export function markPlaying() {
 
 const httpsOrEmpty = (url) => (/^https:\/\//i.test(url || '') ? url : '');
 
-/** What a row of the queue says about an album, read once per album for one drawing (null when the album has no card on the page). */
-function rowBaseReader() {
+/** What a row of the queue says about an album, read once per album for one drawing (null when the album has no card on the page and is not of the list that goes on playing). */
+function rowBaseReader(source) {
   const cache = new Map();
   return (id) => {
     if (!cache.has(id)) {
@@ -559,6 +577,8 @@ function rowBaseReader() {
         art: coverUrl(pooled.art, SMALL_COVER),
         url: httpsOrEmpty(pooled.url),
         wished: session.wished.has(id),
+      } : !source.onScreen && pooled.id && source.ids.includes(id) ? {
+        id, album: pooled.title || '', artist: pooled.artist || '', art: coverUrl(pooled.art, SMALL_COVER), url: httpsOrEmpty(pooled.url), wished: session.wished.has(id),
       } : null);
     }
     return cache.get(id);
@@ -588,16 +608,17 @@ const songOfCard = (id) => {
 function queueItems() {
   const { current, context } = player;
   const track = current.tracks[current.index];
+  const source = sourceList();
   const { rows, more, total, played } = playbackQueue({
     context,
-    order: listIds(),
-    cursorId: cursor(),
+    order: source.ids,
+    cursorId: places.at(source.name),
     current: { id: player.waiting ? null : current.id, index: current.index, title: track ? track.title : '' },
     history,
     songOf: songOfCard,
     liked: context === 'liked' ? savedItems().items.map(({ id, i, title }) => ({ id, i, title })) : [],
   });
-  const items = withBase(rows, rowBaseReader());
+  const items = withBase(rows, rowBaseReader(source));
   const rowKey = (it) => `${it.id}:${it.i === undefined ? '' : it.i}${it.sec || ''}${it.liked ? 'L' : ''}${it.wished ? 'w' : ''}${it.saved ? 's' : ''}${it.placeholder ? 'p' : ''}`;
   const key = `${context}|${total}|${played}|${more ? 'm' : ''}|${items.map(rowKey).join(',')}`;
   if (key !== queueCache.key) queueCache = { key, items, albums: total, more, played };

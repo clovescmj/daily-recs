@@ -1,6 +1,8 @@
 // Where playback is in each list. An album can be on two lists of the same day, so one place for all of them is not enough: after a switch the
 // player would go on from that album in the middle of the new list, instead of starting from its top.
 
+import { hiddenIn } from './state.js';
+
 export function createPlaces() {
   const places = new Map();   // list -> { at: id of the card it goes on from, played: ids that played from this list }
   return {
@@ -22,6 +24,15 @@ export function createPlaces() {
 
 /** The name of a list: the view, its genres when it is a Tags list, and the day. */
 export const listName = ({ view, tagKeys = [], day }) => `${view}|${view === 'tags' ? [...tagKeys].sort().join('+') : ''}|${day}`;
+
+/** The albums of the list called `name` (see listName), in the order of the page and without the hidden ones, or null when that list was not made. */
+export function listAlbums(state, name) {
+  if (!state || !name) return null;
+  const [view, key, day] = name.split('|');
+  const list = view === 'surprise' ? state.surprise : view === 'tags' ? (state.tagLists || {})[key] : state.today;
+  if (!list || list.date !== day) return null;
+  return [...list.ids, ...(list.discover || [])].filter((id) => state.pool[id] && !hiddenIn(state, id, list));
+}
 
 const MAX_TITLE_TAGS = 3;
 

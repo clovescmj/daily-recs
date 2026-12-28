@@ -6,7 +6,7 @@ import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
 import { loadState, send, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
-import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf } from './player.js';
+import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf, whatIsNext } from './player.js';
 import { session } from './session.js';
 import { toast } from './toast.js';
 
@@ -115,8 +115,10 @@ export async function saveAlbumSong(id) {
 
 export async function dislikeAlbum(id) {
   const ids = visibleCardIds();
-  const nextId = ids[ids.indexOf(id) + 1];
   const wasPlaying = currentId() === id;
+  // The next card; when the album has none on the page (its list is not the one on screen), what would play next anyway.
+  const nextCard = ids[ids.indexOf(id) + 1];
+  const next = !wasPlaying ? null : !ids.includes(id) ? whatIsNext() : nextCard ? { id: nextCard, index: null, context: 'list' } : null;
   session.dislikedThisVisit.add(id);
   const card = findCard(id);
   if (card) paintDislike(card, true);
@@ -127,8 +129,8 @@ export async function dislikeAlbum(id) {
   const feedback = send({ type: MSG.FEEDBACK, id, kind: 'dislike', ...(session.view === 'tags' ? { tags: session.tagKeys } : {}) }).catch(() => undefined);
   const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
   if (wasPlaying) {
-    continueAfterRemoval(nextId);
-    if (!nextId) replacement.then((newId) => newId && playAlbum(newId)); // it was the last one: the new album plays when it arrives
+    continueAfterRemoval(next);
+    if (!next) replacement.then((newId) => newId && playAlbum(newId)); // it was the last one: the new album plays when it arrives
   }
   emit(true);
   await feedback;

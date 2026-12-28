@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, listName, listTitle } from '../src/lib/list-places.js';
+import { createPlaces, listAlbums, listName, listTitle } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -35,4 +35,29 @@ test('a list is called what its button says, and a Tags list says which genres',
   assert.equal(listTitle({ view: 'tags', labels: ['post-punk', 'goth'] }), 'Tags: post-punk + goth');
   assert.equal(listTitle({ view: 'tags', labels: ['a', 'b', 'c'] }), 'Tags: a + b + c');
   assert.equal(listTitle({ view: 'tags', labels: ['a', 'b', 'c', 'd', 'e'] }), 'Tags: a + b + 3 more');
+});
+
+const day = '2026-12-28';
+const stateWith = () => ({
+  pool: Object.fromEntries(['1', '2', '3', '4', '5', '6'].map((id) => [id, { id }])),
+  surprise: { date: day, ids: ['1', '2', '3'] },
+  today: { date: day, ids: ['4', '5'] },
+  tagLists: { 'doom+metal': { date: day, tags: ['doom', 'metal'], ids: ['6'], discover: ['1'] } },
+});
+
+test('the albums of a list are found by its name, as the page shows them', () => {
+  const state = stateWith();
+  assert.deepEqual(listAlbums(state, listName({ view: 'surprise', day })), ['1', '2', '3']);
+  assert.deepEqual(listAlbums(state, listName({ view: 'best', day })), ['4', '5']);
+  assert.deepEqual(listAlbums(state, listName({ view: 'tags', tagKeys: ['metal', 'doom'], day })), ['6', '1'], 'the discovery section comes after');
+  state.dismissed = ['2'];
+  delete state.pool[3];
+  assert.deepEqual(listAlbums(state, listName({ view: 'surprise', day })), ['1'], 'not the hidden ones, nor the ones that are gone');
+});
+
+test('a list that was not made, or is from another day, is null', () => {
+  assert.equal(listAlbums(stateWith(), listName({ view: 'tags', tagKeys: ['goth'], day })), null);
+  assert.equal(listAlbums(stateWith(), listName({ view: 'surprise', day: '2026-12-29' })), null);
+  assert.equal(listAlbums(stateWith(), ''), null);
+  assert.equal(listAlbums(null, listName({ view: 'best', day })), null);
 });
