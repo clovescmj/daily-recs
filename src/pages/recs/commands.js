@@ -1,7 +1,7 @@
 // Commands sent by the player bar in the Bandcamp tab (postMessage), after validation.
 import { session } from './session.js';
 import * as player from './player.js';
-import { exportLikedSongs } from './export.js';
+import { exportBackupFile, exportLikedSongs, importBackupFile } from './export.js';
 import { newDayAccepted } from './new-day.js';
 import { answerReview } from './review.js';
 import { dislikeAlbum, saveAlbumSong, setSave, setWish, undoDislike } from './wishlist-actions.js';
@@ -29,7 +29,10 @@ const COMMANDS = {
   save: (v) => { const track = isTrack(v) ? v : player.currentTrack(); return track && setSave(track, !session.saved.has(`${track.id}:${track.i}`), !isTrack(v) && player.playContext() === 'list'); },
   // the + of a row of the queue or of a card: the song of the card (an album whose song is not known: the album)
   saveAlbum: (v) => isAlbumId(v) && saveAlbumSong(String(v)),
+  // the window "Backup & export" of the Liked Songs list
   exportLiked: () => exportLikedSongs(),
+  exportBackup: () => exportBackupFile(),
+  importBackup: (v) => v instanceof Blob && importBackupFile(v),
   reviewAnswer: (v) => (v === 'accepted' || v === 'dismissed') && answerReview(v),   // the review notice: its link was opened, or its X pressed
   newDay: () => newDayAccepted(),                                            // the button of the "new day" notice
   playLiked: (v) => isTrack(v) && player.playSavedTrack(String(v.id), v.i),     // a song of Liked Songs: playback goes on with the Liked Songs

@@ -19,7 +19,7 @@ export const MSG = Object.freeze({
   OPEN_WHATS_NEW: 'open-whats-new',  // the profile tab asks to open the What's new page
   APPLY_UPDATE: 'apply-update',      // the profile tab asks to load the new version that is waiting
   FILL_SONGS: 'fill-songs',          // the page asks for the song of cards that do not have one yet (lists made by an older version)
-  IMPORT_BACKUP: 'import-backup',    // About: { backup } the content of a backup file, to add to what is here (see backup.js)
+  IMPORT_BACKUP: 'import-backup',    // { backup } the content of a backup file, to add to what is here (see backup.js)
   LISTEN: 'listen',                  // { kind: 'played' | 'heard' } a song of the lists played for a while, or to the end (counted for About)
 
 });

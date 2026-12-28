@@ -1,20 +1,26 @@
-// Export of the Liked Songs: a CSV file built here (the page of the extension) and saved by the browser as a download.
+// The window "Backup & export" of the Liked Songs list. It is drawn in the Bandcamp page (profile-tab.js); the files are made and read here, in the
+// page of the extension, and every result goes back to that window.
 import { likedCsv, likedCsvName } from '../../lib/liked-csv.js';
+import { exportBackup, importBackup } from '../shared/backup.js';
+import { downloadFile } from '../shared/download.js';
 import { loadState } from './data.js';
-import { toast } from './toast.js';
+import { postToHost } from './host-bridge.js';
+
+const say = (msg) => postToHost({ dr: 'backup', msg });
+
+export const exportBackupFile = () => exportBackup(say);
+export const importBackupFile = (file) => importBackup(file, say);
 
 export async function exportLikedSongs() {
-  const state = (await loadState()) || {};
-  const saved = state.saved || [];
-  if (!saved.length) { toast('There are no Liked Songs to export yet.'); return; }
-  // (a byte order mark first, so spreadsheets read the accents)
-  const blob = new Blob(['\uFEFF', likedCsv(saved, state.pool || {})], { type: 'text/csv;charset=utf-8' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = likedCsvName();
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-  toast(`Exported ${saved.length} ${saved.length === 1 ? 'song' : 'songs'} to ${link.download}`);
+  try {
+    const state = (await loadState()) || {};
+    const saved = state.saved || [];
+    if (!saved.length) { say('There are no Liked Songs to export yet.'); return; }
+    const name = likedCsvName();
+    // (a byte order mark first, so spreadsheets read the accents)
+    downloadFile(new Blob(['\uFEFF', likedCsv(saved, state.pool || {})], { type: 'text/csv;charset=utf-8' }), name);
+    say(`Exported ${saved.length} ${saved.length === 1 ? 'song' : 'songs'} to ${name}.`);
+  } catch {
+    say("Couldn't export the songs. Try again.");
+  }
 }

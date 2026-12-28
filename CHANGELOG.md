@@ -4,6 +4,7 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.6.9
+- "Export liked songs", at the bottom of the Liked Songs list, is now "Backup & export": a window to export a backup, import one, or save the songs as a CSV file, as before. It says how each one went. The link is there with an empty list too, since a new browser is where you import.
 - New on the About page, under "Your data": Export backup and Import backup. The file has your Liked Songs, the albums you played, skipped or hid, the genres read from your collection and the numbers of "Your listening". Importing only adds: what you already have stays as it is, and the same file can be imported again without counting anything twice.
 - Clear saved data now asks in a window that says what will be removed, with a button to export a backup first.
 - A song skipped before two seconds is a no: from the next day on its album is not shown again. Its artist may still come with another album. It counts only when you press next or choose another album in the lists, not when a song fails to play, and it does not change your taste. As before, two seconds or more keep out both the album and the artist.

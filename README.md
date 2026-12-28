@@ -16,7 +16,7 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 - Starts from what you own and what you've saved on Bandcamp, and follows what the fans of those albums also own.
 - When everything those albums point at has been heard, it looks one step further (what the albums close to your taste recommend). Only a list still under 20 albums gets albums of Bandcamp's discover page, in the genres of your collection, up to 20: best sellers whose own page passes the same genre rule.
 - Shows only what's new to you: nothing you own, nothing repeated (an album you played or skipped does not come back, nor does it enter another list that day; one that was only shown may complete another list, after the new ones). An album only gets in if at least two of its genres, or half of them, are yours, the genres take turns (the ones most of your albums carry lead, by the square root of their size, without crowding out the rest), and albums of the same genre are not played one after the other. A list can be shorter than 50 when few albums fit.
-- The **heart** adds the song of a card to your Bandcamp wishlist and to Liked Songs, the **+** saves it to Liked Songs only (kept in your browser, exportable to a CSV file), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
+- The **heart** adds the song of a card to your Bandcamp wishlist and to Liked Songs, the **+** saves it to Liked Songs only (kept in your browser, with a backup and a CSV export), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
 - **Tags:** albums with the genres you choose; type any tag. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
 - **Best matches:** the albums that the most fans of your albums also own.
 - **Surprise me:** albums from deeper in the same ranking, further from what you own but still in your genres.
@@ -40,7 +40,7 @@ src/
     list-places.js       where playback is in each list of the day
     queue-rows.js        which rows the queue shows (the cards after the one that plays, or the Liked Songs after the song that plays)
     liked.js, liked-csv.js   the Liked Songs list, and its CSV export
-    backup.js            the backup file of the About page: what goes in it, and how it is added to what is already there
+    backup.js            the backup file: what goes in it, and how it is added to what is already there
     decisions.js         the local record of what was hidden, wishlisted or liked (to tune the lists)
     pending.js, versions.js  a list that was asked for; major updates (the dot on the icon)
     state.js, messages.js, storage-keys.js, config.js

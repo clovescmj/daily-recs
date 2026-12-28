@@ -38,7 +38,7 @@ The first list takes a few minutes, because the extension reads your collection.
 - The **⊘** hides an album, its artist and the albums Bandcamp pairs with it. It hides at once, and one click on it again takes it back.
 - Each card is **one song**. The player plays it and then the next card, in the order you see them, and more albums load in the background as you listen.
 - The list can be shorter than 50: only albums close to your taste get in.
-- **Export liked songs**, at the bottom of the Liked Songs list, saves them as a CSV file. **Clear saved data**, in About (right-click the toolbar icon), removes everything the extension saved.
+- **Backup & export**, at the bottom of the Liked Songs list, saves a backup, brings one in (it only adds what is missing), or saves the songs as a CSV file. **Clear saved data**, in About (right-click the toolbar icon), removes everything the extension saved.
 - Everything runs in your browser and only talks to Bandcamp. There is no account and no tracking (see [PRIVACY.md](PRIVACY.md)).
 
 ## Updating
