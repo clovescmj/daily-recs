@@ -1,4 +1,5 @@
 // Album card markup and the in-place updates of its wishlist / dislike controls.
+import { CARD_COVER, coverUrl } from '../../lib/covers.js';
 import { esc, safeUrl } from './dom.js';
 import { ADD_CIRCLE, BLOCK, CHECK_CIRCLE, HEART, HEART_FILLED, decorativeIcon, dislikeLabel, labelledIcon, saveLabel, wishlistLabel } from './icons.js';
 
@@ -27,7 +28,7 @@ export function cardHtml(album, { wished = false, saved = false, disliked }) {
   const dislikeText = dislikeLabel(disliked);
   return `<article class="album-card${disliked ? ' is-disliked' : ''}" data-id="${album.id}" data-title="${title}" data-album="${albumTitle}">
     <div class="album-cover">
-      <a href="${url}" target="_blank" rel="noopener" data-open><img src="${esc(safeUrl(album.art))}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
+      <a href="${url}" target="_blank" rel="noopener" data-open><img src="${esc(safeUrl(coverUrl(album.art, CARD_COVER)))}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
       <button type="button" class="cover-play" data-play title="Play here" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
       <span class="cover-badge" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
     </div>

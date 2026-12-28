@@ -1,6 +1,7 @@
 // Audio playback. This page (an iframe inside the Bandcamp profile) owns the <audio> element; the Bandcamp-style bar
 // (src/player, drawn by the content script in the Bandcamp page) only shows state and sends commands back.
 import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
+import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
 import { findCard, visibleCardIds } from './cards.js';
 import { loadState, markPickedPlayed, send } from './data.js';
 import { session } from './session.js';
@@ -470,7 +471,7 @@ function setMediaSession() {
   if (!('mediaSession' in navigator) || !player.album) return;
   const track = player.current.tracks[player.current.index];
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: track.title, artist: player.album.artist, album: player.album.title, artwork: [{ src: player.album.art }],
+    title: track.title, artist: player.album.artist, album: player.album.title, artwork: [{ src: coverUrl(player.album.art, CARD_COVER) }],
   });
 }
 
@@ -522,7 +523,7 @@ function rowBaseReader() {
         id,
         album: card.dataset.album || card.querySelector('.album-title').textContent,
         artist: card.querySelector('.album-artist').textContent,
-        art: pooled.art || '',
+        art: coverUrl(pooled.art, SMALL_COVER),
         url: httpsOrEmpty(pooled.url),
         wished: session.wished.has(id),
       } : null);
@@ -579,7 +580,7 @@ function savedItems() {
     savedCache = {
       key,
       items: entries.map((entry) => ({
-        id: entry.id, i: entry.i, title: entry.title || `Track ${entry.i + 1}`, art: state.pool[entry.id].art || '', artist: state.pool[entry.id].artist, album: state.pool[entry.id].title || '', url: httpsOrEmpty(state.pool[entry.id].url), wished: session.wished.has(entry.id),
+        id: entry.id, i: entry.i, title: entry.title || `Track ${entry.i + 1}`, art: coverUrl(state.pool[entry.id].art, SMALL_COVER), artist: state.pool[entry.id].artist, album: state.pool[entry.id].title || '', url: httpsOrEmpty(state.pool[entry.id].url), wished: session.wished.has(entry.id),
       })),
     };
   }
@@ -610,7 +611,7 @@ function snapshot() {
   const queue = queueItems();
   const snap = {
     has: session.hasList, plain: player.waiting, // (the bar stays hidden while the list is built: the loading box has the button)
-    art: album ? album.art : '', url: trackUrl(album, track),
+    art: album ? coverUrl(album.art, SMALL_COVER) : '', url: trackUrl(album, track),
     albumTitle: album ? album.title : '', songTitle: track ? track.title : '', artist: album ? album.artist : '',
     trackNo: track ? current.index + 1 : 0, track: track ? track.title : '', msg: player.message,
     busy: player.busy || (!audio.paused && audio.readyState < 3),

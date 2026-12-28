@@ -13,6 +13,7 @@ a small adjustment raises the patch number.
 - Fixed: Surprise me took albums that have little to do with your collection. Besides the genre rule above, the better albums of the deeper part of the ranking have the better chance, and what your albums recommend comes before what was found one step beyond them.
 - When a Best matches or Surprise me list is still under 20 albums, only best sellers come from Bandcamp's discover page, and the page of each one is read first: it must pass the same genre rule as the rest of the list. The discovery section of Tags does not change.
 - The step beyond your albums no longer starts from albums you hid (also the ones hidden from a Tags list), albums tied to them, or albums that came from sources you turned down. In Tags it can start from albums already heard, as in Best matches.
+- Fixed: the covers of the cards were blurry. Bandcamp's pages give the recommendations a 120 px thumbnail, and it was stretched to the size of the card. The cards now show the 700 px cover, and the player bar, the queue and Liked Songs the 150 px one, also for the albums already saved.
 
 ## 1.6.8
 - Fixed: Best matches got worse in 1.6.7. When the list came out short and the extension looked one step beyond your albums, the whole list was picked again and those albums could take the place of the ones your own collection recommends. Now what your albums recommend always comes first, and the step beyond only fills what is missing, at the end of the list.
