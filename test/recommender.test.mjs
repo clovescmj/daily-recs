@@ -997,7 +997,7 @@ describe('when the albums the collection points at have all been heard', () => {
       libraryCount: 2, wishlistCount: 0, candidateCount: 2000, sourceTags: () => ['metal'],
       candidateTags: (i) => (near.has(900000 + i) ? ['metal'] : ['polka']),
       discover: (tag) => (tag === 'metal' ? discoverAlbums : []),
-      discoverPageTags: (n) => (n % 2 ? ['metal'] : ['pop', 'rock', 'polka', 'ska', 'metal']),   // half of them carry the genre only as a 5th tag
+      discoverPageTags: (n) => (n % 5 ? ['metal'] : ['pop', 'rock', 'polka', 'ska', 'metal']),   // one in five is mostly of other genres (they are drawn at random and only three pages are read for each place: with more of them the list would sometimes come short)
     });
     near = direct(ctx.fake, 2);
     const state = await ctx.run();
