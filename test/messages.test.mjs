@@ -39,6 +39,7 @@ describe('parseMessage', () => {
       { type: MSG.WISHLIST_QUEUE, op: 'add', id: '<script>', bandId: '2' },
       { type: MSG.MARK_PLAYED },
       { type: MSG.MARK_PLAYED, id: 'x' },
+      { type: MSG.MARK_SKIPPED },
       { type: MSG.LISTEN, kind: 'skipped' },
       { type: MSG.LISTEN },
     ];
@@ -62,7 +63,8 @@ describe('message handler', () => {
     assert.deepEqual(await handle({ type: MSG.FEEDBACK, id: '10', kind: 'like' }, fromPage), { ok: true });
     assert.deepEqual(await handle({ type: MSG.MARK_PLAYED, id: '10' }, fromPage), { ok: true });
     assert.deepEqual(await handle({ type: MSG.LISTEN, kind: 'heard' }, fromPage), { ok: true });
-    assert.deepEqual(calls.map((c) => c[0]), ['runFeedback', 'runMarkPlayed', 'runListen']);
+    assert.deepEqual(await handle({ type: MSG.MARK_SKIPPED, id: '11' }, fromPage), { ok: true });
+    assert.deepEqual(calls.map((c) => c[0]), ['runFeedback', 'runMarkPlayed', 'runListen', 'runMarkSkipped']);
     assert.deepEqual(calls[2], ['runListen', 'heard', { list: '', genre: '' }]);
     assert.deepEqual(calls[0][1], { type: 'feedback', id: '10', kind: 'like' });
   });

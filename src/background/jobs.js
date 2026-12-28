@@ -4,7 +4,7 @@
 import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
 import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
-import { dequeueWishlistOp, emptyState, markPlayed, queueWishlistOp } from '../lib/state.js';
+import { dequeueWishlistOp, emptyState, markPlayed, markSkipped, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
 import { DECISIONS_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
 import { tagFit } from '../lib/taste-profile.js';
@@ -187,4 +187,9 @@ export const runWishlistDone = (id) => enqueue(async () => {
 export const runMarkPlayed = (id) => enqueue(async () => {
   const state = await store.load();
   if (state && markPlayed(state, id)) await store.save(state);
+});
+
+export const runMarkSkipped = (id) => enqueue(async () => {
+  const state = await store.load();
+  if (state && markSkipped(state, id)) await store.save(state);
 });

@@ -5,6 +5,15 @@
 import { mainGenre } from './ranking.js';
 
 export const PLAYED_SECONDS = 10;   // a song that went on this long counts as played
+export const PLAYED_AFTER_S = 2;    // a song that went on this long keeps its album and artist out of the next days' lists (two seconds are often enough to know)
+
+/**
+ * True when the user leaves a song of the lists before PLAYED_AFTER_S: a quick "no", so its album is not shown again. `nextId` is the album
+ * chosen instead (null: the next button). A song that never started or could not be played says nothing.
+ */
+export const isQuickSkip = ({ id, nextId = null, context, waiting, seconds, failed }) => !waiting && !failed && context === 'list'
+  && /^\d+$/.test(String(id)) && String(nextId) !== String(id) && seconds > 0 && seconds < PLAYED_AFTER_S;
+
 export const LISTEN_KINDS = Object.freeze(['played', 'heard', 'liked', 'unliked']);   // what the page reports (hides come with the feedback)
 
 /** How each report changes the count. A song liked from the lists counts once, however it got there (the + or the heart). */

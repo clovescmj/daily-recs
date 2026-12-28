@@ -15,13 +15,13 @@ const targetId = (v) => (isAlbumId(v) ? String(v) : (player.currentAlbum() || {}
 const COMMANDS = {
   toggle: () => player.togglePlay(),
   prev: () => player.previousTrack(),
-  next: () => player.nextTrack(),
+  next: () => player.skipTrack(),
   pause: () => player.pause(),
   mute: () => player.toggleMute(),
   seek: (v) => isFraction(v) && player.seekTo(Math.max(0, Math.min(1, v))),
   seekBy: (v) => isFraction(v) && player.seekBy(Math.max(-60, Math.min(60, v))),
   vol: (v) => isFraction(v) && player.setVolume(v),
-  playAlbum: (v) => isAlbumId(v) && player.playAlbum(String(v)),   // a card (or a row of the queue): its song, and the list goes on
+  playAlbum: (v) => isAlbumId(v) && player.chooseAlbum(String(v)),   // a card (or a row of the queue): its song, and the list goes on
   // the heart and the thumb down act on the album named in the command (the queue's items), or on the one that is playing
   // an action counts for "Your listening" when it comes from the lists: a card or a row of the queue, or the bar while the lists play
   wish: (v) => { const id = targetId(v); return id && setWish(id, !session.wished.has(id), isAlbumId(v) || player.playContext() === 'list'); },

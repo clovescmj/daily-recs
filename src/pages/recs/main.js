@@ -4,7 +4,7 @@ import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
 import { loadState, loadStatus, pickedToday, savePicked, send, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
-import { initPlayer, playAlbum, togglePlay } from './player.js';
+import { chooseAlbum, initPlayer, togglePlay } from './player.js';
 import { needsDiscover } from '../../lib/recommender.js';
 import { listFor, render } from './render.js';
 import { session } from './session.js';
@@ -70,7 +70,7 @@ function onGridClick(event) {
   if (!card) return;
   const { id } = card.dataset;
   if (event.target.closest('[data-play]')) {
-    playAlbum(id);
+    chooseAlbum(id);
   } else if (event.target.closest('[data-wish]')) {
     event.preventDefault();
     setWish(id, !session.wished.has(id));

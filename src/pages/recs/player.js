@@ -9,7 +9,7 @@ import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
-import { listenSource, PLAYED_SECONDS } from '../../lib/listening.js';
+import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, decorativeIcon } from './icons.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -41,8 +41,8 @@ function savePlayed() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writePlayed, 300);
 }
-const PLAYED_AFTER_S = 2;           // a song that went on this long counts as played: its album is kept out of the next days' lists (two seconds are often enough to know)
 const playedSent = new Set();
+const skippedSent = new Set();
 let songCounted = false;             // the song that plays now was counted as played (for About): it is counted once, and as heard if it ends
 /** Tells the service worker, once per album, that one of its songs really played (not just a skip). */
 function countAsPlayed() {
@@ -54,6 +54,14 @@ function countAsPlayed() {
   playedSent.add(current.id);
   send({ type: MSG.MARK_PLAYED, id: current.id });
   if (findCard(current.id)) markPickedPlayed().catch(() => {});   // (a song of the list on screen: not one that goes on from yesterday's list)
+}
+/** The user leaves the song that plays (the next button, or another album: `nextId`). Never called when the player moves on by itself. */
+function noteSkip(nextId = null) {
+  const { id } = player.current;
+  if (playedSent.has(id) || skippedSent.has(id)) return;
+  if (!isQuickSkip({ id, nextId, context: player.context, waiting: player.waiting, seconds: audio.currentTime, failed: Boolean(audio.error) })) return;
+  skippedSent.add(id);
+  send({ type: MSG.MARK_SKIPPED, id }).catch(() => {});
 }
 const NOW_KEY = 'nowPlaying';       // the song that plays and where it is, in chrome.storage.local too
 let lastNowSave = 0;
@@ -206,10 +214,13 @@ export async function albumSongs(id) {
 }
 
 /** A song of Liked Songs: it plays, and playback goes on with the Liked Songs after it. */
-export const playSavedTrack = (id, index) => playAlbum(id, index, 'liked');
+export const playSavedTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, 'liked'); };
 
 /** A song that played before (a row of "Played"): it plays again, and playback goes on from where it was. */
-export const playEarlierTrack = (id, index) => playAlbum(id, index, player.context);
+export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context); };
+
+/** A card or a row of the queue that the user clicked. */
+export const chooseAlbum = (id) => { noteSkip(id); return playAlbum(id); };
 
 /** The song of album `id` that is playing right now (with the id Bandcamp gives it), or null when another album plays. */
 export function playingSongOf(id) {
@@ -329,6 +340,9 @@ export async function nextTrack() {
   }
   return next && playAlbum(next.id, next.index, next.context);
 }
+
+/** The next button (or media key), pressed by the user: the player itself uses nextTrack when a song ends. */
+export const skipTrack = () => { noteSkip(); return nextTrack(); };
 
 /** The song of the loading box is not part of any list: the next button then goes to the first card. */
 function skipToList() {
@@ -478,7 +492,7 @@ function setMediaSession() {
 function registerMediaSessionHandlers() {
   if (!('mediaSession' in navigator)) return;
   const handlers = {
-    play: () => audio.play(), pause: () => audio.pause(), previoustrack: previousTrack, nexttrack: nextTrack,
+    play: () => audio.play(), pause: () => audio.pause(), previoustrack: previousTrack, nexttrack: skipTrack,
     seekbackward: () => seekBy(-15), seekforward: () => seekBy(15),
   };
   for (const [action, handler] of Object.entries(handlers)) navigator.mediaSession.setActionHandler(action, handler);

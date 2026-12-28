@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, markPlayed, migrateState, rollShownOver } from '../src/lib/state.js';
+import { emptyState, markPlayed, markSkipped, migrateState, rollShownOver } from '../src/lib/state.js';
 import { hashSource } from '../src/lib/taste-sync.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import {
@@ -156,6 +156,29 @@ test('markShown remembers albums and their artists for today; tomorrow only the 
   assert.deepEqual(state.shownArtists, ['6']);
   assert.deepEqual(state.playedToday, []);
   assert.deepEqual(pickBest(state, 2), ['4'], 'the played one stays out on the next day; the one only shown comes back');
+});
+
+test('an album skipped at once stays out from tomorrow on, but its artist may come back with another album', () => {
+  const state = stateWith([candidate('3', '6', { s: 1 }), candidate('5', '6', { s: 1 }), candidate('4', '7', { s: 1 })]);
+  markShown(state, ['3']);
+  assert.equal(markSkipped(state, '3'), true);
+  assert.equal(markSkipped(state, '3'), false, 'the second time changes nothing');
+  assert.equal(markSkipped(state, '999'), false, 'an album the pool does not know is ignored');
+  assert.ok(pickBest(state, 3).includes('3'), 'today it may still be on another list');
+  rollShownOver(state, '2026-10-09');
+  assert.deepEqual(state.shown, ['3']);
+  assert.deepEqual(state.shownArtists, []);
+  assert.deepEqual(pickBest(state, 3).sort(), ['4', '5']);
+});
+
+test('an album skipped at once and then played counts as played: the artist stays out too', () => {
+  const state = stateWith([candidate('3', '6', { s: 1 })]);
+  markSkipped(state, '3');
+  assert.equal(markPlayed(state, '3'), true);
+  assert.equal(markPlayed(state, '3'), false);
+  assert.equal(markSkipped(state, '3'), false);
+  assert.deepEqual(state.playedToday, ['3']);
+  assert.deepEqual(state.playedArtistsToday, ['6']);
 });
 
 describe('pickFocused', () => {
