@@ -265,7 +265,12 @@ function sampleFromTop(ranked, count) {
   return [...weightedShuffle(top, (candidate) => 1 / (1 + rank.get(candidate) / count)), ...ranked.slice(count * SAMPLE_DEPTH)];
 }
 
-/** "Best matches": good candidates drawn from the top of the ranking, one per artist, the genres taking turns (see pickEvenly). */
+/**
+ * "Best matches": good candidates drawn from the top of the ranking, one per artist, the genres taking turns (see pickEvenly).
+ * The turns are taken inside each group, and a group is used only when the ones before it leave the list short: first what the user's own
+ * albums recommend (the top of the ranking, then the rest of it), then what was found one step beyond them (`hop`, see recommender.js).
+ * With a single group, a small genre would bring albums from the bottom of the ranking, and the step beyond would replace the best albums.
+ */
 export function pickBest(state, count, exclude) {
   const all = rankedCandidates(state, exclude);
   // With a genre of their own an album must be close to the taste (see closeToTaste): "nothing to do with what I have" never gets in,
@@ -277,7 +282,15 @@ export function pickBest(state, count, exclude) {
     const fitting = all.filter((candidate) => (tagFit(state, candidate.tags) ?? 0) > 0);
     if (fitting.length) ranked = fitting;
   }
-  const picks = pickEvenly(state, sampleFromTop(ranked, count), count);
+  const picks = [];
+  const artists = new Set();
+  for (const tier of [ranked.filter((candidate) => !candidate.hop), ranked.filter((candidate) => candidate.hop)]) {
+    const order = sampleFromTop(tier, count);
+    for (const group of [order.slice(0, count * SAMPLE_DEPTH), order.slice(count * SAMPLE_DEPTH)]) {
+      const fresh = group.filter((candidate) => !artists.has(candidate.artistId));
+      picks.push(...pickEvenly(state, fresh, count - picks.length, (candidate) => artists.add(candidate.artistId)));
+    }
+  }
   for (const candidate of ranked) { // last resort: repeated artists
     if (picks.length >= count) break;
     if (!picks.includes(candidate.id)) picks.push(candidate.id);

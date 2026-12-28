@@ -3,6 +3,10 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.6.8
+- Fixed: Best matches got worse in 1.6.7. When the list came out short and the extension looked one step beyond your albums, the whole list was picked again and those albums could take the place of the ones your own collection recommends. Now what your albums recommend always comes first, and the step beyond only fills what is missing, at the end of the list.
+- Fixed: the genres took turns over the whole ranking, so a small genre brought albums from the bottom of it. Now they take turns among the best-ranked albums (the top 150 for a list of 50), and the rest is used only when those are not enough. The turns by the square root of each genre stay as they were. Surprise me does not change.
+
 ## 1.6.7
 - Fixed: Best matches and Surprise me came with only a few albums (7 or 10) after a few weeks of listening. The albums that your collection's recommendations point at had nearly all been heard (in one collection, 451 of the 973 albums found were already heard, and only 57 could still get in), and a heard album never comes back. Now, when a list or a radio batch comes out short, the extension looks one step beyond your albums: the "you may also like" of the albums close to your taste (the ones already heard too). A source that is not yours counts half as much as one of yours, and it goes no further than that step. The radio reads your albums not read today first, and takes this step once they are all read.
 - Only when a list still has fewer than 20 albums, and only up to 20: albums of Bandcamp's discover page in the genres of your collection, the ones the list has least of first. Same rules as always: nothing you own, have heard or saw today in another list, one album per artist.

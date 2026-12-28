@@ -270,6 +270,38 @@ describe('the genres take turns', () => {
     assert.equal(picks.filter((id) => id.startsWith('pg')).length, 10);
   });
 
+  test('the turns are taken among the best-ranked albums: a small genre does not bring albums from the bottom of the ranking', () => {
+    const state = stateWith([]);
+    state.tasteTags = { industrial: 80, goth: 20 };
+    state.albumTags = {};
+    for (let i = 0; i < 80; i++) state.albumTags[`i${i}`] = 'industrial';
+    for (let i = 0; i < 20; i++) state.albumTags[`g${i}`] = 'goth';
+    // 30 industrial albums (the top 3 x 10) that four albums point at, then goth ones that a single album points at
+    for (let i = 0; i < 30; i++) state.pool[`pi${i}`] = album(`pi${i}`, ['industrial'], { s1: 9, s2: 9, s3: 9, s4: 9 });
+    for (let i = 0; i < 20; i++) state.pool[`pg${i}`] = album(`pg${i}`, ['goth'], { s1: 1 });
+    const picks = pickBest(state, 10);
+    assert.equal(picks.length, 10);
+    assert.equal(picks.filter((id) => id.startsWith('pg')).length, 0);
+    // the rest of the ranking still fills a list that the top alone cannot
+    for (let i = 5; i < 30; i++) state.pool[`pi${i}`].artistId = 'api0';
+    assert.equal(new Set(pickBest(state, 10).map((id) => state.pool[id].artistId)).size, 10);
+  });
+
+  test('albums found one step beyond the collection fill the list, they never take the place of its own recommendations', () => {
+    const state = stateWith([]);
+    state.tasteTags = { industrial: 80, goth: 20 };
+    state.albumTags = {};
+    for (let i = 0; i < 80; i++) state.albumTags[`i${i}`] = 'industrial';
+    for (let i = 0; i < 20; i++) state.albumTags[`g${i}`] = 'goth';
+    for (let i = 0; i < 12; i++) state.pool[`own${i}`] = album(`own${i}`, ['industrial'], { s1: 1 });
+    for (let i = 0; i < 60; i++) state.pool[`hop${i}`] = { ...album(`hop${i}`, [i % 2 ? 'goth' : 'industrial'], { h1: 20, h2: 20, h3: 20, h4: 20 }), hop: true };
+    state.pool.hop0.artistId = 'aown0';   // an artist already in the list
+    const picks = pickBest(state, 20);
+    assert.equal(picks.length, 20);
+    assert.ok(picks.slice(0, 12).every((id) => id.startsWith('own')), picks.join(' '));
+    assert.equal(new Set(picks.map((id) => state.pool[id].artistId)).size, 20);
+  });
+
   test('two spellings of one genre count and take turns as one ("gothic" is goth)', () => {
     const state = stateWith([]);
     state.tasteTags = { industrial: 50, goth: 50 };
@@ -355,7 +387,7 @@ describe('a list that fits and varies', () => {
     const picks = pickBest(state, 20);
     assert.equal(picks.length, 20);
     const first = picks.filter((id) => id.startsWith('p')).length;
-    assert.equal(first, 5, `postpunk: ${first}`);   // four genres take turns: five albums each
+    assert.ok(first <= 7, `postpunk: ${first}`);   // the genres in the top of the ranking (60 albums here) take turns: a third of 20 at most, though it fills two thirds of the top
   });
 
   test('two albums of the same genre are not put next to each other when it can be avoided', () => {
