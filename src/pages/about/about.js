@@ -1,7 +1,10 @@
 import { PROJECT_NAME, reportBugUrl, supportUrl } from '../../lib/config.js';
 import { ADD_CIRCLE, BLOCK, decorativeIcon, HEART } from '../recs/icons.js';
 import { listeningSummary } from '../../lib/listening.js';
-import { LISTENING_KEY } from '../../lib/storage-keys.js';
+import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LIKED_KEY, LISTENING_KEY, STATE_KEY } from '../../lib/storage-keys.js';
+import { backupName, buildBackup, readBackup } from '../../lib/backup.js';
+import { MSG } from '../../lib/messages.js';
+import { emptyState, migrateState } from '../../lib/state.js';
 import { summary } from '../../lib/taste-sync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +54,55 @@ async function showListening() {
 
 showListening();
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && LISTENING_KEY in changes) showListening(); });
+
+// Backup: the file is built here, from what is stored. An import goes through the service worker, which is the one that writes the state.
+const tell = (message) => { $('backup-done').textContent = message; };
+
+$('backup-export').addEventListener('click', async () => {
+  try {
+    const stored = await chrome.storage.local.get([STATE_KEY, LIKED_KEY, LISTENING_KEY, IMPORTED_KEY, DECISIONS_KEY, BROWSER_ID_KEY]);
+    if (!stored[STATE_KEY] && !stored[LIKED_KEY]) { tell('There is nothing to export yet.'); return; }
+    const id = stored[BROWSER_ID_KEY] || crypto.randomUUID();
+    if (!stored[BROWSER_ID_KEY]) await chrome.storage.local.set({ [BROWSER_ID_KEY]: id });
+    const state = migrateState(stored[STATE_KEY] || emptyState());
+    const backup = buildBackup({
+      id, version: chrome.runtime.getManifest().version, state, liked: stored[LIKED_KEY] || state.saved,
+      listening: stored[LISTENING_KEY], imported: stored[IMPORTED_KEY], decisions: stored[DECISIONS_KEY],
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+    link.download = backupName();
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+    tell(`Exported to ${link.download}.`);
+  } catch {
+    tell("Couldn't export the backup. Try again.");
+  }
+});
+
+$('backup-import').addEventListener('click', () => $('backup-file').click());
+$('backup-file').addEventListener('change', async () => {
+  const [file] = $('backup-file').files;
+  $('backup-file').value = '';   // (so the same file can be chosen again)
+  if (!file) return;
+  let backup = null;
+  try { backup = readBackup(JSON.parse(await file.text())); } catch { /* not JSON */ }
+  if (!backup) { tell("This file isn't a Daily Recs backup, or it comes from a newer version."); return; }
+  $('backup-import').disabled = true;
+  tell('Importing… If a list is being made, this waits for it.');
+  try {
+    const answer = await chrome.runtime.sendMessage({ type: MSG.IMPORT_BACKUP, backup });
+    if (!answer || !answer.ok) throw new Error('import failed');
+    const { songs, played, hidden, albums } = answer.added;
+    const parts = [[songs, 'liked song'], [played, 'played or skipped album'], [hidden, 'hidden album']].filter(([n]) => n).map(([n, word]) => plural(n, word));
+    if (albums) parts.push(`the genres of ${plural(albums, 'album')}`);
+    tell(parts.length ? `Added: ${parts.join(', ')}.` : 'Everything in this backup was already here.');
+    showSyncSummary();
+  } catch {
+    tell("Couldn't import the backup. Try again: nothing is added twice.");
+  }
+  $('backup-import').disabled = false;
+});
 
 // Clear saved data: the local copy first (so the sync that follows has nothing to send back), then the part kept in the Google account.
 function showClearStep(step) {

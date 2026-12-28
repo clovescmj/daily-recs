@@ -4,9 +4,11 @@
 import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
 import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
-import { dequeueWishlistOp, emptyState, markPlayed, markSkipped, queueWishlistOp } from '../lib/state.js';
+import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
+import { addLiked } from '../lib/liked.js';
+import { dequeueWishlistOp, emptyState, markPlayed, markSkipped, migrateState, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
-import { DECISIONS_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
+import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
 import { tagFit } from '../lib/taste-profile.js';
 import { syncState } from '../lib/taste-sync.js';
 import { loadStatus, store } from './storage.js';
@@ -169,6 +171,24 @@ async function updateListening(change) {
 
 /** A song of the lists played for a while ('played') or to the end ('heard'). In the queue, so two counts never overwrite each other. */
 export const runListen = (kind, source = null) => enqueue(() => updateListening((record) => countListen(record, kind, Date.now(), source)));
+
+/**
+ * Adds a backup to what this browser has (see lib/backup.js). In the queue, so it waits for a run and no run overwrites it. If it stops half
+ * way, importing the same file again finishes it: every step only adds what is missing. Resolves with how much was new.
+ */
+export const runImportBackup = (backup) => enqueue(async () => {
+  const area = chrome.storage.local;
+  const state = migrateState((await store.load()) || emptyState());
+  const songsBefore = state.saved.length;
+  const added = addToState(state, backup);
+  state.saved = await addLiked(area, backup.liked, () => state.saved);
+  await store.save(state);
+  const stored = await area.get([BROWSER_ID_KEY, LISTENING_KEY, IMPORTED_KEY, DECISIONS_KEY]);
+  const { record, imported } = mergeListening({ id: stored[BROWSER_ID_KEY], record: stored[LISTENING_KEY], imported: stored[IMPORTED_KEY] }, backup.listening);
+  await area.set({ ...(record ? { [LISTENING_KEY]: record } : {}), [IMPORTED_KEY]: imported, [DECISIONS_KEY]: mergeDecisions(stored[DECISIONS_KEY], backup.decisions) });
+  await syncNow();   // (the hidden albums go to the user's Google account, like the ones hidden here)
+  return { songs: state.saved.length - songsBefore, ...added };
+});
 
 export const runWishlistQueue = (op) => enqueue(async () => {
   const state = await store.load();

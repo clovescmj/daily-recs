@@ -39,6 +39,7 @@ src/
     taste-profile.js     genres of the user's albums and which ones are offered (genres.js: known genres, places.js: places that are never genres)
     queue-rows.js        which rows the queue shows (the cards after the one that plays, or the Liked Songs after the song that plays)
     liked.js, liked-csv.js   the Liked Songs list, and its CSV export
+    backup.js            the backup file of the About page: what goes in it, and how it is added to what is already there
     decisions.js         the local record of what was hidden, wishlisted or liked (to tune the lists)
     pending.js, versions.js  a list that was asked for; major updates (the dot on the icon)
     state.js, messages.js, storage-keys.js, config.js

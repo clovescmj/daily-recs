@@ -1,5 +1,6 @@
 // Message protocol between the extension's pages / content script and the service worker.
 // Every message is validated and normalised here before it is acted upon (the sender is checked in the service worker).
+import { readBackup } from './backup.js';
 import { isTagKey, toNumericId } from './bandcamp.js';
 import { LISTEN_KINDS, cleanSource } from './listening.js';
 
@@ -18,6 +19,7 @@ export const MSG = Object.freeze({
   OPEN_WHATS_NEW: 'open-whats-new',  // the profile tab asks to open the What's new page
   APPLY_UPDATE: 'apply-update',      // the profile tab asks to load the new version that is waiting
   FILL_SONGS: 'fill-songs',          // the page asks for the song of cards that do not have one yet (lists made by an older version)
+  IMPORT_BACKUP: 'import-backup',    // About: { backup } the content of a backup file, to add to what is here (see backup.js)
   LISTEN: 'listen',                  // { kind: 'played' | 'heard' } a song of the lists played for a while, or to the end (counted for About)
 
 });
@@ -96,6 +98,10 @@ export function parseMessage(raw) {
       const bandId = toNumericId(raw.bandId);
       const itemType = WISHLIST_ITEM_TYPES.includes(raw.itemType) ? raw.itemType : 'a';
       return id && bandId && WISHLIST_OPS.includes(raw.op) ? { type: raw.type, op: raw.op, id, bandId, itemType } : null;
+    }
+    case MSG.IMPORT_BACKUP: {
+      const backup = readBackup(raw.backup);
+      return backup ? { type: raw.type, backup } : null;
     }
     case MSG.LISTEN:
       return LISTEN_KINDS.includes(raw.kind) ? { type: raw.type, kind: raw.kind, ...cleanSource(raw) } : null;

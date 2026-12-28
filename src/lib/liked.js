@@ -2,6 +2,7 @@
 // It lives under its own storage key (`likedSongs`), apart from the big `state`, and it only ever changes when the user adds or removes a song:
 // a run, a migration or a state that had to be rebuilt can never reset it. The pages write it straight away (not through the service worker,
 // whose queue waits for a run to end and whose memory is lost when the browser stops it); `state.saved` is a copy of it for the recommender.
+import { mergeSongs } from './backup.js';
 import { LIKED_KEY } from './storage-keys.js';
 
 const chains = new WeakMap();   // storage area -> the last change, so two changes at once are applied one after the other
@@ -32,10 +33,15 @@ export function withSongs(list, songs, on) {
  * Adds or removes songs and writes the list at once. `fallback()` is the list kept inside the state by an older version: the first change
  * starts from it, so nothing is lost on the way to the separate key.
  */
-export function changeLiked(area, songs, on, fallback = () => []) {
+export const changeLiked = (area, songs, on, fallback) => rewriteLiked(area, (list) => withSongs(list, songs, on), fallback);
+
+/** Adds the songs of a backup that are not in the list yet; the ones that are there stay as they are. */
+export const addLiked = (area, songs, fallback) => rewriteLiked(area, (list) => mergeSongs(list, songs), fallback);
+
+function rewriteLiked(area, change, fallback = () => []) {
   const run = async () => {
     const list = (await loadLiked(area)) || [...(await fallback())];
-    const next = withSongs(list, songs, on);
+    const next = change(list);
     await area.set({ [LIKED_KEY]: next });
     return next;
   };

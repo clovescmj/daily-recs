@@ -19,6 +19,7 @@ Daily Recs for Bandcamp is an independent extension. It is not made, endorsed or
 - It keeps, **on your computer** (`chrome.storage.local`), a small counter for the one-time request for a review in the Chrome Web Store: the days you opened the page, when you first used it, and whether the request was shown or answered. It is never sent anywhere. The request is a notice with a link, shown after a few days of use; the link opens the store only when you click it.
 - It adds or removes an album from your Bandcamp wishlist **only when you click** the heart. Hiding an album never changes your Bandcamp account.
 - **Export liked songs** (in the Liked Songs list) saves a CSV file on your computer, through the browser's own download. Nothing is uploaded.
+- **Export backup** (on the About page) saves a file on your computer with your Liked Songs, the albums you played, skipped, hid or added to the wishlist, the genres read from your collection and the counts of the About page, so you can take them to another browser with **Import backup**. The file is not encrypted, and nothing is uploaded.
 - You can remove everything it saved from **About → Clear saved data** (the data in your Google account too), or by uninstalling the extension.
 
 ## What it does not do

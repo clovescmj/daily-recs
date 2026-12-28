@@ -44,6 +44,7 @@ export function createMessageHandler({ extensionId, extensionUrl, runInPage, job
       case MSG.COLOR_SCHEME: await setScheme(message.dark); break;
       case MSG.MARK_PLAYED: await jobs.runMarkPlayed(message.id); break;
       case MSG.MARK_SKIPPED: await jobs.runMarkSkipped(message.id); break;
+      case MSG.IMPORT_BACKUP: return { ok: true, added: await jobs.runImportBackup(message.backup) };
       case MSG.LISTEN: await jobs.runListen(message.kind, { list: message.list, genre: message.genre }); break;
       case MSG.WISHLIST_OP: return runInPage(sender.tab.id, message);
       default: return { ok: false, error: 'unknown message' };
