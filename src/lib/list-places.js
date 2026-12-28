@@ -22,3 +22,6 @@ export function createPlaces() {
 
 /** The name of a list: the view, its genres when it is a Tags list, and the day. */
 export const listName = ({ view, tagKeys = [], day }) => `${view}|${view === 'tags' ? [...tagKeys].sort().join('+') : ''}|${day}`;
+
+/** What a list is called on the page: "Best matches", "Surprise me" or "Tags: post-punk + goth". */
+export const listTitle = ({ view, labels = [] }) => (view === 'tags' ? `Tags${labels.length ? `: ${labels.join(' + ')}` : ''}` : view === 'surprise' ? 'Surprise me' : 'Best matches');

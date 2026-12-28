@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, listName } from '../src/lib/list-places.js';
+import { createPlaces, listName, listTitle } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -27,4 +27,10 @@ test('the genres name a Tags list only, in any order', () => {
   assert.equal(listName({ view: 'tags', tagKeys: ['b', 'a'], day: 'd' }), listName({ view: 'tags', tagKeys: ['a', 'b'], day: 'd' }));
   assert.equal(listName({ view: 'best', tagKeys: ['a'], day: 'd' }), listName({ view: 'best', tagKeys: [], day: 'd' }));
   assert.notEqual(listName({ view: 'best', day: 'd' }), listName({ view: 'best', day: 'e' }));
+});
+
+test('a list is called what its button says, and a Tags list says which genres', () => {
+  assert.equal(listTitle({ view: 'best' }), 'Best matches');
+  assert.equal(listTitle({ view: 'surprise', labels: ['metal'] }), 'Surprise me');
+  assert.equal(listTitle({ view: 'tags', labels: ['post-punk', 'goth'] }), 'Tags: post-punk + goth');
 });
