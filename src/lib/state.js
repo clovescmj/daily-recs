@@ -1,6 +1,6 @@
 // Shape of the persisted state, its schema version, and migrations from older versions.
 import { migrateTaste } from './taste-sync.js';
-import { normalizeTasteTags, splitMergedTags } from './taste-profile.js';
+import { markCutTags, normalizeTasteTags, splitMergedTags } from './taste-profile.js';
 
 export const SCHEMA_VERSION = 3;
 export const DAILY_COUNT = 50;
@@ -34,6 +34,8 @@ export const emptyState = () => ({
   tasteBootstrapped: false, // true once a run has read enough of the library to learn the genre profile
   albumTags: {},         // hashed album url -> "tag|tag" for the user's albums that were read (see taste-profile.js)
   tagLabels: {},         // tag key -> readable name
+  allTags: true,         // the tags kept are all the ones of the page (see markCutTags)
+  rescan: [],            // hashed urls of the user's albums whose tags were cut by an older version: the background scan reads them again
   scanPausedUntil: 0,    // the background scan rests until this time (e.g. after Bandcamp asked to slow down)
   tasteTags: {},         // genre tag -> weight, built from the user's own albums (see taste-profile.js)
   sourceLikes: {},       // hashed source url -> likes that came from it
@@ -59,6 +61,7 @@ export function migrateState(state) {
   state.wishlistedSongs ||= {};
   normalizeTasteTags(state);
   splitMergedTags(state);
+  markCutTags(state);
   if (state.owned && state.owned.count !== undefined) { // legacy names
     state.owned.collectionCount = state.owned.count;
     state.owned.wishlistCount = state.owned.wishCount || 0;

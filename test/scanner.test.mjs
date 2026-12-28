@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { scanSources } from '../src/lib/scanner.js';
 import { knownTags, recordSourceRead, scanProgress, selectableTags, tagsOfAlbum, unscannedSources } from '../src/lib/taste-profile.js';
-import { emptyState } from '../src/lib/state.js';
+import { emptyState, migrateState } from '../src/lib/state.js';
 import { loadLibrary } from '../src/lib/bandcamp.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
 
@@ -86,6 +86,40 @@ describe('background scan', () => {
   });
 });
 
+describe('albums read when only eight tags were kept', () => {
+  const eight = ['alternative', 'ambient', 'coldwave', 'darkwave', 'ebm', 'electro', 'goth', 'industrial'];
+  async function oldLibrary() {
+    const ctx = await setup({ libraryCount: 6, wishlistCount: 0, sourceTags: (n) => (n < 2 ? [...eight, 'techno', 'witch house'] : ['metal']) });
+    const { state, fake } = ctx;
+    for (const source of state.owned.sources) recordSourceRead(state, source.url, (/src[01]\./.test(source.url) ? eight : ['metal']).map((key) => ({ key, label: key })), 1);
+    state.tagCache = { 1: { t: eight.join('|'), at: Date.now() }, 2: { t: 'metal', at: Date.now() } };
+    delete state.allTags;
+    migrateState(state);
+    return { state, fake };
+  }
+
+  test('are read again, once, and only they are; the profile gets only the tags that were missing', async () => {
+    const { state, fake } = await oldLibrary();
+    assert.deepEqual(Object.keys(state.tagCache), ['2'], 'a recommendation with eight tags is read again too');
+    assert.deepEqual(scanProgress(state), { scanned: 6, total: 6 }, 'what is known still counts');
+    assert.equal((await scanSources({ fetch: fake.fetch, state, count: 8, tuning: FAST })).read, 2);
+    const cut = state.owned.sources.find((source) => /src0\./.test(source.url));
+    assert.deepEqual(tagsOfAlbum(state, cut.url), [...eight, 'techno', 'witchhouse']);
+    assert.ok(state.tasteTags.techno > 1.5, 'from the two albums');
+    assert.equal(state.tasteTags.ebm, 2, 'not counted twice');
+    migrateState(state);
+    assert.equal(unscannedSources(state, 5).length, 0);
+  });
+
+  test('keep the tags they had when their page is gone', async () => {
+    const { state, fake } = await oldLibrary();
+    fake.failures.push({ match: /src0\.bandcamp\.com/, status: 404 });
+    await scanSources({ fetch: fake.fetch, state, count: 8, tuning: FAST });
+    assert.equal(tagsOfAlbum(state, state.owned.sources.find((source) => /src0\./.test(source.url)).url).length, 8);
+    assert.equal(unscannedSources(state, 5).length, 0);
+  });
+});
+
 describe('which tags are offered as genres', () => {
   // Builds a library of albums: [url, artist, tags...]
   function library(albums) {
@@ -127,11 +161,11 @@ describe('which tags are offered as genres', () => {
     assert.deepEqual(offered(state), ['techno']);
   });
 
-  test('a tag that is never among the first ones on a page is not treated as a genre', () => {
+  test('a genre is offered wherever it is on the page; a tag that is not a known genre, on two albums only, is not', () => {
     const state = library([
       ['https://a.bandcamp.com/album/1', 'A', 'noise', 'drone', 'doom', 'punk', 'sideproject'], ['https://b.bandcamp.com/album/2', 'B', 'noise', 'drone', 'doom', 'punk', 'sideproject'],
     ]);
-    assert.deepEqual(offered(state).sort(), ['doom', 'drone', 'noise']);
+    assert.deepEqual(offered(state).sort(), ['doom', 'drone', 'noise', 'punk']);
   });
 
   test('junk is not offered: lists of hashtags, places, typos and names that only two albums share', () => {
@@ -147,6 +181,11 @@ describe('which tags are offered as genres', () => {
     const albums = ['1', '2', '3', '4'].map((n) => [`https://x${n}.bandcamp.com/album/${n}`, `X${n}`, 'witchy', 'ebm']);
     assert.deepEqual(offered(library(albums)).sort(), ['ebm', 'witchy']);
     assert.deepEqual(offered(library(albums.slice(0, 3))), ['ebm']);
+  });
+
+  test('in a big library a tag that is not a known genre must be on 1% of the albums', () => {
+    const albums = Array.from({ length: 600 }, (_, i) => [`https://x${i}.bandcamp.com/album/${i}`, `X${i}`, 'ebm', ...(i < 5 ? ['someclub'] : []), ...(i < 6 ? ['witchy'] : [])]);
+    assert.deepEqual(offered(library(albums)).sort(), ['ebm', 'witchy']);
   });
 
   test('a tag found on a single album is not offered, but stays in the taste profile', () => {

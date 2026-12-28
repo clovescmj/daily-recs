@@ -13,7 +13,7 @@ import {
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagsOfAlbum } from './taste-profile.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
 import { DAILY_COUNT, emptyState, idsOfTodaysLists, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
-import { groupBy, isTurnedDown, listGate, listGenres, mainGenre, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
+import { carriesGenre, groupBy, isTurnedDown, listGate, listGenres, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
 import { scanSources } from './scanner.js';
 
 const SAMPLES_PER_RUN = 60;
@@ -646,8 +646,9 @@ function tasteHopSeeds(state, mode, count, ids = []) {
   const usable = Object.values(state.pool)
     .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
     .sort((a, b) => supporters(b) - supporters(a));
-  const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => mainGenre(c) === genre));
-  const seeds = takeTurns(queues, count);
+  const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => carriesGenre(c, genre)));
+  const taken = new Set();   // (an album is in the queue of each of its genres)
+  const seeds = takeTurns(queues, count, (c) => !taken.has(c), (c) => taken.add(c));
   return seeds.map((c) => ({ url: c.url, title: c.title }));
 }
 

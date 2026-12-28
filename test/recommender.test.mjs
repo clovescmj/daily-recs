@@ -300,15 +300,16 @@ describe('lists built around genres the user picked', () => {
     assert.ok(ids.every((id) => candidateIndex(state, id) % 20 === 0), 'only metal albums');
   });
 
-  test('the genre must be among the first four tags of the album', async () => {
+  test('a genre list takes an album wherever its page has the genre, and never one without it', async () => {
     const { runTags } = await setupTags({
       ...metalOptions,
-      candidateTags: (i) => (i % 2 === 0 ? (i % 4 === 0 ? ['metal'] : ['pop', 'rock', 'indie', 'folk', 'metal']) : ['pop']), // half of the metal ones have it 5th
+      candidateTags: (i) => (i % 2 === 0 ? (i % 4 === 0 ? ['metal'] : ['folk', 'indie', 'lo-fi', 'emo', 'metal']) : ['pop']), // half of the metal ones have it 5th
     });
     const state = await runTags();
     const ids = state.tagLists.metal.ids;
     assert.ok(ids.length > 0);
-    assert.ok(ids.every((id) => candidateIndex(state, id) % 4 === 0), 'albums with the genre only as their 5th tag stay out');
+    assert.ok(ids.every((id) => candidateIndex(state, id) % 2 === 0));
+    assert.ok(ids.some((id) => candidateIndex(state, id) % 4 === 2), 'albums with the genre as their 5th tag get in too');
   });
 
   test('a broad genre (electronic, rock...) typed by the user is searched like any other: it is not dropped', async () => {

@@ -183,6 +183,11 @@ test('parseTags keeps genre tags and drops locations', () => {
   assert.deepEqual(parseTagsFromPage('<html></html>'), []);
 });
 
+test('parseTags keeps the tags at the end too: they come in alphabetical order, so the last ones say as much as the first', () => {
+  const tags = ['alternative', 'ambient', 'coldwave', 'darkwave', 'ebm', 'electro', 'goth', 'industrial', 'shoegaze', 'techno'];
+  assert.deepEqual(parseTagsFromPage(tags.map((t) => `<a class="tag" href="https://bandcamp.com/discover/${t}">${t}</a>`).join('')), tags);
+});
+
 test('parseTags counts different spellings of a genre as one', () => {
   const tag = (name) => `<a class="tag" href="https://bandcamp.com/discover/x">${name}</a>`;
   assert.deepEqual(parseTagsFromPage(['e.b.m', 'EBM'.toLowerCase(), 'electronic body music', 'dark wave', 'darkwave', 'cold wave'].map(tag).join('')), ['ebm', 'darkwave', 'coldwave']);

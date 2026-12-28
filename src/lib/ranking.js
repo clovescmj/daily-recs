@@ -34,8 +34,6 @@ const TAG_WEIGHT = 60;             // a perfect tag match is worth about six sou
 const NO_OVERLAP_PENALTY = 0.3;    // share of TAG_WEIGHT lost by an album sharing no tag with the user's taste
 const BOOSTED_SOURCE_SHARE = 0.3;
 const REJECTED_SOURCE_NET = -2;
-const FOCUS_PRIMARY_TAGS = 4;     // in a genre list the chosen genre must be among an album's first four tags
-const PRIMARY_TAGS = 4;            // an album's first tags say what genre it is; later ones are incidental
 const MAX_SOURCES_PER_ARTIST = 2;  // an artist's albums recommend the same things: more than two add nothing
 
 /** Net taste points of a source: likes that came from it minus dislikes that came from it. */
@@ -171,9 +169,6 @@ export function pickDiscover(state, found, keys, count, exclude = {}) {
   return takeTurns(Object.values(found).map((items) => shuffle([...items])), count, usable, (c) => artists.add(c.artistId));
 }
 
-/** The genre an album is filed under: its first tag that says something (not "electronic"), or '' when its tags are not known. */
-const genreOf = (candidate) => ((candidate && candidate.tags) || []).map(normalizeTag).find((tag) => tag && !GENERIC_GENRES.has(tag)) || '';
-
 /** Moves albums so that two of the same genre do not come one after the other (the order is otherwise kept). */
 export function spreadByGenre(ids, genreFor) {
   const rest = [...ids];
@@ -189,43 +184,48 @@ export function spreadByGenre(ids, genreFor) {
   return out;
 }
 
-/** The genre an album is: the first real genre among its first tags (not an umbrella like "electronic", nor "female vocals"), or '' when none is known. */
-export const mainGenre = (candidate) => ((candidate && candidate.tags) || []).slice(0, PRIMARY_TAGS).map(normalizeTag)
-  .find((tag) => tag && isKnownGenre(tag) && !GENERIC_GENRES.has(tag)) || '';
+// Bandcamp gives an album's tags as one to three umbrella genres, then the artist's own tags in ALPHABETICAL ORDER: where a tag is on the page says
+// nothing about the album. The rules below count genres and never look at positions.
+
+/** The real genres an album carries (not an umbrella like "electronic", nor "female vocals"). */
+const genresOf = (candidate) => [...new Set(((candidate && candidate.tags) || []).map(normalizeTag))].filter((tag) => tag && isKnownGenre(tag) && !GENERIC_GENRES.has(tag));
+
+/** True when `genre` is one of the real genres of the album. */
+export const carriesGenre = (candidate, genre) => genresOf(candidate).includes(genre);
+
+/** One genre to name an album by when the user's own genres are not at hand: the first real one of its tags, or '' when none is known. */
+export const mainGenre = (candidate) => genresOf(candidate)[0] || '';
+
+const ENOUGH_GENRES = 2;   // genres in common that are enough, however many others the album carries
 
 /**
- * The first of the user's `own` genres an album carries, or '' when they are less than half of its genres. It counts all of its tags, not the
- * first ones: Bandcamp gives an artist's tags in alphabetical order, so which one comes first says nothing about the album.
+ * True when an album is of the user's `own` genres: at least two of its genres are, or half of them. One among several others is incidental.
+ * A subgenre of one of theirs ("progressive metal" for "metal") is not another genre: it is left out of the count.
  */
-function ownGenreOf(candidate, own) {
-  const genres = (candidate.tags || []).map(normalizeTag).filter((tag) => isKnownGenre(tag) && !GENERIC_GENRES.has(tag));
-  const theirs = genres.filter((tag) => own.has(tag));
-  return theirs.length * 2 >= genres.length ? theirs[0] || '' : '';
+function isOfGenres(candidate, own) {
+  const genres = genresOf(candidate);
+  const shared = genres.filter((genre) => own.has(genre));
+  const others = genres.filter((genre) => !own.has(genre) && !shared.some((theirs) => genre.endsWith(theirs)));
+  return shared.length >= ENOUGH_GENRES || (shared.length > 0 && shared.length >= others.length);
 }
 
 /**
  * Walks `order` and picks `count` albums, one per artist. The genres take turns (the best album of each first), and a genre's turns grow with
  * the square root of how many of the user's albums carry it: what they have most of leads, without crowding out the rest (with 794 industrial
- * albums and 81 goth ones, industrial gets about 3 turns for each one of goth, not 10). An album counts for its main genre (see mainGenre);
- * albums with no known genre take turns as one more group, with the weight of the smallest genre. With `own` (a set of genres), so do the
- * albums made mostly of genres not in it (see ownGenreOf): a queue for each of those would add up to more turns than the user's genres have.
- * That group weighs as much as a genre a single album of the user's carries.
+ * albums and 81 goth ones, industrial gets about 3 turns for each one of goth, not 10). An album takes the turn of the genre of its own that
+ * the fewest of the user's albums carry: the big genres come along with the small ones, not the other way round. Albums with none of the user's
+ * genres go by their first one (see mainGenre), and those with no known genre are one more group; both weigh as much as the smallest genre.
  */
-function pickEvenly(state, order, count, onPick = () => {}, own = null) {
-  const queues = new Map();
-  for (const candidate of order) {
-    const genre = own && own.size ? ownGenreOf(candidate, own) : mainGenre(candidate);
-    if (!queues.has(genre)) queues.set(genre, []);
-    queues.get(genre).push(candidate);
-  }
+function pickEvenly(state, order, count, onPick = () => {}) {
   const { counts } = genreCounts(state);
-  const smallest = Math.min(...[...queues.keys()].map((genre) => counts.get(genre)).filter(Boolean), Infinity);
-  const weightOf = (genre) => Math.sqrt(counts.get(genre) || (Number.isFinite(smallest) && !(own && own.size) ? smallest : 1));
+  const turnOf = (candidate) => genresOf(candidate).filter((genre) => counts.has(genre)).sort((a, b) => counts.get(a) - counts.get(b))[0] || mainGenre(candidate);
+  const queues = groupBy(order, turnOf).map((items) => ({ genre: turnOf(items[0]), items }));
+  const smallest = Math.min(...queues.map(({ genre }) => counts.get(genre)).filter(Boolean), Infinity);
+  const weightOf = (genre) => Math.sqrt(counts.get(genre) || (Number.isFinite(smallest) ? smallest : 1));
   const artists = new Set();
-  const picked = takeWeightedTurns([...queues].map(([genre, items]) => ({ weight: weightOf(genre), items })), count,
+  const picked = takeWeightedTurns(queues.map(({ genre, items }) => ({ weight: weightOf(genre), items })), count,
     (candidate) => !artists.has(candidate.artistId), (candidate) => { artists.add(candidate.artistId); onPick(candidate); });
-  const picks = picked.map((candidate) => candidate.id);
-  return spreadByGenre(picks, (id) => genreOf(state.pool[id]));
+  return spreadByGenre(picked.map((candidate) => candidate.id), (id) => turnOf(state.pool[id]));
 }
 
 const CLOSE_GENRE_SHARE = 0.05;   // a genre is part of the user's taste when at least this share of their albums carry it...
@@ -250,14 +250,14 @@ function ownGenres(state, share) {
 }
 
 /**
- * What "close enough to the taste" means for "Best matches" and "Surprise me": one of the album's first tags is one of the user's own
- * genres, those on at least `share` of their albums (see ownGenres). A word in common somewhere on the page says nothing. Null when there is nothing to hold albums to: no taste
+ * What "close enough to the taste" means for "Best matches" and "Surprise me": the album is of the user's own
+ * genres (see isOfGenres), those on at least `share` of their albums (see ownGenres). A word in common somewhere on the page says nothing. Null when there is nothing to hold albums to: no taste
  * profile, or no genre of their own (every album in a different scene, or only umbrella tags).
  */
 function closeToTaste(state, share = CLOSE_GENRE_SHARE) {
   if (!Object.keys(state.tasteTags || {}).length) return null;
   const genres = ownGenres(state, share);
-  return genres.size ? (candidate) => (candidate.tags || []).slice(0, PRIMARY_TAGS).some((tag) => genres.has(normalizeTag(tag))) : null;
+  return genres.size ? (candidate) => isOfGenres(candidate, genres) : null;
 }
 
 /**
@@ -278,7 +278,7 @@ export function listGate(state, mode) {
  */
 export function listGenres(state, mode, ids = []) {
   const used = new Map();
-  for (const id of ids) { const genre = mainGenre(state.pool[id]); if (genre) used.set(genre, (used.get(genre) || 0) + 1); }
+  for (const id of ids) for (const genre of genresOf(state.pool[id])) used.set(genre, (used.get(genre) || 0) + 1);
   const genres = shuffle([...ownGenres(state, mode === 'surprise' ? SURPRISE_GENRE_SHARE : CLOSE_GENRE_SHARE)]);
   return genres.sort((a, b) => (used.get(a) || 0) - (used.get(b) || 0));
 }
@@ -342,7 +342,6 @@ export function pickSurprise(state, count, exclude) {
   const acceptable = (candidate) => candidateNet(candidate, state) >= 0 && close(candidate);
   // Deeper does not mean any album will do: the better ones there have the better chance (see sampleFromTop). The genres take turns over the
   // whole of it, not only over its top as in "Best matches", so the smaller ones get in, each with its best albums.
-  const own = ownGenres(state, SURPRISE_GENRE_SHARE);
   const top = new Set(ranked.slice(0, count));
   const picks = [];
   const artists = new Set();
@@ -350,7 +349,7 @@ export function pickSurprise(state, count, exclude) {
     const usable = ranked.filter((candidate) => Boolean(candidate.hop) === beyond && acceptable(candidate) && !artists.has(candidate.artistId));
     const deeper = sampleFromTop(usable.filter((candidate) => !top.has(candidate)), count);
     const fallback = shuffle(usable.filter((candidate) => top.has(candidate))); // for when the deeper part is small
-    picks.push(...pickEvenly(state, [...deeper, ...fallback], count - picks.length, (candidate) => { artists.add(candidate.artistId); candidate.surprise = true; }, own));
+    picks.push(...pickEvenly(state, [...deeper, ...fallback], count - picks.length, (candidate) => { artists.add(candidate.artistId); candidate.surprise = true; }));
   }
   return picks;
 }
@@ -411,12 +410,11 @@ export function markShown(state, ids) {
 export function pickFocused(state, count, keys, exclude, { allowUnknown = true } = {}) {
   const wanted = new Set(keys.map(normalizeTag));
   const ranked = rankedCandidates(state, { ...exclude, keys: [...wanted] });
-  // The genre must be one of the album's first tags: a tag far down the list is incidental, and a list for a DJ needs close matches.
+  // The genre counts wherever it is among the tags (see genresOf); what is only loosely of the genre goes last, by its score.
   // What comes only from albums the user doesn't own (`hop`, see recommender.js) goes after what comes from theirs.
   const weigh = createSourceWeigher(state);
   const tagged = shuffle(ranked).map((candidate) => { // ties are broken at random, so lists are not always the same
-    const primary = (candidate.tags || []).slice(0, FOCUS_PRIMARY_TAGS).map(normalizeTag);
-    const matching = primary.filter((tag) => wanted.has(tag));
+    const matching = [...new Set((candidate.tags || []).map(normalizeTag))].filter((tag) => wanted.has(tag));
     return { candidate, genre: matching[0], matches: matching.length, points: score(candidate, state, weigh) };
   }).filter(({ matches }) => matches > 0)
     .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.points - a.points);

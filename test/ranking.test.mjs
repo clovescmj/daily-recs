@@ -91,7 +91,7 @@ describe('pickSurprise', () => {
     }
     assert.ok(close / 40 > 8, `close: ${close / 40} of 20`);   // (a plain draw gives 5)
   });
-  test('albums made mostly of genres the user does not have share one small turn, wherever their tags are (Bandcamp sorts them)', () => {
+  test('albums made mostly of genres the user does not have stay out, wherever their tags are (Bandcamp sorts them)', () => {
     const outside = ['house', 'reggae', 'ska', 'trance', 'salsa', 'cumbia', 'funk', 'soul', 'disco', 'emo', 'trap', 'blues'];
     let close = 0;
     for (let run = 0; run < 20; run++) {
@@ -189,6 +189,10 @@ describe('pickFocused', () => {
     for (let i = 0; i < 40; i++) state.pool[`g${i}`] = album(`g${i}`, ['goth'], { s: 1 });
     const picks = pickFocused(state, 50, ['industrial', 'goth']);
     assert.equal(picks.filter((id) => id.startsWith('g')).length, 25);
+  });
+  test('the genre counts wherever it is among the tags', () => {
+    const state = stateWith([album(11, ['alternative', 'coldwave', 'darkwave', 'ebm', 'goth', 'shoegaze']), album(12, ['alternative', 'coldwave'])]);
+    assert.deepEqual(pickFocused(state, 10, ['shoegaze']), ['11']);
   });
   test('one album per artist', () => {
     const state = stateWith([album(1, ['metal']), { ...album(2, ['metal']), artistId: 'a1' }]);
@@ -474,8 +478,39 @@ describe('what is close enough to get in', () => {
     'a genre of a single album of theirs': ['trap'],
     'only a word that is not a genre, however common': ['femalevocals'],
     'only an umbrella genre': ['electronic'],
-    'their genre only after the first four tags': ['schlager', 'a', 'b', 'c', 'postpunk'],
+    'one genre of theirs among several others': ['darkwave', 'disco', 'reggae', 'salsa'],
   };
+
+  test('where a genre is among the tags does not matter: Bandcamp gives them in alphabetical order', () => {
+    const state = collectionState();
+    state.pool.two = album('two', ['alternative', 'black metal', 'coldwave', 'dream pop', 'darkwave', 'post-punk'], { s1: 9, s2: 9, s3: 9 });   // two genres of theirs, the last ones
+    state.pool.half = album('half', ['alternative', 'electronic', 'experimental', 'rock', 'coldwave', 'post-punk'], { s1: 9, s2: 9, s3: 9 }); // one of its two real genres
+    for (const id of ['two', 'half']) {
+      assert.ok(pickBest(state, 8).includes(id), `best: ${id}`);
+      assert.ok(pickSurprise(state, 8).includes(id), `surprise: ${id}`);
+    }
+  });
+
+  test('a subgenre of a genre of theirs does not count against the album, and is not enough by itself', () => {
+    const state = collectionState();
+    for (let i = 0; i < 100; i += 10) state.albumTags[hashSource(`https://s${i}.bandcamp.com/a`)] += '|metal';
+    state.pool.sub = album('sub', ['metal', 'brutal death metal', 'death metal', 'progressive metal', 'technical death metal'], { s1: 9, s2: 9, s3: 9 });
+    state.pool.only = album('only', ['death metal', 'progressive metal'], { s1: 9, s2: 9, s3: 9 });
+    const picks = pickBest(state, 8);
+    assert.ok(picks.includes('sub'));
+    assert.ok(!picks.includes('only'));
+  });
+
+  test('an album with several genres of theirs takes the turn of the rarest one, not of the first in the alphabet', () => {
+    const state = stateWith([]);
+    state.tasteTags = { ebm: 90, techno: 10 };
+    for (let i = 0; i < 90; i++) state.albumTags[`e${i}`] = 'ebm';
+    for (let i = 0; i < 10; i++) state.albumTags[`t${i}`] = 'techno';
+    for (let i = 0; i < 40; i++) state.pool[`e${i}`] = album(`e${i}`, ['ebm']);
+    for (let i = 0; i < 40; i++) state.pool[`t${i}`] = album(`t${i}`, ['ebm', 'techno']);
+    const techno = pickBest(state, 20).filter((id) => id.startsWith('t')).length;
+    assert.equal(techno, 5);   // the square root of 90 against 10: three turns to one
+  });
 
   for (const [what, tags] of Object.entries(strangers)) {
     test(`${what} is not enough, in "best matches" or "surprise me"`, () => {

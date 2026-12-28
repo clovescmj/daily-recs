@@ -148,10 +148,25 @@ export function emptyCollectionCase(state, keys) {
   return { hasAlbums: knownTags(state).some((tag) => keys.includes(tag.key)), scanning: total > 0 && scanned < total, scanned, total };
 }
 
-/** Albums whose tags are not known yet, in random order (a few are enough; they are read slowly). */
+const OLD_MAX_TAGS = 8;
+
+/**
+ * Up to version 1.6.8 only the first eight tags of a page were kept, and the rest (in alphabetical order: techno, witch house...) was lost. Once, the
+ * albums that have eight are marked to be read again by the background scan (`state.rescan`), and the recommendations that have eight leave the cache.
+ */
+export function markCutTags(state) {
+  if (state.allTags) return;
+  const isCut = (stored) => typeof stored === 'string' && stored.split('|').length >= OLD_MAX_TAGS;
+  state.rescan = Object.keys(state.albumTags || {}).filter((hash) => isCut(state.albumTags[hash]));
+  for (const [id, entry] of Object.entries(state.tagCache || {})) if (entry && isCut(entry.t)) delete state.tagCache[id];
+  state.allTags = true;
+}
+
+/** Albums whose tags are not known yet, or were cut (see markCutTags), in random order (a few are enough; they are read slowly). */
 export function unscannedSources(state, count) {
   const index = state.albumTags || {};
-  const pending = readableSources(state).filter((source) => !(hashSource(source.url) in index));
+  const cut = new Set(state.rescan || []);
+  const pending = readableSources(state).filter((source) => !(hashSource(source.url) in index) || cut.has(hashSource(source.url)));
   for (let i = pending.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pending[i], pending[j]] = [pending[j], pending[i]]; }
   return pending.slice(0, count);
 }
@@ -170,12 +185,18 @@ export function knownTags(state, minCount = 1) {
 
 /**
  * Records what was learned from reading one of the user's albums: its tags, and (the first time that album is ever read) its
- * contribution to the genre profile. `weight` is how much the album counts (see createSourceWeigher).
+ * contribution to the genre profile (an album whose tags were cut adds the missing ones when it is read again). `weight` is how much the album counts (see createSourceWeigher).
  */
 export function recordSourceRead(state, url, tags, weight) {
-  const firstTime = !(state.sampled || {})[url] && !((hashSource(url)) in (state.albumTags || {}));
+  const hash = hashSource(url);
+  const known = tagsOfAlbum(state, url);
+  const firstTime = !(state.sampled || {})[url] && !(hash in (state.albumTags || {}));
+  const wasCut = (state.rescan || []).includes(hash);
+  if (wasCut) state.rescan = state.rescan.filter((other) => other !== hash);
+  if (wasCut && !tags.length) return;   // the page is gone: what was known of it stays
   recordAlbumTags(state, url, tags);
   if (firstTime) addTasteTags(state, tags.map((tag) => tag.key), weight);
+  else if (wasCut) addTasteTags(state, tags.map((tag) => tag.key).filter((key) => !known.includes(key)), weight);   // only what was missing
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -200,36 +221,33 @@ const NOT_GENRES = new Set([
 ]);
 const MIN_ALBUMS = 2;              // a tag found on a single album of the user's isn't a genre of theirs
 const MIN_ALBUMS_UNLISTED = 4;     // a tag that is not a known genre (a scene, a club, a typo) must be much more common than that...
-const MIN_PRIMARY_UNLISTED = 0.4;  // ...and almost always among the first tags of the page
+const MIN_SHARE_UNLISTED = 0.01;   // ...and, in a big library, on at least this share of the albums
 const MIN_NAME_LENGTH = 4;         // shorter tags would "match" inside too many names
 const NAME_SHARE = 0.5;            // hide a tag when at least this share of its albums come from an account of that name
-const PRIMARY_POSITIONS = 3;       // genres come first on a page...
-const MIN_PRIMARY_SHARE = 0.25;    // ...so a tag that is almost never among the first ones isn't treated as a genre
 
 const squash = (text) => String(text).toLowerCase().replace(/[^a-z0-9]+/g, '');
 const accountOf = (url) => (String(url).match(/^https:\/\/([a-z0-9-]+)\.bandcamp\.com/i) || [])[1] || '';
 
-/** The genres to offer in the picker: knownTags without formats, years, label/artist names and tags that are never really a genre. */
+/** The genres to offer in the picker: knownTags without formats, years, label/artist names and tags too rare to be a genre. */
 export function selectableTags(state) {
   const sourceByHash = new Map(((state.owned && state.owned.sources) || []).map((source) => [hashSource(source.url), source]));
-  const stats = {};   // tag -> { albums, primary, named }
+  const stats = {};   // tag -> { albums, named }
   for (const [hash, stored] of Object.entries(state.albumTags || {})) {
     if (!stored) continue;
     const source = sourceByHash.get(hash);
     const names = source ? [squash(source.artist), squash(accountOf(source.url))].filter(Boolean) : [];
-    stored.split('|').forEach((tag, position) => {
-      const entry = (stats[tag] ||= { albums: 0, primary: 0, named: 0 });
+    stored.split('|').forEach((tag) => {
+      const entry = (stats[tag] ||= { albums: 0, named: 0 });
       entry.albums++;
-      if (position < PRIMARY_POSITIONS) entry.primary++;
       if (tag.length >= MIN_NAME_LENGTH && names.some((name) => name.includes(tag))) entry.named++;
     });
   }
+  const unlisted = Math.max(MIN_ALBUMS_UNLISTED, Math.ceil(Object.values(state.albumTags || {}).filter(Boolean).length * MIN_SHARE_UNLISTED));
   return knownTags(state, MIN_ALBUMS).filter(({ key }) => {
     const entry = stats[key];
     if (NOT_GENRES.has(key) || GENERIC_GENRES.has(key) || /^(19|20)\d\d$/.test(key) || !/^[\p{L}\p{N}&' +-]+$/u.test(key) || isPlace(key)) return false;
     const listed = isKnownGenre(key);
-    return entry.albums >= (listed ? MIN_ALBUMS : MIN_ALBUMS_UNLISTED)
-      && entry.primary / entry.albums >= (listed ? MIN_PRIMARY_SHARE : MIN_PRIMARY_UNLISTED)
+    return entry.albums >= (listed ? MIN_ALBUMS : unlisted)
       && !(entry.named >= 2 && entry.named / entry.albums >= NAME_SHARE);
   });
 }

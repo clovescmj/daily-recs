@@ -102,8 +102,8 @@ export const runScan = () => enqueue(async () => {
   if ((status && status.running) || (await isCoolingDown())) return;
   const state = await store.load();
   if (!state || !state.owned) return;
-  const result = await scanSources({ fetch: (...args) => fetch(...args), state });
-  if (result.scanned || state.scanPausedUntil) await store.save(state);
+  const { paused } = await scanSources({ fetch: (...args) => fetch(...args), state });
+  if (!paused) await store.save(state);
 });
 
 /** One more album for the end of a list. Resolves with its id, or null. Never shown as progress: it happens in the background. */
