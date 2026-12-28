@@ -92,30 +92,57 @@ function saveNowPlaying(force = false) {
   try { chrome.storage.local.set({ [NOW_KEY]: { date: todayKey(), list: player.list, at: places.at(player.list), id: current.id, index: current.index, time: audio.currentTime || 0 } }); } catch { /* storage unavailable */ }
 }
 
+/** Puts a song in the bar, paused at `time`, without playing it. False when it cannot be read, or the user started something meanwhile. */
+async function putBack({ id, index, time }) {
+  const album = await poolAlbum(id);
+  if (!album) return false;
+  const tracks = await fetchTracks(album);
+  if (!tracks[index] || player.current.id || audio.src) return false;
+  player.album = album;
+  player.current = { id: album.id, tracks, index };
+  audio.preload = 'metadata';
+  audio.addEventListener('loadedmetadata', () => { audio.preload = 'none'; }, { once: true });
+  goTo(time);
+  audio.src = tracks[index].src;
+  setMediaSession();
+  markPlaying();
+  return true;
+}
+
+/** Moves the song to `time`, now or as soon as its length is known. */
+function goTo(time) {
+  const move = () => { if (time > 0 && time < audio.duration - 1) audio.currentTime = time; };
+  if (audio.src && audio.readyState >= 1) move(); else audio.addEventListener('loadedmetadata', move, { once: true });
+}
+
 /** After a reload: the bar shows the song that was playing, paused where it stopped (the browser does not let a page play by itself; play goes on from there). */
 async function restoreNowPlaying() {
   try {
     const saved = (await chrome.storage.local.get(NOW_KEY))[NOW_KEY];
     if (!saved || saved.date !== todayKey() || player.current.id || audio.src || !Number.isInteger(saved.index)) return;
-    const album = await poolAlbum(String(saved.id));
-    if (!album) return;
-    const tracks = await fetchTracks(album);
-    if (!tracks[saved.index] || player.current.id || audio.src) return; // (the user started something meanwhile)
-    player.album = album;
-    player.current = { id: album.id, tracks, index: saved.index };
+    if (!await putBack({ id: String(saved.id), index: saved.index, time: Number(saved.time) || 0 })) return;
     player.list = typeof saved.list === 'string' ? saved.list : '';
     if (player.list && /^\d+$/.test(String(saved.at))) places.move(player.list, String(saved.at));
-    const time = Number(saved.time) || 0;
-    audio.preload = 'metadata';
-    audio.addEventListener('loadedmetadata', () => {
-      if (time > 0 && time < audio.duration - 1) audio.currentTime = time;
-      audio.preload = 'none';
-    }, { once: true });
-    audio.src = tracks[saved.index].src;
-    setMediaSession();
-    markPlaying();
     emit(true);
   } catch { /* storage unavailable, or the album cannot be read */ }
+}
+
+let restored = Promise.resolve();   // what was playing before the page loaded is back in the bar (or there was nothing)
+/**
+ * The page was reloaded with the button of a notice (the extension was updated): the song goes on from the exact point of the click. What is in
+ * storage is older, since nothing can be saved after an update. When the browser does not let the page play by itself, it stays paused there.
+ */
+export async function resumeAfterReload({ id, i, time, playing, liked }) {
+  await restored;
+  if (player.busy || player.waiting || !audio.paused) return;   // (the user started something meanwhile)
+  try {
+    if (!player.current.id) { if (!await putBack({ id, index: i, time })) return; }
+    else if (player.current.id === id && player.current.index === i) goTo(time);
+    else return;
+  } catch { return; }   // the album cannot be read
+  if (liked) player.context = 'liked';
+  if (playing) await audio.play().catch(() => {});
+  emit(true);
 }
 
 async function restorePlayed() {
@@ -733,7 +760,7 @@ export function initPlayer() {
     if (saved !== null && Number.isFinite(+saved)) audio.volume = Math.max(0, Math.min(1, +saved));
   } catch { /* storage unavailable */ }
   registerMediaSessionHandlers();
-  restorePlayed().then(restoreNowPlaying);
+  restored = restorePlayed().then(restoreNowPlaying);
   addEventListener('pagehide', () => { saveNowPlaying(true); writePlayed(); }); // (what is waiting in the 300 ms delay goes out as the page closes)
   audio.addEventListener('ended', () => {
     if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)

@@ -10,6 +10,7 @@ const isFraction = (v) => typeof v === 'number' && Number.isFinite(v);
 const isAlbumId = (v) => (typeof v === 'string' || typeof v === 'number') && /^\d+$/.test(String(v));
 
 const isTrack = (v) => Boolean(v) && typeof v === 'object' && isAlbumId(v.id) && Number.isInteger(v.i) && v.i >= 0 && v.i < 1000;
+const isPlace = (v) => isTrack(v) && isFraction(v.time) && v.time >= 0;   // a song and the second it was at
 const targetId = (v) => (isAlbumId(v) ? String(v) : (player.currentAlbum() || {}).id);
 
 const COMMANDS = {
@@ -17,6 +18,7 @@ const COMMANDS = {
   prev: () => player.previousTrack(),
   next: () => player.skipTrack(),
   pause: () => player.pause(),
+  resume: (v) => isPlace(v) && player.resumeAfterReload({ id: String(v.id), i: v.i, time: v.time, playing: v.playing === true, liked: v.liked === true }),   // after the Reload or Update button of a notice
   mute: () => player.toggleMute(),
   seek: (v) => isFraction(v) && player.seekTo(Math.max(0, Math.min(1, v))),
   seekBy: (v) => isFraction(v) && player.seekBy(Math.max(-60, Math.min(60, v))),

@@ -165,6 +165,7 @@
       case 'now':
         // Updates are partial: the queue and the Liked list are only included when they changed, so keep the last ones. (The Liked list only until the
         // bar has drawn it: the bar counts the songs from there on, and it must have seen the list before the first song is added, to animate it.)
+        if (!state.lastNow) resumePlace();
         state.lastNow = {
           ...message,
           queue: message.queue !== undefined ? message.queue : state.lastNow ? state.lastNow.queue : undefined,
@@ -288,9 +289,25 @@
   }
 
   const REOPEN_KEY = 'dr-reopen';
+  const RESUME_KEY = 'dr-resume';
+  const RESUME_MAX_AGE_MS = 60 * 1000;
+  /** The song in the bar and the second it is at, kept for the page that comes after the reload (after an update the extension can save nothing itself). */
+  function keepPlace() {
+    const now = state.lastNow;
+    if (!now || now.plain || !isNumericId(now.curId) || !(now.trackNo > 0)) return;
+    sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: String(now.curId), i: now.trackNo - 1, time: now.cur || 0, playing: Boolean(now.playing), liked: now.context === 'liked', at: Date.now() }));
+  }
+  /** Hands that song to the player, once, as soon as the player answers. */
+  function resumePlace() {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(RESUME_KEY));
+      sessionStorage.removeItem(RESUME_KEY);
+      if (kept && Date.now() - kept.at < RESUME_MAX_AGE_MS) sendCommand('resume', kept);
+    } catch { /* nothing was kept */ }
+  }
   /** Reloads the page and, if the daily recs tab was open, brings it back open (the address may not keep #dailyrecs). */
   function reloadKeepingTab() {
-    try { if (state.isOpen) sessionStorage.setItem(REOPEN_KEY, '1'); } catch { /* the reload still works */ }
+    try { if (state.isOpen) { sessionStorage.setItem(REOPEN_KEY, '1'); keepPlace(); } } catch { /* the reload still works */ }
     location.reload();
   }
   function takeReopenFlag() {
