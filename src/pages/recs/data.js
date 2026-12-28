@@ -5,6 +5,19 @@ import { todayKey } from '../../lib/state.js';
 
 export const send = (message) => chrome.runtime.sendMessage(message);
 
+const NO_ANSWER = /message (channel|port) closed|Receiving end does not exist/i;
+
+/**
+ * A message whose answer the page does not need. The service worker can be turned off before it answers (the extension was updated or reloaded, or
+ * Chrome stopped a long job): that is not an error, and gives undefined. Any other failure is thrown, also a lost context, which shows the notice to reload.
+ */
+export async function tell(message) {
+  try { return await send(message); } catch (error) {
+    if (NO_ANSWER.test(String((error && error.message) || error))) return undefined;
+    throw error;
+  }
+}
+
 export async function loadState() {
   const stored = await chrome.storage.local.get([STATE_KEY, LIKED_KEY]);
   return mirrorLiked(stored[STATE_KEY] || null, stored[LIKED_KEY]);   // the Liked Songs come from their own key

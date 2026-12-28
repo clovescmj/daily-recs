@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.7.2
+- Fixed: updating or reloading the extension with the Bandcamp page open could leave "message channel closed" errors in Chrome's list of errors. Requests cut off by the update are now handled.
+
 ## 1.7.1
 - "Report a bug" opens a form instead of GitHub, so no account is needed. The version and the browser come filled in.
 - Fixed: when a song ended while a Tags list was still being made, the player started the list that happened to be open on the page. It now goes on with the list that was playing, also in the queue, until the new one is ready. The same when a tag brings no albums, and when you hide the song that plays while another list is open.

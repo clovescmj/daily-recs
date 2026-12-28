@@ -2,7 +2,7 @@
 import { reportBugUrl, supportUrl } from '../../lib/config.js';
 import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
-import { loadState, loadStatus, pickedToday, savePicked, send, watchStorage } from './data.js';
+import { loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, togglePlay } from './player.js';
 import { needsDiscover } from '../../lib/recommender.js';
@@ -49,12 +49,12 @@ async function chooseView(view, keys = []) {
     session.view = view;
     session.tagKeys = keys;
     await refreshView();
-    if (view === 'tags' && needsDiscover(list)) await send({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) }); // adds the discovery section the list lacks
+    if (view === 'tags' && needsDiscover(list)) await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) }); // adds the discovery section the list lacks
     return;
   }
   session.pending = { view, keys, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
-  await send({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
+  await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
@@ -103,7 +103,7 @@ async function loadMoreDiscover() {
 /** This page only works inside the Bandcamp profile (the player bar and wishlist live there): if it was opened on its own, go there. */
 async function leaveToProfile() {
   document.body.textContent = 'Opening your Bandcamp profile…';
-  await send({ type: MSG.OPEN_MAIN });
+  await tell({ type: MSG.OPEN_MAIN });
   chrome.tabs.getCurrent((tab) => { if (tab) chrome.tabs.remove(tab.id); });
 }
 

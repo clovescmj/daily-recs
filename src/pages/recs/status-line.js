@@ -1,7 +1,7 @@
 // The progress box shown while a run is working, and the sign-in / error messages.
 import { $, esc, formatNumber, formatTime } from './dom.js';
 import { MSG } from '../../lib/messages.js';
-import { send } from './data.js';
+import { tell } from './data.js';
 import { PHASE } from '../../lib/recommender.js';
 import { scanProgress, tagName } from '../../lib/taste-profile.js';
 import { session } from './session.js';
@@ -137,7 +137,7 @@ export function renderStatus(status) {
     box.hidden = false;
     box.innerHTML = `<strong>You're not signed in to Bandcamp.</strong><p>Sign in to your account and come back here.</p>
       <button type="button" id="login" class="button">Sign in to Bandcamp</button>`;
-    $('login').addEventListener('click', () => send({ type: MSG.OPEN_MAIN }));
+    $('login').addEventListener('click', () => tell({ type: MSG.OPEN_MAIN }));
   } else if (status.error === 'no_seeds') {
     const { scanned, total } = session.state ? scanProgress(session.state) : { scanned: 0, total: 0 };
     box.hidden = false;

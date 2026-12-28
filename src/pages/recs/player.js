@@ -3,7 +3,7 @@
 import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
 import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
 import { findCard, visibleCardIds } from './cards.js';
-import { loadState, markPickedPlayed, send } from './data.js';
+import { loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
@@ -69,7 +69,7 @@ function countAsPlayed() {
   if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(player.list ? player.list.split('|')[0] : session.view, player.album) }).catch(() => {}); }
   if (playedSent.has(current.id) || audio.currentTime < PLAYED_AFTER_S) return;
   playedSent.add(current.id);
-  send({ type: MSG.MARK_PLAYED, id: current.id });
+  tell({ type: MSG.MARK_PLAYED, id: current.id });
   if (findCard(current.id)) markPickedPlayed().catch(() => {});   // (a song of the list on screen: not one that goes on from yesterday's list)
 }
 /** The user leaves the song that plays (the next button, or another album: `nextId`). Never called when the player moves on by itself. */

@@ -3,7 +3,7 @@
 import { listenSource } from '../../lib/listening.js';
 import { MSG } from '../../lib/messages.js';
 import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
-import { loadState, send, updateLiked } from './data.js';
+import { loadState, send, tell, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf, whatIsNext } from './player.js';
@@ -65,7 +65,7 @@ export async function setWish(id, on, fromList = true) {
       session.wished.delete(id);
       session.wishedSongs.delete(id);
     }
-    send({ type: MSG.FEEDBACK, id, kind: on ? 'wish' : 'unwish', ...(on && target.itemType === 't' ? { trackId: target.id } : {}) });
+    tell({ type: MSG.FEEDBACK, id, kind: on ? 'wish' : 'unwish', ...(on && target.itemType === 't' ? { trackId: target.id } : {}) });
     emit(true);
   } finally {
     busyHearts.delete(id);
@@ -84,7 +84,7 @@ async function setSongs(songs, on, message, fromList = false) {
   emit(true);
   toast(message);
   await updateLiked(songs.map(({ id, i, title, all }) => ({ id, i, title: String(title || '').slice(0, 200), ...(all ? { all: true } : {}) })), on); // saved for good before anything else
-  for (const { id, i, title } of songs) await send({ type: MSG.FEEDBACK, id, kind: on ? 'save' : 'unsave', index: i, track: String(title || '').slice(0, 200) });
+  for (const { id, i, title } of songs) await tell({ type: MSG.FEEDBACK, id, kind: on ? 'save' : 'unsave', index: i, track: String(title || '').slice(0, 200) });
   if (fromList && songs.length) countLiked(on, songs[0].id);
   if (on) noteGoodMoment();
 }
@@ -149,7 +149,7 @@ export async function undoDislike(id) {
   const card = findCard(id);
   if (card) paintDislike(card, false);
   emit(true);
-  await send({ type: MSG.FEEDBACK, id, kind: 'undislike' });
+  await tell({ type: MSG.FEEDBACK, id, kind: 'undislike' });
 }
 
 /** Runs requests saved earlier (removals that failed) now that the profile tab is open. */
@@ -165,7 +165,7 @@ export async function flushWishlistQueue() {
       const result = await requestWishlistOp(entry.op, { id: entry.id, artistId: entry.bandId });
       if (!result.ok && entry.op === 'add') { failedThisLoad.add(entry.id); continue; }
       if (result.ok && entry.op === 'add') added++;
-      await send({ type: MSG.WISHLIST_DONE, id: entry.id });
+      if (!await tell({ type: MSG.WISHLIST_DONE, id: entry.id })) break;   // (no answer: the entry may still be in the queue, and would be asked for again and again)
     }
     if (added) toast(added === 1 ? 'Added to your wishlist. Reload the page to see it there.' : `${added} albums added to your wishlist. Reload the page to see them there.`);
   } finally {
