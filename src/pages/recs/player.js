@@ -11,6 +11,7 @@ import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, decorativeIcon } from './icons.js';
+import { createPlaces, listName } from '../../lib/list-places.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
 
@@ -25,11 +26,14 @@ const player = {
   current: { id: null, tracks: [], index: 0 },
   album: null,          // candidate being played (for the bar and Media Session)
   context: 'list',      // where playback goes on from: 'list' (the cards, in the order of the page) or 'liked' (a song was played from Liked Songs)
-  cursor: null,         // the card of the list where it goes on from (the last card that played)
+  list: '',             // the list the last card played from (see listOnScreen)
   busy: false,          // loading tracks
   message: '',          // error text for the bar
   waiting: false,       // a random song of the collection, played while a list is being built (it is not part of any list)
 };
+const places = createPlaces();   // the card each list goes on from (the last one that played from it)
+const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
+const cursor = () => places.at(listOnScreen());
 const history = [];              // the songs that played, in order: { id, index, title } (the previous button goes back along it)
 const PLAYED_KEY = 'playedToday';   // chrome.storage.local: what played today, so a reload of the page or of the extension does not forget it (only today's counts)
 const todayKey = () => { const d = new Date(); const pad = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -72,7 +76,7 @@ function saveNowPlaying(force = false) {
   const now = Date.now();
   if (!force && now - lastNowSave < 3000) return;
   lastNowSave = now;
-  try { chrome.storage.local.set({ [NOW_KEY]: { date: todayKey(), id: current.id, index: current.index, time: audio.currentTime || 0 } }); } catch { /* storage unavailable */ }
+  try { chrome.storage.local.set({ [NOW_KEY]: { date: todayKey(), list: player.list, at: places.at(player.list), id: current.id, index: current.index, time: audio.currentTime || 0 } }); } catch { /* storage unavailable */ }
 }
 
 /** After a reload: the bar shows the song that was playing, paused where it stopped (the browser does not let a page play by itself; play goes on from there). */
@@ -86,7 +90,8 @@ async function restoreNowPlaying() {
     if (!tracks[saved.index] || player.current.id || audio.src) return; // (the user started something meanwhile)
     player.album = album;
     player.current = { id: album.id, tracks, index: saved.index };
-    player.cursor = album.id;
+    player.list = typeof saved.list === 'string' ? saved.list : '';
+    if (player.list && /^\d+$/.test(String(saved.at))) places.move(player.list, String(saved.at));
     const time = Number(saved.time) || 0;
     audio.preload = 'metadata';
     audio.addEventListener('loadedmetadata', () => {
@@ -182,6 +187,7 @@ function playTrack(index) {
  */
 export async function playAlbum(id, startIndex = null, context = 'list') {
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
+  const list = listOnScreen();   // (the user may switch lists while the page of the album loads)
   const album = await poolAlbum(id);
   if (!album) return;
   player.waiting = false;
@@ -195,7 +201,8 @@ export async function playAlbum(id, startIndex = null, context = 'list') {
     const first = startIndex !== null && startIndex < tracks.length ? startIndex : startingTrack(tracks);
     player.current = { id, tracks, index: first };
     player.context = context;
-    if (context === 'list') player.cursor = id;
+    if (context === 'list' && startIndex === null) { player.list = list; places.move(list, id); }
+    else if (context === 'list') places.goBack(list, id);
     playTrack(first);
   } catch (error) {
     player.busy = false;
@@ -298,13 +305,13 @@ const listIds = () => visibleCardIds();
 /** The card after the cursor, or null at the end of what is loaded. */
 const cardAfterCursor = () => {
   const ids = listIds();
-  return ids.slice(ids.indexOf(player.cursor) + 1).find((id) => id !== player.current.id) || null;   // (not the album that plays now)
+  return ids.slice(ids.indexOf(cursor()) + 1).find((id) => id !== player.current.id) || null;   // (not the album that plays now)
 };
 
 /** Albums of the list that are still to come (the radio asks for more when this runs low). */
 const cardsLeft = () => {
   const ids = listIds();
-  const at = ids.indexOf(player.cursor);
+  const at = ids.indexOf(cursor());
   return at < 0 ? ids.length : ids.length - 1 - at;
 };
 
@@ -572,7 +579,7 @@ function queueItems() {
   const { rows, more, total, played } = playbackQueue({
     context,
     order: listIds(),
-    cursorId: player.cursor,
+    cursorId: cursor(),
     current: { id: player.waiting ? null : current.id, index: current.index, title: track ? track.title : '' },
     history,
     songOf: songOfCard,
