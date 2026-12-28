@@ -7,7 +7,7 @@ import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 export const VIEW_HELP = {
   tags: 'Albums with the genres you choose.',
   best: 'The albums that the most fans of your albums also own.',
-  surprise: 'Albums further from what you own. It never repeats Best matches.',
+  surprise: 'Albums further from what you own, still in your genres.',
 };
 
 // This page lives in an iframe as tall as its content: while the menu is open the page is kept tall enough to show all of it.

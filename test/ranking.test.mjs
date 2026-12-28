@@ -158,13 +158,13 @@ test('markShown remembers albums and their artists for today; tomorrow only the 
   assert.deepEqual(pickBest(state, 2), ['4'], 'the played one stays out on the next day; the one only shown comes back');
 });
 
-test('an album skipped at once stays out from tomorrow on, but its artist may come back with another album', () => {
+test('an album skipped at once stays out from then on, but its artist may come back with another album', () => {
   const state = stateWith([candidate('3', '6', { s: 1 }), candidate('5', '6', { s: 1 }), candidate('4', '7', { s: 1 })]);
   markShown(state, ['3']);
   assert.equal(markSkipped(state, '3'), true);
   assert.equal(markSkipped(state, '3'), false, 'the second time changes nothing');
   assert.equal(markSkipped(state, '999'), false, 'an album the pool does not know is ignored');
-  assert.ok(pickBest(state, 3).includes('3'), 'today it may still be on another list');
+  assert.deepEqual(pickBest(state, 3).sort(), ['4', '5'], 'nor in another list of today');
   rollShownOver(state, '2026-10-09');
   assert.deepEqual(state.shown, ['3']);
   assert.deepEqual(state.shownArtists, []);

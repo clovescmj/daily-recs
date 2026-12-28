@@ -17,7 +17,7 @@ export const emptyState = () => ({
   sampled: {},           // source url -> timestamp of the last time its recommendations were read
   shown: [],             // album ids played or skipped at once on previous days (they never repeat; albums that were shown but not played may come back)
   shownArtists: [],      // artist ids played on previous days (they don't come back with another album)
-  shownToday: [],        // ...and shown today: they may appear again in another list of the same day
+  shownToday: [],        // ...and shown today: another list of the same day takes them only when it has no new ones left
   shownArtistsToday: [],
   playedToday: [],       // the albums of the day that were played (a song went on for two seconds) or skipped before that: only these are kept out of the next days
   playedArtistsToday: [], // the artists of the ones played (not of the ones skipped)
@@ -160,7 +160,7 @@ export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flat
 
 /**
  * What was played on earlier days never comes back (nor do the artists); what was only shown, and not played, may come back.
- * What was shown today may appear in another list of the same day. When the day changes, yesterday's "played today" becomes "played before".
+ * What was shown today and not played may complete another list of the same day. When the day changes, yesterday's "played today" becomes "played before".
  */
 export function rollShownOver(state, today) {
   if (state.shownDate === today) return;

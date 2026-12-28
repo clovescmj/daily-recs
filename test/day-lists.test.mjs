@@ -1,8 +1,9 @@
-// What must hold between the lists of a day, and in the long run: no repeats between Best matches and Surprise me, the library kept up to
+// What must hold between the lists of a day, and in the long run: new albums first in each list and nothing played again, the library kept up to
 // date, no page read twice for nothing, and nothing lost when Bandcamp asks to slow down.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { refresh, refreshTags, extendList, extendListMany, moreDiscover, applyFeedback, fillSongs } from '../src/lib/recommender.js';
+import { DAILY_COUNT, markPlayed } from '../src/lib/state.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
 import { createMemoryStore } from './helpers/memory-store.js';
 
@@ -23,33 +24,69 @@ function setup(options) {
     more: (keys) => moreDiscover({ ...common, tags: keys }),
   };
 }
-const shared = ({ today, surprise }) => today.ids.filter((id) => surprise.ids.includes(id));
+const play = async (store, ids) => { const state = await store.load(); for (const id of ids) markPlayed(state, id); await store.save(state); };
 
-describe('Surprise me never repeats Best matches', () => {
-  const options = { libraryCount: 60, wishlistCount: 0, candidateCount: 260, recsPerPage: 10, ...metal };
+describe('between the lists of a day, new albums come first', () => {
+  const plenty = { libraryCount: 60, wishlistCount: 0, candidateCount: 600, recsPerPage: 10, ...metal };
+  const few = { libraryCount: 10, wishlistCount: 0, candidateCount: 60, recsPerPage: 8, ...metal };   // 60 albums in all
 
-  test('when Best matches is made after it', async () => {
-    const ctx = setup(options);
-    await ctx.run({ mode: 'surprise' });
-    const state = await ctx.run();
-    assert.ok(state.today.ids.length >= 20);
-    assert.deepEqual(shared(state), []);
+  for (const [first, second] of [['best', 'surprise'], ['surprise', 'best']]) {
+    test(`${second} after ${first}: nothing repeats while there are albums that were not shown`, async () => {
+      const ctx = setup(plenty);
+      await ctx.run({ mode: first });
+      const { today, surprise } = await ctx.run({ mode: second });
+      assert.equal(today.ids.length, DAILY_COUNT);
+      assert.equal(surprise.ids.length, DAILY_COUNT);
+      assert.deepEqual(today.ids.filter((id) => surprise.ids.includes(id)), []);
+    });
+
+    test(`${second} after ${first}: when they run out, the ones shown and not played complete the list, at its end`, async () => {
+      const ctx = setup(few);
+      const before = await ctx.run({ mode: first });
+      const shown = new Set((before.today || before.surprise).ids);
+      const state = await ctx.run({ mode: second });
+      const { ids } = second === 'best' ? state.today : state.surprise;
+      const repeated = ids.map((id) => shown.has(id));
+      assert.ok(repeated.includes(true), 'some repeat');
+      assert.equal(repeated.lastIndexOf(false) < repeated.indexOf(true), true, 'after all the new ones');
+      assert.equal(new Set(ids).size, ids.length);
+    });
+  }
+
+  test('a Tags list follows the same order', async () => {
+    const ctx = setup({ ...few, libraryCount: 14, candidateCount: 80 });
+    const shown = new Set((await ctx.run()).today.ids);
+    const { ids } = (await ctx.tags(['metal'])).tagLists.metal;
+    const repeated = ids.map((id) => shown.has(id));
+    assert.ok(repeated.includes(true) && repeated.includes(false));
+    assert.ok(repeated.lastIndexOf(false) < repeated.indexOf(true));
   });
 
-  test('nor in the albums the radio adds to either of them', async () => {
-    const ctx = setup(options);
-    await ctx.run();
+  test('what was played or skipped today is in no list made after it, nor in what is added to one', async () => {
+    const ctx = setup(few);
+    const { today } = await ctx.run();
+    const played = today.ids.slice(0, 12);
+    await play(ctx.store, played);
     await ctx.run({ mode: 'surprise' });
-    for (const view of ['surprise', 'best', 'surprise', 'best']) await ctx.radio(view);
-    assert.deepEqual(shared(await ctx.store.load()), []);
+    await ctx.tags(['metal']);
+    await ctx.radio('surprise');
+    await ctx.radio('tags', { tags: ['metal'] });
+    await ctx.one('surprise');
+    const { surprise, tagLists, today: best } = await ctx.store.load();
+    assert.ok(surprise.ids.length && tagLists.metal.ids.length);
+    assert.deepEqual([...surprise.ids, ...tagLists.metal.ids].filter((id) => played.includes(id)), []);
+    assert.deepEqual(best.ids.slice(0, 12), played, 'the list where they played keeps them');
   });
 
-  test('nor in the album that takes the place of a hidden one', async () => {
-    const ctx = setup({ ...options, candidateCount: 130 });
-    await ctx.run();
-    await ctx.run({ mode: 'surprise' });
-    for (let i = 0; i < 15; i++) { await ctx.one('surprise'); await ctx.one('best'); }
-    assert.deepEqual(shared(await ctx.store.load()), []);
+  test('the discovery section of a Tags list leaves out what was played today too', async () => {
+    const albums = Array.from({ length: 25 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `Found ${i}`, artist: `Found Artist ${i}`, url: `https://found${i}.bandcamp.com/album/found-${i}` }));
+    const ctx = setup({ libraryCount: 40, wishlistCount: 0, sourceTags: () => ['pop'], candidateTags: () => ['pop'], discover: () => albums });
+    const first = (await ctx.tags(['metal'])).tagLists.metal.discover;
+    await play(ctx.store, first.slice(0, 10));
+    const second = (await ctx.tags(['goth'])).tagLists.goth.discover;
+    assert.deepEqual(second.filter((id) => first.slice(0, 10).includes(id)), []);
+    assert.equal(second.length, 15);
+    assert.ok(second.slice(0, 5).every((id) => !first.includes(id)), 'the ones not shown yet come first');
   });
 });
 

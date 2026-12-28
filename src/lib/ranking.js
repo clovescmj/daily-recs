@@ -73,10 +73,10 @@ export function shuffle(items) {
 // Candidate selection
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** What must not be shown: albums seen or voted on, artists already shown, and what the user asked not to see (see `avoid` and `scoped`). */
+/** What must not be shown: albums seen (played or skipped, today's too) or voted on, artists already shown, and what the user asked not to see (see `avoid` and `scoped`). */
 function exclusions(state, exclude = {}) {
   // `exclude` ({ ids, artists }): albums already in the list being extended, so the new one is really new there
-  const seen = new Set([...state.shown, ...state.dismissed, ...(state.liked || []), ...(state.wishlisted || []), ...savedAlbumIds(state), ...(exclude.ids || [])]);
+  const seen = new Set([...state.shown, ...(state.playedToday || []), ...state.dismissed, ...(state.liked || []), ...(state.wishlisted || []), ...savedAlbumIds(state), ...(exclude.ids || [])]);
   const seenArtists = new Set([...(state.shownArtists || []), ...(exclude.artists || [])]);
   // "Don't show music like this": the artist of a hidden album, and the albums Bandcamp pairs with it, never come back
   const avoided = new Set();

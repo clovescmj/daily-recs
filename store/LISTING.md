@@ -19,7 +19,7 @@ New music picked for you every day, from your own taste. Never shows what you al
 >
 > • Best matches: the albums that the most fans of your albums also own.
 > • Tags: albums with the genres you pick.
-> • Surprise me: albums from deeper in the same ranking, further from what you own. It never repeats Best matches.
+> • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
 > • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser and can be exported to a CSV file. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
 > • The albums you hide sync between your computers through your Google account. Liked Songs stay in your browser, and the wishlist stays in your Bandcamp account.

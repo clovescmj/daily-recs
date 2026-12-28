@@ -47,11 +47,18 @@ const withDefaults = (tuning = {}) => ({
 });
 const httpOptions = (pacing) => ({ baseDelayMs: pacing.retryDelayMs, pageDelayMs: pacing.pageDelayMs });
 
-/** The albums of today's other list: Best matches and Surprise me never repeat each other, whichever is made (or grows) first. A Tags list may repeat both. */
-const otherListIds = (state, mode, today) => {
-  const other = mode === 'surprise' ? state.today : mode === 'best' ? state.surprise : null;
-  return other && other.date === today ? other.ids : [];
-};
+const artistsOf = (state, ids) => ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
+
+/**
+ * New albums first: what another list showed today (and was not played, see exclusions in ranking.js) only completes a list, at its end.
+ * `pick(count, exclude)` chooses albums, as ids or as candidates.
+ */
+function freshFirst(state, pick, count, { ids = [], artists = [] } = {}) {
+  const fresh = pick(count, { ids: [...ids, ...(state.shownToday || [])], artists });
+  if (fresh.length >= count) return fresh;
+  const albums = fresh.map((item) => (typeof item === 'object' ? item : state.pool[item]));
+  return [...fresh, ...pick(count - fresh.length, { ids: [...ids, ...albums.map((album) => album.id)], artists: [...artists, ...albums.map((album) => album.artistId)] })];
+}
 
 const chooser = (mode) => (mode === 'surprise' ? pickSurprise : pickBest);
 
@@ -212,7 +219,7 @@ async function readWithProgress(fetchFn, state, sources, report, extra, pacing, 
 /**
  * Builds a list for today. Two lists can exist side by side: `state.today` (best matches, built first) and
  * `state.surprise` (deeper in the ranking, built only when asked). Without `force` this is a no-op when the list for
- * `mode` already exists. Neither list repeats the other (see otherListIds).
+ * `mode` already exists. What another list showed today only completes the list (see freshFirst).
  * mode: 'best' (top matches) or 'surprise'.
  */
 export async function refresh({ fetch: fetchFn, store, force = false, mode = 'best', sampleCount = SAMPLES_PER_RUN, now = new Date(), tuning }) {
@@ -260,7 +267,7 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
 
     await report({ phase: PHASE.RANKING, candidates: Object.keys(state.pool).length });
     await sleep(pacing.stagePauseMs);
-    const avoidIds = otherListIds(state, mode, today);
+    const avoidIds = [...(state.shownToday || [])];   // (new albums first: these only complete the list, below)
     let ids = await pickWithTaste({ fetchFn, state, mode, count: DAILY_COUNT, report, pacing, avoidIds });
     await report({ phase: PHASE.PICKING });
     for (let top = 0; top < MAX_TOP_UPS && ids.length < DAILY_COUNT; top++) { // make sure the list is full
@@ -279,8 +286,9 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
     // those albums, so they never fill a list that has enough of its own).
     if (ids.length < MIN_LIST) {
       await report({ phase: PHASE.DISCOVERING });
-      ids = [...ids, ...(await discoverForList(fetchFn, state, mode, [...ids, ...avoidIds], MIN_LIST - ids.length, pacing))];
+      ids = [...ids, ...(await discoverForList(fetchFn, state, mode, ids, MIN_LIST - ids.length, pacing))];
     }
+    if (ids.length < DAILY_COUNT) ids = [...ids, ...chooser(mode)(state, DAILY_COUNT - ids.length, { ids, artists: artistsOf(state, ids) })];
     markShown(state, ids);
     if (mode === 'surprise') state.surprise = { date: today, ids };
     else state.today = { date: today, ids };
@@ -450,8 +458,7 @@ const byTag = (items) => {
  */
 async function addDiscover(fetchFn, state, keys, ids, pacing) {
   const { found, next, failed } = await readDiscover(fetchFn, state, keys, pacing);
-  const artists = ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
-  const picks = failed ? [] : pickDiscover(state, found, keys, DISCOVER_COUNT, { ids, artists });
+  const picks = failed ? [] : freshFirst(state, (n, exclude) => pickDiscover(state, found, keys, n, exclude), DISCOVER_COUNT, { ids, artists: artistsOf(state, ids) });
   for (const pick of picks) state.pool[pick.id] ||= pick;
   const shown = new Set(picks.map((pick) => pick.id));
   const items = shuffle(Object.values(found).flat().filter((item) => !shown.has(item.id))).slice(0, DISCOVER_LEFTOVER_MAX);
@@ -474,11 +481,11 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
   let slowDown = false;   // Bandcamp asked for it: nothing else is read, and what is missing waits for the next click
   const exclude = () => {
     const ids = [...list.ids, ...list.discover, ...added.map((pick) => pick.id)];
-    return { ids, artists: ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean) };
+    return { ids, artists: [...artistsOf(state, ids), ...added.map((pick) => pick.artistId)] };
   };
   try {
     for (let round = 0; round < 3 && added.length < DISCOVER_COUNT; round++) {
-      const picks = pickDiscover(state, byTag(more.items), keys, DISCOVER_COUNT - added.length, exclude());
+      const picks = freshFirst(state, (n, without) => pickDiscover(state, byTag(more.items), keys, n, without), DISCOVER_COUNT - added.length, exclude());
       added.push(...picks);
       const taken = new Set(picks.map((pick) => pick.id));
       more.items = more.items.filter((item) => !taken.has(item.id));
@@ -582,7 +589,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       await report({ phase: PHASE.RANKING, candidates: Object.keys(state.pool).length });
       const pick = async (depth = TASTE_CHECK_FOCUSED) => {
         await readCandidateTags(fetchFn, state, depth, (done, total) => report.throttled({ phase: PHASE.TASTE, done, total }), pacing);
-        return pickFocused(state, DAILY_COUNT, keys, undefined, { allowUnknown: false }); // only albums whose genre was checked
+        return freshFirst(state, (n, exclude) => pickFocused(state, n, keys, exclude, { allowUnknown: false }), DAILY_COUNT); // only albums whose genre was checked
       };
       ids = await pick();
       await report({ phase: PHASE.PICKING });
@@ -676,7 +683,7 @@ async function discoverForList(fetchFn, state, mode, ids, count, pacing) {
   const byGenre = {};
   for (const key of keys) byGenre[key] = discoverTags(key, (state.tagLabels || {})[key]).flatMap((tag) => found[tag] || []);
   const taken = [...new Set([...ids, ...(state.shownToday || [])])];   // (nor what another list showed today: the same page answers them all)
-  const artists = taken.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
+  const artists = artistsOf(state, taken);
   const picks = await pickCheckedDiscover(fetchFn, state, byGenre, keys, count, { ids: taken, artists }, listGate(state, mode), pacing);
   for (const pick of picks) state.pool[pick.id] ||= pick;
   return picks.map((pick) => pick.id);
@@ -691,10 +698,20 @@ const EXTEND_READS = 25;        // when the candidates left over from the run ar
 const EXTEND_SCAN = 40;         // for a genre list: how many more of the user's albums are scanned to find albums of that genre
 const quiet = Object.assign(() => Promise.resolve(), { throttled: () => undefined });
 
-/** What a list that grows cannot take: its own albums and artists, and the albums of the other list (see otherListIds). */
-const excludeFor = (state, view, list) => ({
-  ids: [...list.ids, ...otherListIds(state, view, list.date)], artists: list.ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean),
-});
+/**
+ * How a list that grows chooses: `pick(n)` new albums, `repeats(n)` for when there are none left (what another list showed today and was not
+ * played), and `exclude()`, what is not worth checking. A Tags list has far fewer albums to choose from: its `pick` already completes with repeats.
+ * For a genre list the new album must really be of that genre: albums whose tags were never read are not taken on trust.
+ */
+function growing(state, view, list, keys) {
+  const own = () => ({ ids: list.ids, artists: artistsOf(state, list.ids) });
+  if (view === 'tags') {
+    const focused = (n, exclude) => pickFocused(state, n, keys, exclude, { allowUnknown: false });
+    return { exclude: own, pick: (n) => freshFirst(state, focused, n, own()), repeats: () => [] };
+  }
+  const exclude = () => ({ ...own(), ids: [...list.ids, ...(state.shownToday || [])] });
+  return { exclude, pick: (n) => chooser(view)(state, n, exclude()), repeats: (n) => chooser(view)(state, n, own()) };
+}
 
 /** Best matches and Surprise me: reads the user's albums not read today, or, once they all are, one step further. False when there is nothing to read. */
 async function readFurther(fetchFn, state, view, list, now, pacing) {
@@ -719,15 +736,13 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].sort();
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
   if (!list || list.date !== today || !state.owned) return null;
-  const exclude = () => excludeFor(state, view, list);
-  // For a genre list the new album must really be of that genre: albums whose tags were never read are not taken on trust.
-  const pick = () => (view === 'surprise' ? pickSurprise : view === 'tags' ? (s, n, e) => pickFocused(s, n, keys, e, { allowUnknown: false }) : pickBest)(state, 1, exclude());
+  const { exclude, pick, repeats } = growing(state, view, list, keys);
 
   try {
-    let [id] = pick();
+    let [id] = pick(1);
     if (!id && view === 'tags') { // read the tags of more of the leftovers, and check them against the genre
       await readCandidateTags(fetchFn, state, EXTEND_TAG_CHECK, () => {}, pacing, exclude());
-      [id] = pick();
+      [id] = pick(1);
     }
     if (!id) { // nothing left from the run: read a few more albums
       const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
@@ -739,7 +754,8 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
       if (sources.length) await readWithProgress(fetchFn, state, sources, quiet, {}, pacing);
       if (view !== 'tags') await readFurther(fetchFn, state, view, list, now, pacing);
       await readCandidateTags(fetchFn, state, TASTE_CHECK_FOCUSED, () => {}, pacing, exclude());
-      [id] = pick();
+      [id] = pick(1);
+      if (!id) [id] = repeats(1);
     }
     if (!id) { await store.save(state); return null; }
     list.ids.push(id);
@@ -769,8 +785,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
   if (!list || list.date !== today || !state.owned) return [];
   const added = [];
-  const exclude = () => excludeFor(state, view, list);
-  const pick = (n) => (view === 'surprise' ? pickSurprise : view === 'tags' ? (s, c, e) => pickFocused(s, c, keys, e, { allowUnknown: false }) : pickBest)(state, n, exclude());
+  const { exclude, pick, repeats } = growing(state, view, list, keys);
 
   // What a round finds goes into the list and is saved at once: the page shows those albums while the next round is still reading.
   const checkAndPick = async () => {
@@ -807,6 +822,9 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
         markShown(state, found);
       }
     }
+    const again = added.length < count ? repeats(count - added.length) : [];
+    list.ids.push(...again);
+    added.push(...again);
     await store.save(state);   // (what was read is kept even when nothing new fits)
   } catch { /* the albums of the rounds before stay in the list */ }
   return added;
