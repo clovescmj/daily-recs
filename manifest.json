@@ -68,6 +68,7 @@
       "js": [
         "src/player/bandcamp-player.js",
         "src/content/notice.js",
+        "src/content/follow.js",
         "src/content/profile-tab.js"
       ],
       "css": [

@@ -134,6 +134,24 @@
     }
   }
 
+  const isRow = (row) => Boolean(row) && [row.top, row.bottom].every((n) => Number.isFinite(n) && n >= 0 && n < 100000);
+
+  /** Brings the row of the card that plays into view, once (see follow.js). Nothing holds the page there: scrolling stops the movement. */
+  function followRow({ mode, row, prev }) {
+    const fixedTabs = document.getElementById('grid-tabs-sticky');   // Bandcamp fixes the tab bar to the top once the page scrolls past it
+    const top = DRFollow.target({
+      mode, row, prev,
+      frameTop: state.frame.getBoundingClientRect().top,
+      viewHeight: window.innerHeight,
+      topBar: fixedTabs ? fixedTabs.getBoundingClientRect().height : 0,
+      bottomBar: state.bar ? state.bar.el.getBoundingClientRect().height : 0,
+      scrollY: window.scrollY,
+    });
+    if (top === null) return;
+    const still = document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top, behavior: still ? 'instant' : 'smooth' });
+  }
+
   function handleFrameMessage(event) {
     const message = event.data;
     if (!state.frame || event.source !== state.frame.contentWindow || event.origin !== EXTENSION_ORIGIN) return;
@@ -141,6 +159,9 @@
     switch (message.dr) {
       case 'height':
         if (Number.isFinite(message.h) && message.h > 0 && message.h < 100000) state.frame.style.height = `${Math.ceil(message.h)}px`;
+        break;
+      case 'scroll':   // another card plays
+        if (state.isOpen && ['auto', 'go', 'play'].includes(message.mode) && isRow(message.row) && (message.prev === null || isRow(message.prev))) followRow(message);
         break;
       case 'wish':
         if (Number.isInteger(message.rid) && OPS.includes(message.op) && isNumericId(message.id) && isNumericId(message.bandId)) {
