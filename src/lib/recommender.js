@@ -378,7 +378,7 @@ async function readHop(fetchFn, state, sources, report, extra, pacing) {
 
 /**
  * How Bandcamp's discover page spells a genre: lower case, words joined with hyphens ("post-punk"). For Bandcamp each spelling is
- * another tag ("post-punk" has 14 times the albums of "postpunk"), and two tags in one request bring only the albums that have both: so each one is asked for.
+ * another tag (the hyphenated one often has many times the albums of the joined one), and two tags in one request bring only the albums that have both: so each one is asked for.
  */
 export function discoverTags(key, label) {
   const spelled = (text) => String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');

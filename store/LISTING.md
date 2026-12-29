@@ -68,6 +68,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 - [x] The code is on GitHub (so the privacy policy URL exists).
 - [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
 - [ ] For 1.7.0: paste the new description, and replace screenshots 2 (modes) and 3 (liked).
+- [ ] For 1.7.2: replace screenshots 2 (modes) and 5 (wishlist): generic genres and numbers.
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).
 - [ ] Re-read the Bandcamp terms about automated access.

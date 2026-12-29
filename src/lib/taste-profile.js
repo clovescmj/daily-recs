@@ -38,7 +38,7 @@ export function createSourceWeigher(state) {
 const MERGED = /[#,;/]/;
 
 /**
- * Tags stored before the reader learned to split lists ("punk#ebm#lofi") and to ignore places: each list becomes its own tags
+ * Tags stored before the reader learned to split lists ("rock#indie#lofi") and to ignore places: each list becomes its own tags
  * (the weight of the taste profile is shared among them) and places are dropped, in the albums, the labels, the profile and the cache.
  * Safe to run on every load.
  */
@@ -60,7 +60,7 @@ export function splitMergedTags(state) {
   for (const stored of Object.values(state.albumTags || {})) for (const key of stored ? stored.split('|') : []) if (!labels[key]) labels[key] = key;
 }
 
-/** Merges spellings of the same tag that were stored before they were normalised ("e.b.m" + "ebm"). */
+/** Merges spellings of the same tag that were stored before they were normalised ("hip-hop" + "hiphop"). */
 export function normalizeTasteTags(state) {
   const merged = {};
   for (const [tag, weight] of Object.entries(state.tasteTags || {})) {
@@ -111,10 +111,10 @@ export function tagFit(state, rawTags) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Which of the user's own albums have which tags (so a list can start from "my metal albums").
 // state.albumTags: hashed album url -> "tag|tag|tag" ("" when the page has no tags). Only albums that were read are in it.
-// state.tagLabels: tag key -> readable name, as artists write it ("post-punk" for the key "postpunk").
+// state.tagLabels: tag key -> readable name, as artists write it ("hip-hop" for the key "hiphop").
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** How well a spelling reads: separate words ("zolo wave") over joined ones ("zolowave"), and plain letters ("ebm") over the rest ("e.b.m"). */
+/** How well a spelling reads: separate words ("deep house") over joined ones ("deephouse"), and plain letters ("idm") over the rest ("i.d.m"). */
 const clarity = (label) => (!/^[a-z0-9 -]+$/.test(label) ? 0 : /[a-z0-9]{2}[ -]+[a-z0-9]{2}/.test(label) ? 2 : 1);
 
 /** The name of a tag on the page: one spelling for a known genre, and for any other tag the one the user's albums (or the user) gave it. */
@@ -157,7 +157,7 @@ export function emptyCollectionCase(state, keys) {
 const OLD_MAX_TAGS = 8;
 
 /**
- * Up to version 1.6.8 only the first eight tags of a page were kept, and the rest (in alphabetical order: techno, witch house...) was lost. Once, the
+ * Up to version 1.6.8 only the first eight tags of a page were kept, and the rest (the end of the alphabet) was lost. Once, the
  * albums that have eight are marked to be read again by the background scan (`state.rescan`), and the recommendations that have eight leave the cache.
  */
 export function markCutTags(state) {

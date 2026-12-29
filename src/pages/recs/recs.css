@@ -62,7 +62,7 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
   display: block; width: calc(100% - 24px); margin: var(--dr-space-m) var(--dr-space-m) var(--dr-space-xs); padding: var(--dr-space-xs) var(--dr-space-s); font: inherit; font-size: var(--dr-font-s);
   border: 1px solid var(--dr-input-border); border-radius: var(--dr-radius); outline: none; -webkit-appearance: none; appearance: none;
 }
-.tags-input:focus { border-color: var(--dr-focus); box-shadow: 0 0 5px var(--dr-focus-ring); } /* Bandcamp's own search-field focus */
+.tags-input:focus { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
 .tags-add:empty { display: none; }
 .tags-list, .tags-typed { list-style: none; margin: 0; padding: 0; }
 .tags-typed:empty { display: none; }

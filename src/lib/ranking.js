@@ -211,8 +211,8 @@ function isOfGenres(candidate, own) {
 
 /**
  * Walks `order` and picks `count` albums, one per artist. The genres take turns (the best album of each first), and a genre's turns grow with
- * the square root of how many of the user's albums carry it: what they have most of leads, without crowding out the rest (with 794 industrial
- * albums and 81 goth ones, industrial gets about 3 turns for each one of goth, not 10). An album takes the turn of the genre of its own that
+ * the square root of how many of the user's albums carry it: what they have most of leads, without crowding out the rest (a genre with
+ * 100 times the albums of another gets about 10 turns for each one of it, not 100). An album takes the turn of the genre of its own that
  * the fewest of the user's albums carry: the big genres come along with the small ones, not the other way round. Albums with none of the user's
  * genres go by their first one (see mainGenre), and those with no known genre are one more group; both weigh as much as the smallest genre.
  */

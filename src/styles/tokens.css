@@ -19,7 +19,6 @@
   --dr-ink-16: rgb(34 34 34 / 16%);
   --dr-ink-8: rgb(34 34 34 / 8%);
   --dr-blue300: #99dbeb;
-  --dr-blue400: #0cacd7;                   /* Bandcamp's blue */
   --dr-blue500: #007c9e;
   --dr-green500: #2a8737;
   --dr-red500: #e50a0a;
@@ -76,8 +75,6 @@
   --dr-divider: var(--dr-ink-8);           /* thin line inside a menu */
   --dr-hover: var(--dr-ink-8);             /* background of a row under the pointer */
   --dr-input-border: var(--dr-border-menu);
-  --dr-focus: var(--dr-blue400);
-  --dr-focus-ring: var(--dr-blue300);
   --dr-focus-outline: 2px solid var(--dr-accent);          /* the ring of every control that takes the keyboard focus (with --dr-focus-offset) */
   --dr-focus-outline-inverse: 2px solid var(--dr-white);   /* ...on a dark surface */
   --dr-focus-offset: 2px;

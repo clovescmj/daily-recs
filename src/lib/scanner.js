@@ -1,5 +1,5 @@
 // Background scan: reads a few of the user's albums at a time, only to learn their genre tags. It is slow on purpose: about 20
-// pages every half hour (see runScan in background/jobs.js) add up to a library of 1,700 albums in some 40 hours of browsing, without ever looking like a burst of requests.
+// pages every half hour (see runScan in background/jobs.js) add up to a library of 1,000 albums in some 25 hours of browsing, without ever looking like a burst of requests.
 import { HttpError, RateLimitedError, fetchText, parseTagLabels, sleep } from './bandcamp.js';
 import { createSourceWeigher, recordSourceRead, scanProgress, unscannedSources } from './taste-profile.js';
 

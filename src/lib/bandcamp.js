@@ -306,7 +306,7 @@ export function parseTagLabels(html) {
   while ((match = pattern.exec(html)) && tags.length < MAX_TAGS) {
     const [, href, label] = match;
     if (!/\/discover\//.test(href)) continue;
-    // some artists write a whole list in one tag ("punk #ebm #lofi", "rock, punk", "hip-hop/rap"): each one is a tag of its own
+    // some artists write a whole list in one tag ("rock #indie #lofi", "rock, punk", "hip-hop/rap"): each one is a tag of its own
     for (const text of decodeHtmlEntities(label).split(TAG_SEPARATORS).map((part) => part.trim())) {
       if (text.length < 2 || /^\p{Lu}/u.test(text) || text.length > 40 || tags.length >= MAX_TAGS) continue;
       const key = normalizeTag(text);

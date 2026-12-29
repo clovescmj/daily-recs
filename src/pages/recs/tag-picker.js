@@ -19,8 +19,8 @@ const customLabels = new Map();   // genres typed by the user that are not in th
 export const clickedInside = (event, selector) => event.composedPath().some((node) => node.matches && node.matches(selector));
 
 /**
- * The text the user typed for each of these tags (only for the ones they typed). The search needs it: a key has no hyphens ("postpunk"), and
- * Bandcamp's own spelling has them ("post-punk", with 14 times more albums).
+ * The text the user typed for each of these tags (only for the ones they typed). The search needs it: a key has no hyphens ("hiphop"), and
+ * Bandcamp's own spelling has them ("hip-hop", often with many times more albums).
  */
 export const typedLabels = (keys) => Object.fromEntries(keys.filter((key) => customLabels.has(key)).map((key) => [key, customLabels.get(key)]));
 

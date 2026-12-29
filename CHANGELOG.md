@@ -6,20 +6,21 @@ a small adjustment raises the patch number.
 ## 1.7.2
 - The Reload and Update buttons of the update notices bring the song back at the exact point of the click, and playing if it was. Before, it came back paused, where it was when the extension was updated. If the browser does not let the page play by itself, it waits at that point.
 - Fixed: updating or reloading the extension with the Bandcamp page open could leave "message channel closed" errors in Chrome's list of errors. Requests cut off by the update are now handled.
-- What's new: the texts no longer name genres that may have nothing to do with your collection.
+- The texts (What's new, this file, the store images) no longer use genres or numbers of one collection as examples.
+- The links of About and What's new are a darker blue, easier to read, and the tag search field has the same focus ring as the other controls.
 
 ## 1.7.1
 - "Report a bug" opens a form instead of GitHub, so no account is needed. The version and the browser come filled in.
 - Fixed: when a song ended while a Tags list was still being made, the player started the list that happened to be open on the page. It now goes on with the list that was playing, also in the queue, until the new one is ready. The same when a tag brings no albums, and when you hide the song that plays while another list is open.
-- Fixed: the name of a tag was the shortest spelling found in your albums, so one album with "postpunk" was enough to lose the "post-punk" of all the others. Each known genre now has one name ("post-punk", "power electronics"), also for what was already saved.
-- Fixed: Bandcamp's discover page takes each spelling as another tag, and with a name like "postpunk" the one with more albums ("post-punk", 14 times more) was never asked for. Now every spelling of a known genre is: usually one more request for a genre of two words, none for a genre of one.
+- Fixed: the name of a tag was the shortest spelling found in your albums, so one album that writes a genre as a single word was enough to lose the hyphen or the space of all the others. Each known genre now has one name, also for what was already saved.
+- Fixed: Bandcamp's discover page takes each spelling as another tag, and when the name was the joined one, the spelling with more albums was never asked for. Now every spelling of a known genre is: usually one more request for a genre of two words, none for a genre of one.
 
 ## 1.7.0
 - "Export liked songs", at the bottom of the Liked Songs list, is now "Backup & export": a window to export a backup, import one, or save the songs as a CSV file, as before. It says how each one went. The link is there with an empty list too, since a new browser is where you import.
 - New on the About page, under "Your data": Export backup and Import backup. The file has your Liked Songs, the albums you played, skipped or hid, the genres read from your collection and the numbers of "Your listening". Importing only adds: what you already have stays as it is, and the same file can be imported again without counting anything twice.
 - Clear saved data now asks in a window that says what will be removed, with a button to export a backup first.
 - A song skipped before two seconds is a no: from the next day on its album is not shown again. Its artist may still come with another album. It counts only when you press next or choose another album in the lists, not when a song fails to play, and it does not change your taste. As before, two seconds or more keep out both the album and the artist.
-- Fixed: the lists judged an album by its first four tags, but Bandcamp gives an artist's tags in alphabetical order, after one to three general genres. So a coldwave album got in easily, and a shoegaze, techno or witch house one almost never did. Now where a tag is on the page does not matter. An album gets into Best matches and Surprise me when at least two of its genres are yours, or half of them. A subgenre of one of yours does not count against it. A Tags list takes any album that has the genre, the closest to your taste first. The genres still take turns: an album takes the turn of the rarest of your genres it has.
+- Fixed: the lists judged an album by its first four tags, but Bandcamp gives an artist's tags in alphabetical order, after one to three general genres. So genres at the start of the alphabet got in easily, and the ones at the end almost never did. Now where a tag is on the page does not matter. An album gets into Best matches and Surprise me when at least two of its genres are yours, or half of them. A subgenre of one of yours does not count against it. A Tags list takes any album that has the genre, the closest to your taste first. The genres still take turns: an album takes the turn of the rarest of your genres it has.
 - Fixed: only the first eight tags of a page were kept, so the genres at the end of the alphabet could be lost. Now all of them are kept (up to 20), and the albums of your collection that may have lost some are read again in the background.
 - Fixed: the background scan of your collection read a few albums every half hour but did not save what it learned (since 0.3.3). Your genres came only from the albums read while making lists. It now reads 20 albums each time (it was 8) and saves every 5, so a big collection is known sooner.
 - Fixed: the Tags menu left out genres that are rarely among the first three tags of a page. A tag that is not a known genre must now be on at least 4 of your albums, and on 1% of them in a big collection.
@@ -42,17 +43,17 @@ a small adjustment raises the patch number.
 - Fixed: the genres took turns over the whole ranking, so a small genre brought albums from the bottom of it. Now they take turns among the best-ranked albums (the top 150 for a list of 50), and the rest is used only when those are not enough. The turns by the square root of each genre stay as they were. Surprise me does not change.
 
 ## 1.6.7
-- Fixed: Best matches and Surprise me came with only a few albums (7 or 10) after a few weeks of listening. The albums that your collection's recommendations point at had nearly all been heard (in one collection, 451 of the 973 albums found were already heard, and only 57 could still get in), and a heard album never comes back. Now, when a list or a radio batch comes out short, the extension looks one step beyond your albums: the "you may also like" of the albums close to your taste (the ones already heard too). A source that is not yours counts half as much as one of yours, and it goes no further than that step. The radio reads your albums not read today first, and takes this step once they are all read.
+- Fixed: Best matches and Surprise me came with only a few albums after a few weeks of listening. The albums that your collection's recommendations point at had nearly all been heard, and a heard album never comes back. Now, when a list or a radio batch comes out short, the extension looks one step beyond your albums: the "you may also like" of the albums close to your taste (the ones already heard too). A source that is not yours counts half as much as one of yours, and it goes no further than that step. The radio reads your albums not read today first, and takes this step once they are all read.
 - Only when a list still has fewer than 20 albums, and only up to 20: albums of Bandcamp's discover page in the genres of your collection, the ones the list has least of first. Same rules as always: nothing you own, have heard or saw today in another list, one album per artist.
-- The genres take turns in Best matches and Surprise me, and the ones most of your albums carry lead without crowding out the rest: a genre gets turns by the square root of how many of your albums carry it. With 794 industrial albums and 81 goth ones, industrial gets about 3 albums for each goth one, not 10. Before, a genre could take up to 1.5 times its share of your collection, and a genre on more than 40% of it had no limit at all. An album counts for its main genre (the first real genre among its first four tags). The second step and the discover page take your genres in turn.
-- "Gothic" and "goth" are one genre now: they count, and take turns, together.
+- The genres take turns in Best matches and Surprise me, and the ones most of your albums carry lead without crowding out the rest: a genre gets turns by the square root of how many of your albums carry it. A genre with 100 times the albums of another gets about 10 turns for each one of it, not 100. Before, a genre could take up to 1.5 times its share of your collection, and a genre on more than 40% of it had no limit at all. An album counts for its main genre (the first real genre among its first four tags). The second step and the discover page take your genres in turn.
+- Two names of the same genre are one genre now: they count, and take turns, together.
 - Fixed: the songs of an album whose Bandcamp address redirects to the label's own site (listen.label.com) did not load: the browser blocks that redirect. Bandcamp's embedded player is used for them, as for the albums on a label's domain.
 - New on the About page, "Your listening": the taste match (the share of the songs you played from your lists that you liked) and four counts: songs played (at least 10 seconds), songs heard start to finish, songs liked (added to Liked Songs from your lists, one per click, even when a whole album goes in) and albums hidden. The taste match shows up after 20 songs played; before anything is counted, the section says so. The counts start with this version and stay on this computer. The songs played and liked are also counted by list and by genre (not shown yet): in a few weeks they will say which list and which genres you like most, so the lists can follow that. An album still leaves the next lists after 2 seconds of play, as before.
 - The heart now adds the song to Liked Songs too, besides your Bandcamp wishlist (when the song of the card is known and not there yet). Taking the heart off leaves the song in Liked Songs: Bandcamp takes an album out of the wishlist when you buy it, and the song should stay.
 - The texts say who picks the songs: "New music Daily Recs picks for you every day", "Picking 50 for you".
 
 ## 1.6.6
-- Fixed: the radio brought fewer albums each time (in a long Surprise me list, 47, then 22, then 4). The genres were checked only on the top of the ranking, which filled up with albums already turned down for their genres, so the new albums further down were never checked. Now only albums still to check are counted. The first Surprise me list of the day comes full more often too.
+- Fixed: the radio brought fewer albums each time. The genres were checked only on the top of the ranking, which filled up with albums already turned down for their genres, so the new albums further down were never checked. Now only albums still to check are counted. The first Surprise me list of the day comes full more often too.
 - The radio reads more of your albums before it gives up (up to six rounds), and always checks the genres of what it just read.
 - The next batch is asked for when 20 albums are left to play (it was 10): a batch takes a few minutes.
 - The albums of a batch show up round by round, as soon as they are found, instead of all at the end. The line under the list says how many came so far ("Finding more albums… 12 so far"), with a placeholder where they will come; then how many were added; and, when nothing more fits, "That's all for today".
@@ -65,7 +66,7 @@ a small adjustment raises the patch number.
 - Surprise me reaches more of the collection: a genre counts when at least 1% of your albums carry it (Best matches stays at 5%), so the smaller genres come in too. A genre of a single album still does not.
 
 ## 1.6.3
-- Fixed: Best matches and Surprise me let in albums that had little to do with the collection (one tag in common was enough, even a word like "female vocals" or a genre found on a single album). Now one of the album's first four tags must be a genre that at least 5% of your albums carry (and never just one). A list can be shorter than before, or empty, instead of being filled with albums that are not close. A collection where no genre reaches that keeps the old rule. Lists by tags do not change.
+- Fixed: Best matches and Surprise me let in albums that had little to do with the collection (one tag in common was enough, even a word that is not a genre, or a genre found on a single album). Now one of the album's first four tags must be a genre that at least 5% of your albums carry (and never just one). A list can be shorter than before, or empty, instead of being filled with albums that are not close. A collection where no genre reaches that keeps the old rule. Lists by tags do not change.
 
 ## 1.6.2
 - Fixed: the orange dot of the toolbar icon did not go away after opening the news, and a light toolbar did not get the dark icon (the icon files were asked for with a path Chrome could not load).
@@ -82,7 +83,7 @@ a small adjustment raises the patch number.
 - The list button is now called "Tags", and its menu starts with the field: "Add a tag to your search". Any tag you type can be added (also the broad ones like rock or electronic), and the albums found in your collection are listed under "My tags" below the field. When neither your albums nor Bandcamp have the tag, the page says "No albums found for ..." and asks to check the spelling.
 - The sections of a genre list have headings with an icon each: "From your collection" (Bandcamp's collection icon) and "From Bandcamp Discover" (the compass of Material Symbols), and a line above the second one tells it apart from the first.
 - In the menu of Tags, the tags you typed stay on top (they leave it when unticked); only the "My tags" block scrolls, with its separator in place. Each tag of your albums shows "Found in N of your albums" when you point at its row.
-- A tag you type is asked for on Bandcamp's discover page the way Bandcamp spells it ("post-punk", "drum-and-bass"), and also as the key without hyphens, as before. Before, only the key was asked for: "postpunk" has 9,297 albums on Bandcamp and "post-punk" 129,224. The text you typed travels with the request (up to 40 characters, only for the tags of the request) and is kept as the name of the tag, unless one of your albums already gave it. Tags with a sign, like r&b, rock'n'roll or c+c, are no longer dropped before the search.
+- A tag you type is asked for on Bandcamp's discover page the way Bandcamp spells it ("hip-hop", "drum-and-bass"), and also as the key without hyphens, as before. Before, only the key was asked for, and the joined spelling often has far fewer albums on Bandcamp. The text you typed travels with the request (up to 40 characters, only for the tags of the request) and is kept as the name of the tag, unless one of your albums already gave it. Tags with a sign, like r&b, rock'n'roll or c+c, are no longer dropped before the search.
 - Tags: when your collection has fewer than 20 albums of a genre, the list gets a second section, "From Bandcamp Discover": up to 20 albums of that genre from Bandcamp's discover page (best sellers or the newest, picked at random), never what you own, one per artist. With several genres, each one is asked for.
 - When your collection gives nothing new for the genre, the page says so ("Nothing new for ... from your collection") and shows the discovery section.
 - The albums of that section work like the others (play, wishlist, Liked Songs, hide). Hiding one does not bring a new one in its place, and they never go into the other lists.
@@ -529,12 +530,12 @@ First stable version. What it does:
 
 ## 0.18.12
 - A tag that holds several genres is now split into those genres, for all the usual ways of writing a list: `#hashtags`, commas, semicolons and slashes ("rock, punk",
-  "hip-hop/rap", "punk #ebm #lofi"). It also fixes what was already stored: the albums you had scanned, the genre labels, the taste profile (the weight of the list is shared
+  "hip-hop/rap", "rock #indie #lofi"). It also fixes what was already stored: the albums you had scanned, the genre labels, the taste profile (the weight of the list is shared
   among its genres) and the cache are cleaned the next time the extension loads, and places are removed from them. Nothing is read again.
 
 ## 0.18.11
-- Cleaner genres in the picker. Junk like "punk #ebm #lofi #post-punk", "tbilisi", "khidi" or "othr" no longer shows up:
-  - a tag where the artist wrote a list of #hashtags is read as the separate tags (punk, ebm, lofi, post-punk) instead of one odd tag;
+- Cleaner genres in the picker. Lists written as one tag, places, clubs and typos no longer show up:
+  - a tag where the artist wrote a list of #hashtags ("rock #indie #lofi") is read as the separate tags instead of one odd tag;
   - names of countries, regions and cities (about 400) are never genres, and are not even recorded when an album is read;
   - a tag only counts as a genre when it is a known genre (a list of about 450) found on two of your albums; any other tag (a club, a scene, a typo, a label) has to be on
     four albums and almost always among the first tags of the page;
@@ -716,7 +717,7 @@ First stable version. What it does:
 
 ## 0.15.0
 - **New loading.** While a list is being built, the grey box with one line is replaced by a box with an animated equalizer, what is being
-  done ("Digging through your collection…"), a detail line ("Reading 60 of your 1,605 albums"), a counter (24 / 60) and a thin progress
+  done ("Digging through your collection…"), a detail line ("Reading 60 of your 500 albums"), a counter (24 / 60) and a thin progress
   bar, and the grid shows placeholder cards that shimmer where the albums will be, so the page does not jump when they arrive. With "reduce
   motion" on, nothing moves.
 
@@ -963,7 +964,7 @@ First stable version. What it does:
 - The progress bar has a light grey track and Bandcamp's blue bar, so the progress is easy to see (it used to be dark grey on a dark track).
 
 ## 0.4.13
-- In the genre picker, a genre that was typed but isn't in the list yet is offered as "+ Add “ebm”" (a button, not a check box); adding it
+- In the genre picker, a genre that was typed but isn't in the list yet is offered as "+ Add “jazz”" (a button, not a check box); adding it
   puts it in the list already ticked. Enter adds it too.
 
 ## 0.4.12
@@ -995,7 +996,7 @@ First stable version. What it does:
   using today (a genre list, Surprise me or Best matches), not only the Best matches list, and it changes when they pick another.
 
 ## 0.4.4
-- The toggle shows the option the user just chose (for example "My tags: ebm") as soon as the list starts loading, instead of
+- The toggle shows the option the user just chose (for example "My tags: jazz") as soon as the list starts loading, instead of
   keeping the previous option highlighted until the list is ready. Same on the opening screen and on the list.
 
 ## 0.4.3
@@ -1054,7 +1055,7 @@ First stable version. What it does:
   list starts from the user's own albums of those genres and keeps only albums of the genre. Several lists per day, switched
   with a toggle (My tags, Best matches, Surprise me); the same album may appear in different lists of the same day.
 - Background scan: a few of the user's albums are read every 30 minutes to learn their genre tags, one album at a time.
-- Genre tags are stored per album; different spellings of a genre (ebm, e.b.m, electronic body music) count as one.
+- Genre tags are stored per album; different spellings of a genre (hip hop, hip-hop, hiphop) count as one.
 - The page uses Bandcamp's own design tokens (colours, type scale, radius, focus).
 
 ## 0.2.6

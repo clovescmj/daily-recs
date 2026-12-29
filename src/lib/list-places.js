@@ -36,7 +36,7 @@ export function listAlbums(state, name) {
 
 const MAX_TITLE_TAGS = 3;
 
-/** What a list is called on the page: "Best matches", "Surprise me" or "Tags: post-punk + goth" (with more than three tags, the first two and how many more). */
+/** What a list is called on the page: "Best matches", "Surprise me" or "Tags: rock + jazz" (with more than three tags, the first two and how many more). */
 export function listTitle({ view, labels = [] }) {
   if (view !== 'tags') return view === 'surprise' ? 'Surprise me' : 'Best matches';
   const shown = labels.length > MAX_TITLE_TAGS ? [...labels.slice(0, MAX_TITLE_TAGS - 1), `${labels.length - MAX_TITLE_TAGS + 1} more`] : labels;

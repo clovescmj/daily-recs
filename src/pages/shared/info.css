@@ -5,6 +5,7 @@ body.info h2 { font-size: var(--dr-font-l); margin: var(--dr-space-xl) 0 var(--d
 body.info h3 { font-size: var(--dr-font-m); margin: var(--dr-space-m) 0 var(--dr-space-xs); font-weight: var(--dr-weight-bold); }
 body.info p, body.info li { font-size: var(--dr-font-m); line-height: var(--dr-line-body); }
 body.info ul { padding-left: var(--dr-space-l); }
+body.info a { color: var(--dr-accent-dark); }   /* reading text: the lighter blue of the profile is only 3:1 on white */
 .meta { color: var(--dr-text-muted); margin: 0 0 var(--dr-space-m); }
 .links { margin-top: var(--dr-space-xl); }
 .disclaimer { margin-top: var(--dr-space-xl); color: var(--dr-text-muted); }
