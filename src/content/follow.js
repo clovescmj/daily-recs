@@ -12,10 +12,8 @@ globalThis.DRFollow = (() => {
     const from = topBar;
     const to = viewHeight - bottomBar;
     const onScreen = ({ top, bottom }) => frameTop + bottom > from && frameTop + top < to;
-    const fits = ({ top, bottom }) => {
-      if (frameTop + top < from) return false;
-      return bottom - top > to - from ? frameTop + top < to : frameTop + bottom <= to;   // (a window shorter than a row: its top is enough)
-    };
+    // (in a window shorter than a row, any part of it is enough: the page must not move under the pointer)
+    const fits = (it) => (it.bottom - it.top > to - from ? onScreen(it) : frameTop + it.top >= from && frameTop + it.bottom <= to);
     const sameRow = Boolean(prev) && prev.top === row.top;
     if (mode === 'auto' && (!prev || sameRow || !onScreen(prev))) return null;   // (the user is looking at something else)
     if (mode === 'go' && sameRow && fits(row)) return null;

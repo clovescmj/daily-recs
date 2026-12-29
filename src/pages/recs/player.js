@@ -563,9 +563,9 @@ export function maintainRadio() {
   loadMoreAlbums();
 }
 
-/** The album that was playing was removed from the list: move on to `next` (see whatIsNext). */
+/** The album that was playing was removed from the list: move on to `next` (see whatIsNext). The page follows as when a song ends. */
 export function continueAfterRemoval(next) {
-  if (next) playNext(next);
+  if (next) playNext(next, 'auto');
   else audio.pause();
 }
 

@@ -33,6 +33,11 @@ test('play on a card moves only when its row does not fit on screen', () => {
 test('in a window shorter than a row, a row whose top is on screen stays', () => {
   assert.equal(target({ mode: 'play', row: row(0), viewHeight: 400 }), null);
 });
+test('in a window shorter than a row, play on a card that shows does not move the page under the pointer', () => {
+  assert.equal(target({ mode: 'play', row: row(0), viewHeight: 400, frameTop: 53 }), null, 'its top is just behind the tab bar');
+  assert.equal(target({ mode: 'play', row: row(0), viewHeight: 400, frameTop: -100 }), null);
+  assert.notEqual(target({ mode: 'play', row: row(0), viewHeight: 400, frameTop: -250 }), null, 'all of it is behind the tab bar');
+});
 test('never above the top of the page', () => {
   assert.equal(target({ mode: 'go', row: row(0), prev: row(1), frameTop: 60, scrollY: 0 }), 0);
 });
