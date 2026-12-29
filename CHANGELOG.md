@@ -3,6 +3,12 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.8.0
+- The albums that already played (two seconds or more) have a softer cover with "Played" on it, in every list of the day and also after a reload. The cover comes back when you point at it.
+- The page follows the song: when another card plays, it scrolls once, smoothly, to its row. When a song ends by itself, only if you were looking at the row that played; with next, previous or the queue, always. Nothing holds the page there.
+- Fixed: owning, playing or hiding an album of a label kept out everything else on the label's page. Now it keeps out the artist of that album only. Albums hidden before this version still keep out the whole page.
+- Fixed: compilations ("Various Artists") were dropped from every list. They are now recommended like any other album, and one that you play or hide keeps out only itself.
+
 ## 1.7.2
 - The Reload and Update buttons of the update notices bring the song back at the exact point of the click, and playing if it was. Before, it came back paused, where it was when the extension was updated. If the browser does not let the page play by itself, it waits at that point.
 - Fixed: updating or reloading the extension with the Bandcamp page open could leave "message channel closed" errors in Chrome's list of errors. Requests cut off by the update are now handled.
