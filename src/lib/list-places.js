@@ -3,22 +3,61 @@
 
 import { hiddenIn } from './state.js';
 
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isId = (value) => /^\d+$/.test(String(value));
+const dayOf = (list) => list.slice(list.lastIndexOf('|') + 1);
+
+/** A song as storage has it, or null when it is not one we wrote. */
+function cleanSong(raw) {
+  if (!isObject(raw) || !isId(raw.id) || !Number.isInteger(raw.index) || raw.index < 0 || raw.index >= 1000) return null;
+  return { id: String(raw.id), index: raw.index, title: typeof raw.title === 'string' ? raw.title.slice(0, 200) : '' };
+}
+
 export function createPlaces() {
-  const places = new Map();   // list -> { at: id of the card it goes on from, played: ids that played from this list }
+  const places = new Map();   // list -> { at: id of the card it goes on from, chosen: ids that started from this list, played: id -> song that went on for two seconds or more }
+  const placeOf = (list) => {
+    if (!places.has(list)) places.set(list, { at: null, chosen: new Set(), played: new Map() });
+    return places.get(list);
+  };
   return {
     /** The card the list goes on from, or null when nothing of it played yet (it starts from the top). */
     at: (list) => (places.has(list) ? places.get(list).at : null),
     /** A card of the list plays: the list goes on from it. */
     move(list, id) {
-      const place = places.get(list) || { at: null, played: new Set() };
+      const place = placeOf(list);
       place.at = id;
-      place.played.add(id);
-      places.set(list, place);
+      place.chosen.add(id);
     },
     /** A song that played before plays again (the previous button): the list goes back to it only when it had played from this list. */
     goBack(list, id) {
-      if (places.has(list) && places.get(list).played.has(id)) places.get(list).at = id;
+      if (places.has(list) && places.get(list).chosen.has(id)) places.get(list).at = id;
     },
+    /** A song of the list, { id (of its album), index, title }, went on for two seconds or more. True when it was new, false also when the album is not of this list. */
+    markPlayed(list, song) {
+      const place = places.get(list);
+      if (!place || !place.chosen.has(song.id) || place.played.has(song.id)) return false;
+      place.played.set(song.id, { id: song.id, index: song.index, title: song.title });
+      return true;
+    },
+    /** True when the album played from any of the lists. */
+    wasPlayed: (id) => [...places.values()].some((place) => place.played.has(id)),
+    /** Adds what storage has for the lists of `day` (see dump). A list that already moved here stays where it is. */
+    load(raw, day) {
+      if (!isObject(raw)) return;
+      for (const [list, saved] of Object.entries(raw)) {
+        if (dayOf(list) !== day || !isObject(saved)) continue;
+        const place = placeOf(list);
+        if (place.at === null && isId(saved.at)) place.at = String(saved.at);
+        if (place.at !== null) place.chosen.add(place.at);
+        for (const song of (Array.isArray(saved.played) ? saved.played : []).map(cleanSong)) {
+          if (!song) continue;
+          place.chosen.add(song.id);
+          if (!place.played.has(song.id)) place.played.set(song.id, song);
+        }
+      }
+    },
+    /** What goes to storage: the lists of `day`, { name: { at, played: [songs] } }. */
+    dump: (day) => Object.fromEntries([...places].filter(([list]) => dayOf(list) === day).map(([list, { at, played }]) => [list, { at, played: [...played.values()] }])),
   };
 }
 

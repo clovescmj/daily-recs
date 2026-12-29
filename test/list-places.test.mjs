@@ -61,3 +61,52 @@ test('a list that was not made, or is from another day, is null', () => {
   assert.equal(listAlbums(stateWith(), ''), null);
   assert.equal(listAlbums(null, listName({ view: 'best', day })), null);
 });
+
+const song = (id) => ({ id, index: 0, title: `Song ${id}` });
+const best = listName({ view: 'best', day: '2026-12-28' });
+const tags = listName({ view: 'tags', tagKeys: ['a'], day: '2026-12-28' });
+
+test('a list remembers what played from it, once', () => {
+  const places = createPlaces();
+  places.move(best, '1');
+  assert.equal(places.wasPlayed('1'), false, 'chosen is not played yet');
+  assert.equal(places.markPlayed(best, song('1')), true);
+  assert.equal(places.markPlayed(best, song('1')), false);
+  assert.equal(places.markPlayed(best, song('2')), false, 'it never played from this list');
+  assert.equal(places.wasPlayed('1'), true);
+});
+
+test('what played comes back after a reload, for the lists of the day only', () => {
+  const before = createPlaces();
+  before.move(best, '1'); before.markPlayed(best, song('1')); before.move(best, '2');
+  const saved = JSON.parse(JSON.stringify(before.dump('2026-12-28')));
+  assert.deepEqual(saved, { [best]: { at: '2', played: [song('1')] } });
+  const after = createPlaces();
+  after.load(saved, '2026-12-28');
+  assert.equal(after.at(best), '2');
+  assert.equal(after.wasPlayed('1'), true);
+  after.goBack(best, '1');
+  assert.equal(after.at(best), '1', 'the previous button still knows it played from here');
+  const nextDay = createPlaces();
+  nextDay.load(saved, '2026-12-29');
+  assert.equal(nextDay.wasPlayed('1'), false);
+  assert.deepEqual(before.dump('2026-12-29'), {});
+});
+
+test('two tabs add up, and the place of this one stays', () => {
+  const here = createPlaces();
+  here.move(best, '1'); here.markPlayed(best, song('1'));
+  const other = createPlaces();
+  other.move(best, '3'); other.markPlayed(best, song('3')); other.move(tags, '4'); other.markPlayed(tags, song('4'));
+  here.load(other.dump('2026-12-28'), '2026-12-28');
+  assert.equal(here.at(best), '1');
+  assert.deepEqual(here.dump('2026-12-28')[best].played.map((s) => s.id).sort(), ['1', '3']);
+  assert.equal(here.wasPlayed('4'), true);
+});
+
+test('odd things in storage are ignored', () => {
+  const places = createPlaces();
+  for (const raw of [null, 'x', [], { [best]: null }, { [best]: { at: {}, played: 'x' } }, { [best]: { at: '1', played: [null, { id: 'abc' }, { id: '5', index: -1 }] } }]) places.load(raw, '2026-12-28');
+  assert.equal(places.wasPlayed('abc'), false);
+  assert.equal(places.wasPlayed('5'), false);
+});
