@@ -82,7 +82,8 @@ function exclusions(state, exclude = {}) {
   const seenArtists = new Set([...(state.shownArtists || []), ...(exclude.artists || [])]);
   // "Don't show music like this": the artist of a hidden album, and the albums Bandcamp pairs with it, never come back
   const avoided = new Set();
-  const forget = (entry) => { if (entry.artistId) seenArtists.add(entry.artistId); for (const id of entry.near) avoided.add(id); };
+  // (entries of older versions have no `artist`: they go by the page. An empty one is of a compilation: nobody to keep out)
+  const forget = (entry) => { const artist = typeof entry.artist === 'string' ? entry.artist : entry.artistId; if (artist) seenArtists.add(artist); for (const id of entry.near) avoided.add(id); };
   Object.values(state.avoid || {}).forEach(forget);
   // hidden from a genre list: the same, but only when ranking a list of a genre they share (`exclude.keys`)
   for (const [id, entry] of Object.entries(state.scoped || {})) {

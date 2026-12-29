@@ -1,6 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { refresh, refreshTags, extendList, extendListMany, applyFeedback, fillSongs, discoverTags, needsDiscover, moreDiscover, PHASE } from '../src/lib/recommender.js';
+import { artistKey } from '../src/lib/artist-key.js';
 import { rankedCandidates } from '../src/lib/ranking.js';
 import { scanSources } from '../src/lib/scanner.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
@@ -803,6 +804,7 @@ describe('feedback', () => {
     let state = await apply(ctx, 'dislike');
     assert.deepEqual(state.dismissed, [ctx.id]);
     assert.equal(state.avoid[ctx.id].artistId, hidden.artistId);
+    assert.equal(state.avoid[ctx.id].artist, artistKey(hidden));
     assert.ok(state.avoid[ctx.id].near.length > 0, 'its neighbours were read from its page');
     assert.ok(ctx.fake.calls.some((c) => c.url === hidden.url), 'one request to its page');
     state = await apply(ctx, 'undislike');
@@ -818,6 +820,7 @@ describe('feedback', () => {
     assert.ok(Object.values(state.sourceDislikes).every((n) => n === 0), 'the thermometer is not touched');
     assert.deepEqual(state.avoid, {});
     assert.equal(state.scoped[ctx.id].artistId, hidden.artistId);
+    assert.equal(state.scoped[ctx.id].artist, artistKey(hidden));
     assert.deepEqual(state.scoped[ctx.id].keys, ['ebm']);
     assert.ok(state.scoped[ctx.id].near.length > 0);
     state = await applyFeedback({ fetch: ctx.fake.fetch, store: ctx.store, id: ctx.id, kind: 'undislike', tuning: TUNING });

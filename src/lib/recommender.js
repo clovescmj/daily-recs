@@ -10,6 +10,7 @@
 import {
   NotLoggedInError, RateLimitedError, HttpError, featuredSong, fetchDiscoverPage, fetchText, getFan, isBandcampUrl, loadLibrary, normalizeTag, parseRecommendations, parseTagLabels, parseTags, sleep,
 } from './bandcamp.js';
+import { artistKey } from './artist-key.js';
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagName, tagsOfAlbum } from './taste-profile.js';
 import { genreSpellings } from './genres.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
@@ -948,7 +949,7 @@ export async function applyFeedback({ fetch: fetchFn, store, id, kind, tags = []
   } else if (kind === 'dislike' && !state.dismissed.includes(id) && scopeKeys(tags).length) {
     // Hidden from a genre list: it holds only for lists of those genres. The album stays out of the votes (so it can show up elsewhere).
     const before = state.scoped[id];
-    const entry = { keys: scopeKeys([...(before ? before.keys : []), ...tags]), artistId: candidate.artistId || '', near: before ? before.near : [], at: Date.now() };
+    const entry = { keys: scopeKeys([...(before ? before.keys : []), ...tags]), artistId: candidate.artistId || '', artist: artistKey(candidate), near: before ? before.near : [], at: Date.now() };
     state.scoped[id] = entry;
     await store.save(state);
     if (!before) entry.near = await neighboursOf(fetchFn, candidate, tuning);
@@ -958,7 +959,7 @@ export async function applyFeedback({ fetch: fetchFn, store, id, kind, tags = []
     recordVote(state, id, VOTE.DISLIKE);
     adjust(state.sourceDislikes, +1);
     rebuildVoteLists(state);
-    state.avoid[id] = { artistId: candidate.artistId || '', near: [], at: Date.now() }; // the artist stops coming at once; the neighbours are found next
+    state.avoid[id] = { artistId: candidate.artistId || '', artist: artistKey(candidate), near: [], at: Date.now() }; // the artist stops coming at once; the neighbours are found next
     await store.save(state);
     state.avoid[id].near = await neighboursOf(fetchFn, candidate, tuning);
   } else if (kind === 'undislike' && state.scoped[id]) {

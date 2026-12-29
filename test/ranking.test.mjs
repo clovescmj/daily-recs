@@ -308,6 +308,25 @@ describe('how much each album counts', () => {
     assert.deepEqual(pickBest(state, 4), ['c'], 'the artist x and the neighbour b are out');
   });
 
+  describe('hidden albums of a label', () => {
+    const label = () => stateWith([{ ...candidate('a', '7', { u: 3 }), artist: 'Artist A' }, { ...candidate('b', '7', { u: 3 }), artist: 'Artist B' }]);
+    test('hiding one keeps out its artist only', () => {
+      const state = label();
+      state.avoid = { 99: { artistId: '7', artist: '7:artist a', near: [] } };
+      assert.deepEqual(pickBest(state, 5), ['b']);
+    });
+    test('hiding a compilation keeps out no artist', () => {
+      const state = label();
+      state.avoid = { 99: { artistId: '7', artist: '', near: [] } };
+      assert.deepEqual(pickBest(state, 5).sort(), ['a', 'b']);
+    });
+    test('what an older version hid still goes by the page', () => {
+      const state = label();
+      state.avoid = { 99: { artistId: '7', near: [] } };
+      assert.deepEqual(pickBest(state, 5), []);
+    });
+  });
+
   test('hidden from a genre list: out of lists of that genre (album, artist, neighbours), still there in lists of others', () => {
     const tagged = (id, artist, tags) => ({ ...candidate(id, artist, { u: 3 }), tags });
     const state = stateWith([tagged('a', 'x', ['ebm']), tagged('b', 'y', ['ebm']), tagged('c', 'z', ['ebm']), tagged('d', 'x', ['ebm', 'metal'])]);

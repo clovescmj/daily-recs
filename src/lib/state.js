@@ -25,8 +25,8 @@ export const emptyState = () => ({
   shownDate: '',         // the day shownToday and playedToday refer to
   liked: [],             // derived from `votes` (albums the user gave a thumbs up)
   tagCache: {},          // albumId -> { t: "tag|tag", at: ms }: the genre tags of candidates already read (they don't change, so they are not read twice)
-  scoped: {},            // albumId -> { keys, artistId, near, at }: albums hidden from a genre list, hidden again only in lists of those genres
-  avoid: {},             // albumId -> { artistId, near: [ids], at: ms }: albums hidden with "don't show music like this", and the albums Bandcamp pairs with them
+  scoped: {},            // albumId -> { keys, artistId, artist, near, at }: albums hidden from a genre list, hidden again only in lists of those genres
+  avoid: {},             // albumId -> { artistId, artist (see artistKey; missing in older entries), near: [ids], at: ms }: albums hidden with "don't show music like this", and the albums Bandcamp pairs with them
   saved: [],             // the "Liked" list, newest last: tracks as { id (album), i (track number), title }. Their albums feed the search like the library does (kept on this computer)
   wishlisted: [],        // albums the user put in the Bandcamp wishlist from the extension (kept on this computer)
   wishlistedSongs: {},   // albumId -> id of the song that was put in the wishlist (the heart of a card is for one song)

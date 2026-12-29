@@ -20,8 +20,9 @@ const listOf = (value) => (Array.isArray(value) ? value.slice(0, MAX_ENTRIES) : 
 const text = (value, max = 300) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : '');
 const count = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
 const idsOf = (value) => [...new Set(listOf(value).map(toNumericId).filter(Boolean))];
-/** Artists as artistKey (state.js) writes them: the id of the page, with the name after it (older versions: the id only). */
-const artistsOf = (value) => [...new Set(listOf(value).filter((key) => /^\d+(:.{1,300})?$/.test(key)).map(String))];
+const ARTIST = /^\d+(:.{1,300})?$/;
+/** Artists as artistKey (artist-key.js) writes them: the id of the page, with the name after it (older versions: the id only). */
+const artistsOf = (value) => [...new Set(listOf(value).filter((key) => ARTIST.test(key)).map(String))];
 const union = (here, there) => [...new Set([...(here || []), ...there])];
 
 // ---- The counts, kept apart by the browser that counted them, so that no file is ever counted twice ----
@@ -106,7 +107,8 @@ function cleanAlbum(id, raw) {
 }
 
 function cleanHidden(raw, withKeys) {
-  const entry = { artistId: toNumericId(raw.artistId), near: idsOf(raw.near), ...(count(raw.at) ? { at: raw.at } : {}) };
+  const known = typeof raw.artist === 'string' && (raw.artist === '' || ARTIST.test(raw.artist));   // (backups of older versions have the page only)
+  const entry = { artistId: toNumericId(raw.artistId), ...(known ? { artist: raw.artist } : {}), near: idsOf(raw.near), ...(count(raw.at) ? { at: raw.at } : {}) };
   return withKeys ? { keys: listOf(raw.keys).map((key) => text(key, 60)).filter(Boolean), ...entry } : entry;
 }
 

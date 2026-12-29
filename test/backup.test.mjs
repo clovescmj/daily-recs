@@ -137,3 +137,10 @@ describe('the numbers of "Your listening"', () => {
     assert.equal(mergeListening({ id: 'aaaaaaaa', record: undefined, imported: undefined }, {}).record, undefined);
   });
 });
+
+test('a hidden album keeps its artist in the backup, and one of an older version stays as it was', () => {
+  const avoid = { 1: { artistId: '91', artist: '91:name', near: [] }, 2: { artistId: '92', near: [] }, 3: { artistId: '93', artist: '', near: [] } };
+  const read = readBackup(JSON.parse(JSON.stringify({ app: 'daily-recs', v: 1, avoid })));
+  assert.deepEqual(read.avoid, avoid);
+  assert.ok(!('artist' in readBackup({ app: 'daily-recs', v: 1, avoid: { 1: { artistId: '91', artist: { a: 1 }, near: [] } } }).avoid[1]));
+});
