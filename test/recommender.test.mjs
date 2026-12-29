@@ -34,6 +34,21 @@ describe('refresh', () => {
     assert.equal(store.getStatus().error, undefined);
   });
 
+  test('compilations are recommended like any other album, one per page that published them', async () => {
+    const fake = createFakeBandcamp();
+    const store = createMemoryStore();
+    const compilations = async (...args) => {
+      const response = await fake.fetch(...args);
+      const text = response.text.bind(response);
+      response.text = async () => (await text()).replace(/data-artist="[^"]*"/g, 'data-artist="Various Artists"');
+      return response;
+    };
+    const state = await refresh({ fetch: compilations, store, tuning: TUNING, now: NOW });
+    assert.equal(state.today.ids.length, DAILY_COUNT);
+    assert.ok(state.today.ids.every((id) => state.pool[id].artist === 'Various Artists'));
+    assert.equal(new Set(artistsOf(state, state.today.ids)).size, DAILY_COUNT);
+  });
+
   test('walks through the phases in order', async () => {
     const { store, run } = await setup();
     await run();

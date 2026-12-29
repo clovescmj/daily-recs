@@ -206,7 +206,7 @@ function parseDiscoverItem(item, tag) {
   const url = stripQuery(toHttpsUrl(item.itemUrl || ''));
   const imageId = toNumericId(item.primaryImage && item.primaryImage.imageId);
   const artist = toLabel(item.bandName);
-  if (!id || !artistId || !url || !artist || /^(various artists|compilation)$/i.test(artist)) return null;
+  if (!id || !artistId || !url || !artist) return null;
   return {
     id, title: toLabel(item.title), artist, artistId, url,
     art: imageId ? `https://f4.bcbits.com/img/a${imageId}_2.jpg` : '',

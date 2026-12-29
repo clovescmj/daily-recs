@@ -86,7 +86,7 @@ function createReporter(store, base) {
 
 function addCandidates(state, source, recommendations, own) {
   for (const rec of recommendations) {
-    if (!rec.artist || /^(various artists|compilation)$/i.test(rec.artist) || /various artists/i.test(rec.title)) continue;
+    if (!rec.artist) continue;
     const candidate = (state.pool[rec.id] ||= { ...rec, srcs: {} });
     candidate.srcs[source.url] = rec.fans || 1;
     if (own) delete candidate.hop;   // found one step beyond before, but an album of the user's recommends it too

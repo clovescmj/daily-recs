@@ -305,11 +305,16 @@ describe("Bandcamp's discover page", () => {
     });
   });
 
-  test('what is not an album, has no usable id or address, or is by "various artists" is left out', () => {
-    const results = [item(1, { itemType: 't' }), item(2, { itemId: 'x1' }), item(3, { itemUrl: 'http://a.example/x' }), item(4, { bandName: 'Various Artists' }), item(5, { bandId: null }), item(6)];
+  test('what is not an album, or has no usable id or address is left out', () => {
+    const results = [item(1, { itemType: 't' }), item(2, { itemId: 'x1' }), item(3, { itemUrl: 'http://a.example/x' }), item(4, { bandName: '' }), item(5, { bandId: null }), item(6)];
     assert.deepEqual(parseDiscover({ results }, 'ebm').map((album) => album.id), ['1006']);
     assert.deepEqual(parseDiscover({ nothing: true }, 'ebm'), []);
     assert.deepEqual(parseDiscover(null, 'ebm'), []);
+  });
+
+  test('a compilation is an album like any other', () => {
+    const results = [item(1, { bandName: 'Various Artists' }), item(2, { bandName: 'Compilation' })];
+    assert.deepEqual(parseDiscover({ results }, 'ebm').map((album) => album.artist), ['Various Artists', 'Compilation']);
   });
 
   test('asks for the tag with a POST, one of the two slices at random, and returns the albums', async () => {
