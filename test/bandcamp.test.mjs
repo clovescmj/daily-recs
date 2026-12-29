@@ -167,6 +167,15 @@ describe('loadLibrary', () => {
     assert.equal(await loadLibrary(fake.fetch, fake.profileUrl, FAST, { ...first, fingerprint: undefined }, 1_000_000).then((l) => l.sources.length), 380, 'a copy from an older version is read again');
   });
 
+  test('keeps each artist by page and name, and reads again a copy that has none', async () => {
+    const fake = createFakeBandcamp({ libraryCount: 25 });
+    const first = await loadLibrary(fake.fetch, fake.profileUrl, FAST, null, 1_000_000);
+    assert.ok(first.artistKeys.length > 0 && first.artistKeys.every((key) => /^\d+:source artist \d+$/.test(key)));
+    const { artistKeys, ...old } = first;
+    const again = await loadLibrary(fake.fetch, fake.profileUrl, FAST, old, 1_000_000 + 60_000);
+    assert.deepEqual(again.artistKeys, artistKeys);
+  });
+
   test('says it when Bandcamp asks to slow down, so the run waits and tries again', async () => {
     const fake = createFakeBandcamp({ libraryCount: 250 });
     fake.failures.push({ match: /collection_items$/, status: 429 });

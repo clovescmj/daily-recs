@@ -1,5 +1,5 @@
 // Pure ranking and selection logic (no I/O). Everything here works on the persisted state.
-import { artistKey } from './state.js';
+import { artistKey } from './artist-key.js';
 import { hashSource } from './taste-sync.js';
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
 import { isKnownGenre } from './genres.js';
@@ -13,16 +13,17 @@ const ownedIndexes = new WeakMap();
 function ownedIndex(owned) {
   let index = ownedIndexes.get(owned);
   if (!index) {
-    index = { ids: new Set(owned.ids), bandIds: new Set(owned.bandIds), urls: new Set(owned.urls) };
+    // (a library saved by an older version has the pages only)
+    index = { ids: new Set(owned.ids), artists: new Set(owned.artistKeys || owned.bandIds), urls: new Set(owned.urls) };
     ownedIndexes.set(owned, index);
   }
   return index;
 }
 
-/** True if the user already has this album, any album by the same artist, or the same URL (collection + wishlist). */
+/** True if the user already has this album, any album by the same artist (see artistKey: a label's page has many), or the same URL (collection + wishlist). */
 export function isOwned(candidate, owned) {
   const index = ownedIndex(owned);
-  return index.ids.has(candidate.id) || index.bandIds.has(candidate.artistId) || index.urls.has(candidate.url);
+  return index.ids.has(candidate.id) || index.artists.has(candidate.artistId) || index.artists.has(artistKey(candidate)) || index.urls.has(candidate.url);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

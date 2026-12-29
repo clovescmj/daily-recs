@@ -1,5 +1,6 @@
 // Shape of the persisted state, its schema version, and migrations from older versions.
 import { migrateTaste } from './taste-sync.js';
+import { artistKey } from './artist-key.js';
 import { markCutTags, normalizeTasteTags, splitMergedTags } from './taste-profile.js';
 
 export const SCHEMA_VERSION = 3;
@@ -172,18 +173,6 @@ export function rollShownOver(state, today) {
   state.playedArtistsToday = [];
   state.shownDate = today;
   state.tagLists = Object.fromEntries(Object.entries(state.tagLists || {}).filter(([, list]) => list.date === today)); // old lists go
-}
-
-const SEVERAL_ARTISTS = /^(various|various artists|v\.?\/?a\.?|compilation)$/;
-
-/**
- * How a played artist is remembered: the Bandcamp page with the name on the album, because the page of a label has albums of many artists.
- * Older versions kept the page only. '' for a compilation: it has no artist to keep out.
- */
-export function artistKey(album) {
-  const name = String(album.artist || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  if (!album.artistId || SEVERAL_ARTISTS.test(name)) return '';
-  return name ? `${album.artistId}:${name}` : album.artistId;
 }
 
 /** A song of this album went on for two seconds or more: from tomorrow on the album (and its artist) is not shown again. Returns true when it was new. */

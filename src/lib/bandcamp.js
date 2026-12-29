@@ -2,6 +2,8 @@
 // sanitising. Pure ES module (no chrome.* APIs, no DOM) so it runs in the service worker and in Node tests.
 // DOMParser is not available in service workers, hence the regex-based parsing.
 
+import { artistKey } from './artist-key.js';
+
 const BANDCAMP_ORIGIN = 'https://bandcamp.com';
 
 const RETRY_BASE_MS = 1500;
@@ -158,7 +160,8 @@ export async function loadLibrary(fetchFn, profileUrl, options, previous = null,
   // The profile page already says how many items there are and which are the newest: when that is what was saved (and the saved copy
   // is not old), the rest of the library is not read again (one request instead of dozens).
   const fingerprint = libraryFingerprint(blob);
-  if (previous && previous.fingerprint === fingerprint && now - (previous.loadedAt || 0) < MAX_LIBRARY_AGE_MS) return previous;
+  // (a copy of an older version has no `artistKeys`: it is read again, or the labels would stay kept out for a week)
+  if (previous && previous.artistKeys && previous.fingerprint === fingerprint && now - (previous.loadedAt || 0) < MAX_LIBRARY_AGE_MS) return previous;
   const collection = uniqueBy(await fetchAllItems(fetchFn, blob, 'collection', options), (i) => stripQuery(i.item_url));
   const wishlist = await fetchAllItems(fetchFn, blob, 'wishlist', options);
   // Bandcamp lists newest first, so the position in each list tells how recent an item is (1 = newest, 0 = oldest).
@@ -171,6 +174,7 @@ export async function loadLibrary(fetchFn, profileUrl, options, previous = null,
     })),
     ids: [...new Set(items.map((i) => String(i.tralbum_id || i.item_id)))],
     bandIds: [...new Set(items.map((i) => String(i.band_id)))],
+    artistKeys: [...new Set(items.map((i) => artistKey({ artistId: String(i.band_id), artist: toLabel(i.band_name) })).filter(Boolean))],
     urls: [...new Set(items.map((i) => stripQuery(i.item_url)))],
     collectionCount: collection.length,
     wishlistCount: wishlist.length,

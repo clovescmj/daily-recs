@@ -24,6 +24,16 @@ describe('ownership', () => {
     assert.ok(isOwned({ id: '3', artistId: '5', url: 'https://owned.bandcamp.com/x' }, owned));
     assert.ok(!isOwned({ id: '4', artistId: '5', url: 'u' }, owned));
   });
+
+  test('owning an album of a label keeps out its artist, not the other artists of the page', () => {
+    const library = { ids: ['1'], bandIds: ['9'], artistKeys: ['9:artist a'], urls: [], sources: [] };
+    assert.ok(isOwned({ id: '2', artistId: '9', artist: 'Artist  A', url: 'u' }, library));
+    assert.ok(!isOwned({ id: '3', artistId: '9', artist: 'Artist B', url: 'u' }, library));
+  });
+
+  test('a library saved by an older version still goes by the page', () => {
+    assert.ok(isOwned({ id: '3', artistId: '9', artist: 'Artist B', url: 'u' }, { ids: ['1'], bandIds: ['9'], urls: [], sources: [] }));
+  });
 });
 
 describe('scoring and the taste thermometer', () => {

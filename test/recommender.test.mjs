@@ -362,7 +362,7 @@ describe('lists built around genres the user picked', () => {
       const own = createFakeBandcamp(few).collection[0];                          // (the fake always builds the same library)
       const list = [
         album(1, { id: Number(own.tralbum_id), artistId: 1 }),                    // the user owns this album
-        album(2, { artistId: Number(own.band_id) }),                              // ...and this artist
+        album(2, { artistId: Number(own.band_id), artist: own.band_name }),       // ...and this artist
         album(3), album(4, { artistId: 7100003 }),                                // two albums of one artist: one is left
         ...found.slice(5),
       ];
