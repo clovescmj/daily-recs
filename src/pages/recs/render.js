@@ -128,7 +128,7 @@ function renderGrid(state, status) {
   if (!list) { setEmpty(status.error ? '' : 'Getting today\'s recommendations ready…'); return; }
   if (!ids.length) {
     // a genre list with a discover section: the section says what was not found, the other one still shows
-    if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); }
+    if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
     else setEmpty('Nothing new for now. Come back tomorrow.');
     return;
   }

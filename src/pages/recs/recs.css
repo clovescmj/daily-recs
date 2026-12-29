@@ -227,6 +227,17 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .album-card.is-disliked .cover-play { display: none; }
 .album-card.is-disliked .cover-badge { display: inline-flex; }
 
+/* Played: the cover steps back and says so in its corner; the card that plays now, or that was hidden, has its own look.
+   The keyboard brings the cover back like the pointer does (:focus-visible: after a click the focus stays in the card, and the cover must not). */
+.played-badge { display: none; }
+.album-card.is-played:not(.is-disliked) .album-cover img { opacity: .55; transition: opacity var(--dr-menu-dur); }
+.album-card.is-played:not(.is-disliked):hover .album-cover img,
+.album-card.is-played:not(.is-disliked):has(:focus-visible) .album-cover img { opacity: 1; }
+.album-card.is-played:not(.is-disliked) .played-badge {
+  display: block; position: absolute; left: var(--dr-space-s); bottom: var(--dr-space-s); padding: var(--dr-space-xs) var(--dr-space-s);
+  background: var(--dr-ink-72); color: var(--dr-text-inverse); font-size: var(--dr-font-s); line-height: var(--dr-line-xs); pointer-events: none;
+}
+
 /* ── Card actions: ♥ wishlist on the left · ⊘ don't show music like this on the right ────────────────────────── */
 .album-actions { margin-top: auto; padding-top: var(--dr-space-s); font-size: var(--dr-font-base); color: var(--dr-text-faint); display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-icon-gap); }
 .album-actions a { color: var(--dr-accent); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }

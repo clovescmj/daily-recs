@@ -30,6 +30,7 @@ export function cardHtml(album, { wished = false, saved = false, disliked }) {
     <div class="album-cover">
       <a href="${url}" target="_blank" rel="noopener" data-open><img src="${esc(safeUrl(coverUrl(album.art, CARD_COVER)))}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
       <button type="button" class="cover-play" data-play title="Play here" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
+      <span class="played-badge">Played</span>
       <span class="cover-badge" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
     </div>
     <div class="album-body">

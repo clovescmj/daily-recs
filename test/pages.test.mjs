@@ -36,6 +36,11 @@ test('cardHtml escapes album text and exposes accessible names', () => {
   assert.ok(!/People who own|fans in common/.test(html), 'the card does not say where the album came from');
 });
 
+test('every card carries the Played mark, which only shows on the ones that played', () => {
+  assert.match(cardHtml(album, {}), /<span class="played-badge">Played<\/span>/);
+  assert.ok(!cardHtml(album, {}).includes('is-played'));
+});
+
 test('a card is for one song: its title, the artist and the album under it, and the + is for the song', () => {
   const html = cardHtml({ ...album, song: { title: 'The <i>Song</i>', i: 2, trackId: '77', url: 'https://x.bandcamp.com/track/the-song' } }, { saved: false, disliked: false });
   assert.match(html, /class="album-title"[^>]*>The &lt;i&gt;Song&lt;\/i&gt;<\/a>/);

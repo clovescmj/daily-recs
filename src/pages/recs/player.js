@@ -12,6 +12,7 @@ import { MSG } from '../../lib/messages.js';
 import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
 import { createPlaces, listAlbums, listName, listTitle } from '../../lib/list-places.js';
+import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { tagName } from '../../lib/taste-profile.js';
 import { waiting } from './waiting.js';
@@ -58,6 +59,23 @@ function savePlayed() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(writePlayed, 300);
 }
+/**
+ * Saves where the lists of today are and what played from them. What storage has is read first and added, so another tab with the lists open does
+ * not lose what played there. One save at a time.
+ */
+let placesSaved = Promise.resolve();
+function savePlaces() {
+  placesSaved = placesSaved.then(async () => {
+    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], todayKey());
+    await chrome.storage.local.set({ [PLACES_KEY]: places.dump(todayKey()) });
+  }).catch(() => { /* storage unavailable */ });
+}
+async function restorePlaces() {
+  try {
+    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], todayKey());
+    markPlaying();
+  } catch { /* storage unavailable */ }
+}
 const playedSent = new Set();
 const skippedSent = new Set();
 let songCounted = false;             // the song that plays now was counted as played (for About): it is counted once, and as heard if it ends
@@ -67,7 +85,10 @@ function countAsPlayed() {
   if (player.waiting || !/^\d+$/.test(String(current.id)) || audio.paused) return;
   // For About, a song of the lists counts as played after PLAYED_SECONDS, once (a song played again from Liked Songs is not a new recommendation)
   if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(player.list ? player.list.split('|')[0] : session.view, player.album) }).catch(() => {}); }
-  if (playedSent.has(current.id) || audio.currentTime < PLAYED_AFTER_S) return;
+  if (audio.currentTime < PLAYED_AFTER_S) return;
+  // the mark "Played" of the cards (before the check below: the album may have played from another list already)
+  if (player.context === 'list' && places.markPlayed(player.list, { id: current.id, index: current.index, title: (current.tracks[current.index] || {}).title || '' })) savePlaces();
+  if (playedSent.has(current.id)) return;
   playedSent.add(current.id);
   tell({ type: MSG.MARK_PLAYED, id: current.id });
   if (findCard(current.id)) markPickedPlayed().catch(() => {});   // (a song of the list on screen: not one that goes on from yesterday's list)
@@ -581,6 +602,7 @@ export function markPlaying() {
     const isCurrent = card.dataset.id === player.current.id;
     card.classList.toggle('is-playing', isCurrent);
     card.classList.toggle('is-audible', isCurrent && !audio.paused);
+    card.classList.toggle('is-played', !isCurrent && places.wasPlayed(card.dataset.id));
   });
 }
 
@@ -760,7 +782,7 @@ export function initPlayer() {
     if (saved !== null && Number.isFinite(+saved)) audio.volume = Math.max(0, Math.min(1, +saved));
   } catch { /* storage unavailable */ }
   registerMediaSessionHandlers();
-  restored = restorePlayed().then(restoreNowPlaying);
+  restored = restorePlaces().then(restorePlayed).then(restoreNowPlaying);
   addEventListener('pagehide', () => { saveNowPlaying(true); writePlayed(); }); // (what is waiting in the 300 ms delay goes out as the page closes)
   audio.addEventListener('ended', () => {
     if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)
