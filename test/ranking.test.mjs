@@ -4,7 +4,7 @@ import { emptyState, markPlayed, markSkipped, migrateState, rollShownOver } from
 import { hashSource } from '../src/lib/taste-sync.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import {
-  candidateNet, isOwned, markShown, pickBest, pickFocused, pickSources, pickSurprise, score, sourceNet, spreadByGenre,
+  candidateNet, isOwned, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, score, sourceNet, spreadByGenre,
 } from '../src/lib/ranking.js';
 
 const candidate = (id, artistId, srcs) => ({ id, artistId, title: `T${id}`, artist: `A${artistId}`, url: `https://c.bandcamp.com/album/${id}`, srcs });
@@ -153,7 +153,7 @@ test('markShown remembers albums and their artists for today; tomorrow only the 
   assert.equal(markPlayed(state, '999'), false, 'an album the pool does not know is ignored');
   rollShownOver(state, '2026-10-09');
   assert.deepEqual(state.shown, ['3']);
-  assert.deepEqual(state.shownArtists, ['6']);
+  assert.deepEqual(state.shownArtists, ['6:a6']);
   assert.deepEqual(state.playedToday, []);
   assert.deepEqual(pickBest(state, 2), ['4'], 'the played one stays out on the next day; the one only shown comes back');
 });
@@ -178,7 +178,35 @@ test('an album skipped at once and then played counts as played: the artist stay
   assert.equal(markPlayed(state, '3'), false);
   assert.equal(markSkipped(state, '3'), false);
   assert.deepEqual(state.playedToday, ['3']);
-  assert.deepEqual(state.playedArtistsToday, ['6']);
+  assert.deepEqual(state.playedArtistsToday, ['6:a6']);
+});
+
+describe('a page with several artists (a label)', () => {
+  const on = (id, page, artist) => ({ ...candidate(id, page, { s: 1 }), artist });
+  const nextDay = (state, ...played) => { played.forEach((id) => markPlayed(state, id)); rollShownOver(state, '2026-10-09'); };
+
+  test('playing one of its albums keeps out that artist, not the others of the page', () => {
+    const state = stateWith([on('3', '6', 'Band One'), on('4', '6', 'band  one '), on('5', '6', 'Band Two')]);
+    nextDay(state, '3');
+    assert.deepEqual(pickBest(state, 3), ['5']);
+    const found = { rock: [{ ...on('7', '6', 'Band One'), discover: true }, { ...on('8', '6', 'Band Three'), discover: true }] };
+    assert.deepEqual(pickDiscover(state, found, ['rock'], 5).map((album) => album.id), ['8']);
+  });
+
+  test('playing a compilation keeps out only that compilation', () => {
+    const state = stateWith([on('3', '6', 'Various Artists'), on('4', '6', 'Various Artists')]);
+    assert.equal(markPlayed(state, '3'), true);
+    assert.equal(markPlayed(state, '3'), false, 'the second time changes nothing');
+    nextDay(state);
+    assert.deepEqual(state.shownArtists, []);
+    assert.deepEqual(pickBest(state, 2), ['4']);
+  });
+
+  test('what an older version kept (the page only) still counts', () => {
+    const state = stateWith([on('3', '6', 'Band One'), on('4', '7', 'Band Two')]);
+    state.shownArtists = ['6'];
+    assert.deepEqual(pickBest(state, 2), ['4']);
+  });
 });
 
 describe('pickFocused', () => {

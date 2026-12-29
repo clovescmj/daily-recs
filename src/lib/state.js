@@ -16,7 +16,7 @@ export const emptyState = () => ({
   pool: {},              // albumId -> candidate { id, title, artist, artistId, url, art, fans, via, srcs }
   sampled: {},           // source url -> timestamp of the last time its recommendations were read
   shown: [],             // album ids played or skipped at once on previous days (they never repeat; albums that were shown but not played may come back)
-  shownArtists: [],      // artist ids played on previous days (they don't come back with another album)
+  shownArtists: [],      // artists played on previous days (see artistKey; they don't come back with another album)
   shownToday: [],        // ...and shown today: another list of the same day takes them only when it has no new ones left
   shownArtistsToday: [],
   playedToday: [],       // the albums of the day that were played (a song went on for two seconds) or skipped before that: only these are kept out of the next days
@@ -174,15 +174,28 @@ export function rollShownOver(state, today) {
   state.tagLists = Object.fromEntries(Object.entries(state.tagLists || {}).filter(([, list]) => list.date === today)); // old lists go
 }
 
+const SEVERAL_ARTISTS = /^(various|various artists|v\.?\/?a\.?|compilation)$/;
+
+/**
+ * How a played artist is remembered: the Bandcamp page with the name on the album, because the page of a label has albums of many artists.
+ * Older versions kept the page only. '' for a compilation: it has no artist to keep out.
+ */
+export function artistKey(album) {
+  const name = String(album.artist || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!album.artistId || SEVERAL_ARTISTS.test(name)) return '';
+  return name ? `${album.artistId}:${name}` : album.artistId;
+}
+
 /** A song of this album went on for two seconds or more: from tomorrow on the album (and its artist) is not shown again. Returns true when it was new. */
 export function markPlayed(state, id) {
   const album = state.pool[id];
   if (!album) return false;
   const albums = new Set(state.playedToday || []);
   const artists = new Set(state.playedArtistsToday || []);
-  if (albums.has(id) && (!album.artistId || artists.has(album.artistId))) return false;   // (an album skipped before is there without its artist)
+  const artist = artistKey(album);
+  if (albums.has(id) && (!artist || artists.has(artist))) return false;   // (an album skipped before is there without its artist)
   state.playedToday = [...albums.add(id)];
-  if (album.artistId) state.playedArtistsToday = [...artists.add(album.artistId)];
+  if (artist) state.playedArtistsToday = [...artists.add(artist)];
   return true;
 }
 

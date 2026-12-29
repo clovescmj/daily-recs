@@ -14,7 +14,7 @@ const stateWith = (values) => ({ ...emptyState(), ...values });
 describe('what the backup keeps', () => {
   test('everything the user built up comes back from the file', () => {
     const state = stateWith({
-      votes: { 1: 'd.abc' }, sourceDislikes: { s1: 2 }, shown: ['2'], shownArtists: ['92'], playedToday: ['3'], playedArtistsToday: ['93'],
+      votes: { 1: 'd.abc' }, sourceDislikes: { s1: 2 }, shown: ['2'], shownArtists: ['92', '95:band: one'], playedToday: ['3'], playedArtistsToday: ['93:band two', 'x:bad'],
       scoped: { 4: { keys: ['metal'], artistId: '94', near: ['5'] } }, avoid: { 1: { artistId: '91', near: ['6'] } }, wishlisted: ['7'], wishlistedSongs: { 7: '77' },
       albumTags: { abc: 'metal|doom' }, tagLabels: { metal: 'metal' }, rescan: ['abc'], pool: { 7: album('7'), 8: album('8'), 9: album('9') },
     });
@@ -22,7 +22,7 @@ describe('what the backup keeps', () => {
     const read = file({ state, liked, listening: listening(5, 3), decisions: [{ at: 1, id: '1', action: 'hide', view: 'best' }] });
     assert.deepEqual(read.votes, { 1: 'd.abc' });
     assert.deepEqual(read.shown, ['2', '3'], 'what was played today counts too');
-    assert.deepEqual(read.shownArtists, ['92', '93']);
+    assert.deepEqual(read.shownArtists, ['92', '95:band: one', '93:band two']);
     assert.deepEqual(read.scoped, state.scoped);
     assert.deepEqual(read.avoid, state.avoid);
     assert.deepEqual(read.wishlisted, ['7']);

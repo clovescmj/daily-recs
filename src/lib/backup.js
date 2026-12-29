@@ -20,6 +20,8 @@ const listOf = (value) => (Array.isArray(value) ? value.slice(0, MAX_ENTRIES) : 
 const text = (value, max = 300) => (typeof value === 'string' ? value.replace(/[\u0000-\u001f]/g, ' ').slice(0, max) : '');
 const count = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
 const idsOf = (value) => [...new Set(listOf(value).map(toNumericId).filter(Boolean))];
+/** Artists as artistKey (state.js) writes them: the id of the page, with the name after it (older versions: the id only). */
+const artistsOf = (value) => [...new Set(listOf(value).filter((key) => /^\d+(:.{1,300})?$/.test(key)).map(String))];
 const union = (here, there) => [...new Set([...(here || []), ...there])];
 
 // ---- The counts, kept apart by the browser that counted them, so that no file is ever counted twice ----
@@ -118,7 +120,7 @@ export function readBackup(raw) {
   const scores = (value) => Object.fromEntries(entriesOf(value).filter(([key, score]) => HASH.test(key) && Number.isFinite(score) && score >= 0));
   return {
     app: APP, v: BACKUP_VERSION, votes, sourceLikes: scores(raw.sourceLikes), sourceDislikes: scores(raw.sourceDislikes),
-    shown: idsOf(raw.shown), shownArtists: idsOf(raw.shownArtists), wishlisted: idsOf(raw.wishlisted),
+    shown: idsOf(raw.shown), shownArtists: artistsOf(raw.shownArtists), wishlisted: idsOf(raw.wishlisted),
     wishlistedSongs: byId(raw.wishlistedSongs, toNumericId),
     scoped: byId(raw.scoped, (value) => { const entry = cleanHidden(value, true); return entry.keys.length ? entry : null; }),
     avoid: byId(raw.avoid, (value) => cleanHidden(value, false)),

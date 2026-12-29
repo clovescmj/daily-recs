@@ -205,7 +205,7 @@ function parseDiscoverItem(item, tag) {
   const artistId = toNumericId(item.bandId);
   const url = stripQuery(toHttpsUrl(item.itemUrl || ''));
   const imageId = toNumericId(item.primaryImage && item.primaryImage.imageId);
-  const artist = toLabel(item.bandName);
+  const artist = toLabel(item.albumArtist) || toLabel(item.bandName);   // (the page may be of a label: the artist of the album comes apart)
   if (!id || !artistId || !url || !artist) return null;
   return {
     id, title: toLabel(item.title), artist, artistId, url,

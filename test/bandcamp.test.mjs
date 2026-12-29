@@ -312,6 +312,12 @@ describe("Bandcamp's discover page", () => {
     assert.deepEqual(parseDiscover(null, 'ebm'), []);
   });
 
+  test('an album on the page of a label comes with the name of its artist', () => {
+    const [album] = parseDiscover({ results: [item(1, { bandName: 'Some Label', albumArtist: 'Band One' })] }, 'ebm');
+    assert.equal(album.artist, 'Band One');
+    assert.equal(album.artistId, '2001');
+  });
+
   test('a compilation is an album like any other', () => {
     const results = [item(1, { bandName: 'Various Artists' }), item(2, { bandName: 'Compilation' })];
     assert.deepEqual(parseDiscover({ results }, 'ebm').map((album) => album.artist), ['Various Artists', 'Compilation']);

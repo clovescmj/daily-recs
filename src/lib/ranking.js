@@ -1,4 +1,5 @@
 // Pure ranking and selection logic (no I/O). Everything here works on the persisted state.
+import { artistKey } from './state.js';
 import { hashSource } from './taste-sync.js';
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
 import { isKnownGenre } from './genres.js';
@@ -88,7 +89,8 @@ function exclusions(state, exclude = {}) {
     seen.add(id);
     forget(entry);
   }
-  return { seen, seenArtists, avoided };
+  const seenArtist = (candidate) => seenArtists.has(candidate.artistId) || seenArtists.has(artistKey(candidate));
+  return { seen, seenArtist, avoided };
 }
 
 /** True when the user turned this album down: hidden, tied to a hidden one, or from sources the thermometer rejected. It is no guide to where to look next. `keys`: the genres of the list, for what was hidden only from lists of those genres. */
@@ -101,9 +103,9 @@ export function isTurnedDown(state, keys = []) {
 /** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
 export function rankedCandidates(state, exclude = {}) {
   const weigh = createSourceWeigher(state);
-  const { seen, seenArtists, avoided } = exclusions(state, exclude);
+  const { seen, seenArtist, avoided } = exclusions(state, exclude);
   return Object.values(state.pool)
-    .filter((c) => !c.discover && !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !isOwned(c, state.owned))
+    .filter((c) => !c.discover && !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned))
     .map((candidate) => ({ candidate, points: score(candidate, state, weigh) }))
     .sort((a, b) => b.points - a.points)
     .map(({ candidate }) => candidate);
@@ -163,9 +165,9 @@ export function takeWeightedTurns(queues, count, usable = () => true, onTake = (
  * one album per artist), `count` of them at most. Each tag's albums are taken in turn, so no tag takes over. `found` is { tag: [candidates] }.
  */
 export function pickDiscover(state, found, keys, count, exclude = {}) {
-  const { seen, seenArtists, avoided } = exclusions(state, { ...exclude, keys });
+  const { seen, seenArtist, avoided } = exclusions(state, { ...exclude, keys });
   const artists = new Set();
-  const usable = (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtists.has(c.artistId) && !artists.has(c.artistId) && !isOwned(c, state.owned);
+  const usable = (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !artists.has(c.artistId) && !isOwned(c, state.owned);
   return takeTurns(Object.values(found).map((items) => shuffle([...items])), count, usable, (c) => artists.add(c.artistId));
 }
 
