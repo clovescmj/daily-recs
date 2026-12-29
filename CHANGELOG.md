@@ -6,6 +6,7 @@ a small adjustment raises the patch number.
 ## 1.7.2
 - The Reload and Update buttons of the update notices bring the song back at the exact point of the click, and playing if it was. Before, it came back paused, where it was when the extension was updated. If the browser does not let the page play by itself, it waits at that point.
 - Fixed: updating or reloading the extension with the Bandcamp page open could leave "message channel closed" errors in Chrome's list of errors. Requests cut off by the update are now handled.
+- What's new: the texts no longer name genres that may have nothing to do with your collection.
 
 ## 1.7.1
 - "Report a bug" opens a form instead of GitHub, so no account is needed. The version and the browser come filled in.
