@@ -3,6 +3,7 @@
 import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
 import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
 import { findCard, visibleCardIds } from './cards.js';
+import { followCard } from './follow.js';
 import { loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
@@ -246,9 +247,10 @@ let playRequest = 0;   // the last album asked for: a slower one asked for befor
 
 /**
  * Plays the song of a card: the one the artist highlights (or the first). `startIndex` plays that song instead (a song of Liked Songs, or
- * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
+ * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs). `follow` is why it
+ * plays, for the page to bring its card into view (see follow.js); the Liked Songs never move the page.
  */
-export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen()) {   // (`list` is read now: the user may switch lists while the page of the album loads)
+export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen(), follow = null) {   // (`list` is read now: the user may switch lists while the page of the album loads)
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
   const { view } = session;
   const title = listTitle({ view, labels: session.tagKeys.map((key) => tagName(session.state, key)) });
@@ -265,6 +267,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     if (request !== playRequest) return;   // another album was chosen while this one loaded
     if (!tracks.length) throw new Error('no streamable tracks');
     const first = startIndex !== null && startIndex < tracks.length ? startIndex : startingTrack(tracks);
+    const before = player.current.id;
     player.current = { id, tracks, index: first };
     player.context = context;
     if (context === 'list' && startIndex === null) {
@@ -274,6 +277,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     }
     else if (context === 'list') places.goBack(list, id);
     playTrack(first);
+    if (context === 'list') followCard(follow, id, before);
   } catch (error) {
     if (request !== playRequest) return;
     player.busy = false;
@@ -295,13 +299,13 @@ export async function albumSongs(id) {
 export const playSavedTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, 'liked'); };
 
 /** A song that played before (a row of "Played"): it plays again, and playback goes on from where it was. */
-export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context, sourceList().name); };
+export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context, sourceList().name, 'go'); };
 
-/** A card or a row of the queue that the user clicked. */
-export const chooseAlbum = (id) => {
+/** A card or a row of the queue (`follow` 'go') that the user clicked. */
+export const chooseAlbum = (id, follow = 'play') => {
   noteSkip(id);
   const source = sourceList();   // (a row of the queue can be of the list that goes on playing, with no card on the page)
-  return playAlbum(id, null, 'list', !source.onScreen && !findCard(id) ? source.name : undefined);
+  return playAlbum(id, null, 'list', !source.onScreen && !findCard(id) ? source.name : undefined, follow);
 };
 
 /** The song of album `id` that is playing right now (with the id Bandcamp gives it), or null when another album plays. */
@@ -403,9 +407,9 @@ export function whatIsNext() {
 }
 
 /** Plays what whatIsNext gave. */
-const playNext = ({ id, index, context, list }) => playAlbum(id, index, context, list);
+const playNext = ({ id, index, context, list }, follow) => playAlbum(id, index, context, list, follow);
 
-const startFirst = () => { const { name, ids } = sourceList(); return ids[0] && playAlbum(ids[0], null, 'list', name); };
+const startFirst = (follow = 'play') => { const { name, ids } = sourceList(); return ids[0] && playAlbum(ids[0], null, 'list', name, follow); };
 
 export const togglePlay = () => {
   if (!player.current.id) return startFirst();
@@ -414,24 +418,25 @@ export const togglePlay = () => {
 };
 export const pause = () => audio.pause();
 
-export async function nextTrack() {
-  if (player.waiting) return session.running ? playWaitingSong() : skipToList();
-  if (!player.current.id) return startFirst();
+/** `follow`: 'auto' when the song ended by itself, 'go' when the user asked for the next one. */
+export async function nextTrack(follow = 'auto') {
+  if (player.waiting) return session.running ? playWaitingSong() : skipToList(follow);
+  if (!player.current.id) return startFirst(follow);
   let next = whatIsNext();
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
     toast('Finding more albums…');
     if (await moreForRadio()) next = whatIsNext();
     else toast('No more albums for today. Come back tomorrow, or pick another list.');
   }
-  return next && playNext(next);
+  return next && playNext(next, follow);
 }
 
 /** The next button (or media key), pressed by the user: the player itself uses nextTrack when a song ends. */
-export const skipTrack = () => { noteSkip(); return nextTrack(); };
+export const skipTrack = () => { noteSkip(); return nextTrack('go'); };
 
 /** The song of the loading box is not part of any list: the next button then goes to the first card. */
-function skipToList() {
-  return startFirst();
+function skipToList(follow) {
+  return startFirst(follow);
 }
 
 export async function previousTrack() {
@@ -440,7 +445,7 @@ export async function previousTrack() {
   if (audio.currentTime > 3 || history.length < 2) { audio.currentTime = 0; return; }
   history.pop();
   const before = history.pop();
-  playAlbum(before.id, before.index, player.context, sourceList().name);
+  playAlbum(before.id, before.index, player.context, sourceList().name, 'go');
 }
 
 export const seekBy = (seconds) => {
