@@ -1,4 +1,4 @@
-// The artist picker: a field that asks Bandcamp's search as the user types, and the artists it finds. Used in the pop-up of the "Artist" button, on
+// The artist picker: a field that asks Bandcamp's search as the user types, and the artists it finds. Used in the pop-up of the "Artists & labels" button, on
 // the opening screen and on the list.
 import { addressName, findArtistAt, isAtAddress, searchArtists } from '../../lib/bandcamp.js';
 import { esc, safeUrl } from './dom.js';
@@ -35,8 +35,8 @@ let pickers = 0;
 export function createArtistPicker(root, onPick, { recent = () => [], onDetails = () => {} } = {}, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 }), lookUp = (name) => findArtistAt((...args) => fetch(...args), name, { retries: 0 })) {
   const listId = `artist-results-${pickers += 1}`;
   root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist or label" aria-label="Search for an artist or label" autocomplete="off" spellcheck="false">
-    <div class="dr-menu-head" hidden><b>Today's artists</b></div>
-    <div class="artist-results" id="${listId}" role="listbox" aria-label="Artists"></div><p class="artist-message" role="status"></p>`;
+    <div class="dr-menu-head" hidden><b>Today's artists &amp; labels</b></div>
+    <div class="artist-results" id="${listId}" role="listbox" aria-label="Artists and labels"></div><p class="artist-message" role="status"></p>`;
   const field = root.querySelector('.dr-field');
   const box = root.querySelector('.artist-results');
   const head = root.querySelector('.dr-menu-head');

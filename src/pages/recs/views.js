@@ -46,7 +46,7 @@ function tagsButtonText(state) {
 
 function artistButtonText() {
   const artist = session.view === 'artist' ? session.artist : session.last.artist;
-  return artist ? artist.name : 'Artist';
+  return artist ? artist.name : 'Artists & labels';
 }
 
 /** What the list of a button is doing: 'playing', 'paused', 'loading' (it is being made, on the page or not) or ''. */
@@ -65,7 +65,7 @@ const STATE_HELP = { playing: 'Playing from this list', paused: 'Paused on this 
 function helpOf(view, doing) {
   if (doing) return STATE_HELP[doing];
   if (!isSearchView(view) || !keysOf(view).length) return VIEW_HELP[view];
-  return session.view !== view ? 'Go to this list' : view === 'artist' ? 'Choose another artist' : 'Choose other tags';
+  return session.view !== view ? 'Go to this list' : view === 'artist' ? 'Choose another artist or label' : 'Choose other tags';
 }
 
 /** True when a click on Artist or Tags goes back to its list, and not to its menu: the page is on another one. */

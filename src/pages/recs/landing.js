@@ -9,12 +9,12 @@ import { VIEW_HELP } from './views.js';
 const OPTIONS = [
   { id: 'landing-best-option', view: 'best', icon: TARGET_ARROW_ICON, text: 'Best matches' },
   { id: 'landing-surprise-option', view: 'surprise', icon: SPARKLES_ICON, text: 'Surprise me' },
-  { id: 'landing-artist-option', view: 'artist', icon: ARTIST_ICON, text: 'Artist' },
+  { id: 'landing-artist-option', view: 'artist', icon: ARTIST_ICON, text: 'Artists & labels' },
   { id: 'landing-tags-option', view: 'tags', icon: TAGS_ICON, text: 'Tags' },
 ];
 const MENUS = { tags: 'landing-tags', artist: 'landing-artist' };   // the options with a drop-down
 
-// The pop-ups of "Artist" and "Tags" work like the ones on the list: the button opens a drop-down with the genres, or with the search. An artist picked here is only chosen: "Start digging" asks for the list.
+// The pop-ups of "Artists & labels" and "Tags" work like the ones on the list: the button opens a drop-down with the genres, or with the search. An artist picked here is only chosen: "Start digging" asks for the list.
 // The page is an iframe as tall as its content, so the opening screen is always tall enough for the menus: the one of the genres is measured (and
 // kept up to date as genres are found), so there is no more room than the list needs, and opening the menu doesn't change the height
 // and doesn't push Bandcamp's footer down.
