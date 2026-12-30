@@ -134,13 +134,12 @@ window.DRNotice = (() => {
   }
 
   /**
-   * A modal window over the page (what's new after an update): the title (with a caption and a subtitle), a list and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
-   * An item is its text or, for a new capability, { name, text }: the tag "New", the name in bold and the text.
+   * A modal window over the page (what's new after an update): the title (with a caption), a text, a list (with a subtitle) and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
    * `actions` is a list of rows with a button: { id, title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
-   * DRNotice.modal({ id, title, caption, subtitle, lead, items, actions, rate: { text, label, url, onClick }, onClose })
+   * DRNotice.modal({ id, title, caption, lead, subtitle, items, actions, rate: { text, label, url, onClick }, onClose })
    * Returns say(id, text), which writes how the action of a row went, under its text.
    */
-  function modal({ id, title, caption = '', subtitle = '', lead = '', items = [], actions = [], rate = null, onClose = () => {} }) {
+  function modal({ id, title, caption = '', lead = '', subtitle = '', items = [], actions = [], rate = null, onClose = () => {} }) {
     document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
     const veil = document.createElement('div');
     veil.className = 'dr-modal';
@@ -163,12 +162,6 @@ window.DRNotice = (() => {
       cap.className = 'dr-window-caption';
       cap.textContent = caption;
       titles.appendChild(cap);
-    }
-    if (subtitle) {
-      const sub = document.createElement('p');
-      sub.className = 'dr-window-subtitle';
-      sub.textContent = subtitle;
-      titles.appendChild(sub);
     }
     head.appendChild(titles);
     let closed = false;
@@ -205,19 +198,17 @@ window.DRNotice = (() => {
       intro.textContent = lead;
       dialog.appendChild(intro);
     }
+    if (subtitle && items.length) {
+      const sub = document.createElement('h3');
+      sub.className = 'dr-window-subtitle';
+      sub.textContent = subtitle;
+      dialog.appendChild(sub);
+    }
     const list = document.createElement('ul');
     list.className = 'dr-window-list';
-    for (const item of items) {
+    for (const text of items) {
       const li = document.createElement('li');
-      if (typeof item === 'string') li.textContent = item;
-      else {
-        const tag = document.createElement('span');
-        tag.className = 'dr-new-tag';
-        tag.textContent = 'New';
-        const name = document.createElement('strong');
-        name.textContent = item.name;
-        li.append(tag, ' ', name, ' ', item.text);
-      }
+      li.textContent = text;
       list.appendChild(li);
     }
     if (items.length) dialog.appendChild(list);

@@ -1,4 +1,4 @@
-// The notice of what is new: the first block of the What's new page (its title and its items), read as text (no DOM: this also runs in tests).
+// The notice of what is new: the first block of the What's new page (its title, its text and its items), read as text (no DOM: this also runs in tests).
 
 const decode = (text) => text
   .replace(/<[^>]*>/g, '')
@@ -9,22 +9,16 @@ const decode = (text) => text
 const MAX_ITEMS = 8;
 const MAX_LENGTH = 240;
 
-const TAGGED = /^\s*<span class="dr-new-tag">[\s\S]*?<\/span>\s*<strong>([\s\S]*?)<\/strong>([\s\S]*)$/;
 const cut = (html) => decode(html).slice(0, MAX_LENGTH);
 
-/** An item of the list: its text, or { name, text } when it has the tag "New". */
-function itemOf(html) {
-  const tagged = TAGGED.exec(html);
-  return tagged ? { name: cut(tagged[1]), text: cut(tagged[2]) } : cut(html);
-}
-
-/** `{ title, items }` of the first block of the page, or null when there is none. An item is its text or, with the tag "New", { name, text }. */
+/** `{ title, text, items }` of the first block of the page (what is new, the sentence under it and the improvements), or null when there is none. */
 export function latestNews(html) {
-  const block = /<h2>([\s\S]*?)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(String(html || ''));
+  const block = /<h2>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2>|<p class="links">|$)/.exec(String(html || ''));
   if (!block) return null;
-  const title = decode(block[1]).slice(0, MAX_LENGTH);
-  const items = [...block[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => itemOf(m[1])).filter(Boolean).slice(0, MAX_ITEMS);
-  return title && items.length ? { title, items } : null;
+  const title = cut(block[1]);
+  const text = cut((/<p>([\s\S]*?)<\/p>/.exec(block[2]) || [])[1] || '');
+  const items = [...block[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => cut(m[1])).filter(Boolean).slice(0, MAX_ITEMS);
+  return title && (text || items.length) ? { title, text, items } : null;
 }
 
 /**

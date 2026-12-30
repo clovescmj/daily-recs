@@ -152,7 +152,7 @@
         else if (message.kind === 'newday') showNewDayNotice();
         else if (message.kind === 'newday-over') DRNotice.hide('newday');
         else if (message.kind === 'review') showReviewNotice();
-        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), Array.isArray(message.items) ? message.items.map(newsItem).filter(Boolean).slice(0, 8) : []);
+        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), typeof message.text === 'string' ? message.text.slice(0, 240) : '', Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
         break;
       case 'toast':
         if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '', typeof message.name === 'string' ? message.name.slice(0, MAX_TOAST_LENGTH) : '');
@@ -322,26 +322,21 @@
   let applyingUpdate = false;   // the Update button was clicked: the page reloads by itself, no notice is needed
   let reloadNeeded = false;     // the extension was updated under this tab: its notice replaces the others
 
-  /** An item of the news, as the page sent it: its text, or { name, text } for a new capability. Anything else is left out. */
-  function newsItem(raw) {
-    if (typeof raw === 'string') return raw.slice(0, 240);
-    return raw && typeof raw.name === 'string' && typeof raw.text === 'string' ? { name: raw.name.slice(0, 240), text: raw.text.slice(0, 240) } : null;
-  }
-
   /**
-   * There is news in this version: a modal with the title and the items of the newest block of What's new, and an X. Closing it (X, Escape, the veil) marks the block as seen (it is not shown again until there is a new one) and
+   * There is news in this version: a modal with what the newest block of What's new says (its name is the title), and an X. Closing it (X, Escape, the veil) marks the block as seen (it is not shown again until there is a new one) and
    * takes the dot off the toolbar icon.
    */
-  function showNewsNotice(key, title, items) {
-    const [version, ...rest] = title.split(' · ');   // "1.6 · Tags reach beyond your collection": the number and the name of the release
+  function showNewsNotice(key, title, text, items) {
+    const [version, ...rest] = title.split(' · ');   // "1.8 · Artist lists": the number and what is new
     const name = rest.join(' · ');
     if (reloadNeeded) return;   // the page needs a reload first: the news come back with the new code, if they were not seen
     const markSeen = () => chrome.storage.local.set({ newsSeen: key }).then(() => chrome.storage.local.remove('whatsNew')).catch(() => {});
     DRNotice.modal({
       id: 'news',
-      title: "What's new",
-      caption: `Version ${version}`,
-      subtitle: name,
+      title: name || "What's new",
+      caption: `New in version ${version}`,
+      lead: text,
+      subtitle: 'Improvements',
       items,
       rate: chrome.runtime && chrome.runtime.id
         ? { text: REVIEW_TEXT, label: REVIEW_ACTION, url: reviewUrl(), onClick: () => sendCommand('reviewAnswer', 'accepted') }

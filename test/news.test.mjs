@@ -5,6 +5,8 @@ import { latestNews, newsAction } from '../src/lib/news.js';
 const page = `<h1>What's new</h1><p>You have <strong id="version">–</strong>.</p>
   <!-- one block per release -->
   <h2>1.5 · Songs, not albums</h2>
+  <p>Every card is <em>a song</em>.</p>
+  <h3>Improvements</h3>
   <ul>
     <li>A card is <strong>one song</strong>, with its "artist" &amp; album.</li>
     <li>The next song is the next card.</li>
@@ -12,16 +14,16 @@ const page = `<h1>What's new</h1><p>You have <strong id="version">–</strong>.<
   <h2>1.4 · Older</h2><ul><li>Old news.</li></ul>`;
 
 describe('latestNews', () => {
-  test('the first block: its title and its items, as plain text', () => {
+  test('the first block: its title, its text and its items, as plain text', () => {
     assert.deepEqual(latestNews(page), {
       title: '1.5 · Songs, not albums',
+      text: 'Every card is a song.',
       items: ['A card is one song, with its "artist" & album.', 'The next song is the next card.'],
     });
   });
 
-  test('an item with the tag "New": its name and its text apart', () => {
-    const tagged = page.replace('<li>The next', '<li><span class="dr-new-tag">New</span> <strong>Songs &amp; queue.</strong> The next');
-    assert.deepEqual(latestNews(tagged).items, ['A card is one song, with its "artist" & album.', { name: 'Songs & queue.', text: 'The next song is the next card.' }]);
+  test('a block with only the text: nothing comes from the next one', () => {
+    assert.deepEqual(latestNews('<h2>1.6 · A</h2><p>One thing.</p><h2>1.5 · B</h2><p>Two.</p><ul><li>Old</li></ul>'), { title: '1.6 · A', text: 'One thing.', items: [] });
   });
 
   test('null when there is no block', () => {
