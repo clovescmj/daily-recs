@@ -4,7 +4,7 @@ import { emptyState, markPlayed, migrateState, rollShownOver } from '../src/lib/
 import { hashSource } from '../src/lib/taste-sync.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import {
-  candidateNet, isOwned, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, score, sourceNet, spreadByGenre,
+  TIED_ENOUGH, candidateNet, genreTies, isOwned, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, score, sourceNet, spreadByGenre,
 } from '../src/lib/ranking.js';
 
 const candidate = (id, artistId, srcs) => ({ id, artistId, title: `T${id}`, artist: `A${artistId}`, url: `https://c.bandcamp.com/album/${id}`, srcs });
@@ -241,6 +241,49 @@ describe('pickFocused', () => {
   test('the genre counts wherever it is among the tags', () => {
     const state = stateWith([album(11, ['alternative', 'coldwave', 'darkwave', 'ebm', 'goth', 'shoegaze']), album(12, ['alternative', 'coldwave'])]);
     assert.deepEqual(pickFocused(state, 10, ['shoegaze']), ['11']);
+  });
+  describe('how tied an album is to the genres of the list', () => {
+    // ebm usually comes with industrial; sludge, hardcore and doom with metal
+    const mixed = () => {
+      const state = stateWith([]);
+      for (let i = 0; i < 12; i++) state.albumTags[`own-i${i}`] = 'industrial|ebm';
+      for (let i = 0; i < 30; i++) state.albumTags[`own-m${i}`] = 'metal|sludge|hardcore|doom';
+      return state;
+    };
+    const close = album('close', ['ebm', 'industrial']);
+    const loose = album('loose', ['doom', 'hardcore', 'industrial', 'metal', 'sludge'], { s: 90, t: 90, u: 90 });
+    test('the genres that usually come with the tag tie the album to it, the others loosen it, and the most tied come first', () => {
+      const state = mixed();
+      Object.assign(state.pool, { close, loose });
+      const tied = genreTies(state, ['industrial']);
+      assert.ok(tied(close) > 0.7, String(tied(close)));
+      assert.ok(tied(loose) < TIED_ENOUGH, String(tied(loose)));
+      assert.deepEqual(pickFocused(state, 10, ['industrial']), ['close', 'loose'], 'however many albums point at the loose one');
+    });
+    test('`tied` takes only the ones tied enough, or only the others', () => {
+      const state = mixed();
+      Object.assign(state.pool, { close, loose });
+      assert.deepEqual(pickFocused(state, 10, ['industrial'], {}, { tied: true }), ['close']);
+      assert.deepEqual(pickFocused(state, 10, ['industrial'], {}, { tied: false }), ['loose']);
+    });
+    test('an umbrella tag and a tag that is no known genre can be the one of the list too', () => {
+      const state = mixed();
+      for (const key of ['ambient', 'myscene']) {
+        const only = album(`only-${key}`, [key]);
+        state.pool[only.id] = only;
+        assert.equal(genreTies(state, [key])(only), 1);
+      }
+    });
+    test('a genre seen too few times says nothing for or against, and neither does a collection of a single genre', () => {
+      const state = mixed();
+      const rare = album('rare', ['industrial', 'polka', 'ska', 'house', 'trance']);
+      state.pool.rare = rare;
+      assert.equal(genreTies(state, ['industrial'])(rare), 1);
+      const single = stateWith([]);
+      for (let i = 0; i < 12; i++) single.albumTags[`x${i}`] = 'metal|sludge|doom|hardcore';
+      single.pool.a = album('a', ['metal', 'sludge', 'doom', 'hardcore']);
+      assert.equal(genreTies(single, ['metal'])(single.pool.a), 1);
+    });
   });
   test('one album per artist', () => {
     const state = stateWith([album(1, ['metal']), { ...album(2, ['metal']), artistId: 'a1' }]);

@@ -62,6 +62,17 @@ function freshFirst(state, pick, count, { ids = [], artists = [] } = {}) {
   return [...fresh, ...pick(count - fresh.length, { ids: [...ids, ...albums.map((album) => album.id)], artists: [...artists, ...albums.map((album) => album.artistId)] })];
 }
 
+/**
+ * Up to `count` albums for a Tags list, only ones whose genre was checked. Those that merely touch the genre (see genreTies) come in only while the
+ * list is under MIN_GENRE_LIST, at its end. `listed`: how many albums it has already.
+ */
+function pickForTags(state, keys, count, { ids = [], artists = [] } = {}, listed = 0) {
+  const take = (n, have, tied) => freshFirst(state, (m, exclude) => pickFocused(state, m, keys, exclude, { allowUnknown: false, tied }), n, have);
+  const picks = take(count, { ids, artists }, true);
+  const missing = Math.min(count, MIN_GENRE_LIST - listed) - picks.length;
+  return missing > 0 ? [...picks, ...take(missing, { ids: [...ids, ...picks], artists: [...artists, ...artistsOf(state, picks)] }, false)] : picks;
+}
+
 const chooser = (mode) => (mode === 'surprise' ? pickSurprise : pickBest);
 
 function errorCode(error) {
@@ -622,7 +633,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       await report({ phase: PHASE.RANKING, candidates: Object.keys(state.pool).length });
       const pick = async (depth = TASTE_CHECK_FOCUSED) => {
         await readCandidateTags(fetchFn, state, depth, (done, total) => report.throttled({ phase: PHASE.TASTE, done, total }), pacing);
-        return freshFirst(state, (n, exclude) => pickFocused(state, n, keys, exclude, { allowUnknown: false }), DAILY_COUNT); // only albums whose genre was checked
+        return pickForTags(state, keys, DAILY_COUNT);
       };
       ids = await pick();
       await report({ phase: PHASE.PICKING });
@@ -752,8 +763,7 @@ const quiet = Object.assign(() => Promise.resolve(), { throttled: () => undefine
 function growing(state, view, list, keys) {
   const own = () => ({ ids: list.ids, artists: artistsOf(state, list.ids) });
   if (view === 'tags') {
-    const focused = (n, exclude) => pickFocused(state, n, keys, exclude, { allowUnknown: false });
-    return { exclude: own, pick: (n) => freshFirst(state, focused, n, own()), repeats: () => [] };
+    return { exclude: own, pick: (n) => pickForTags(state, keys, n, own(), list.ids.length), repeats: () => [] };
   }
   const exclude = () => ({ ...own(), ids: [...list.ids, ...(state.shownToday || [])] });
   return { exclude, pick: (n) => chooser(view)(state, n, exclude()), repeats: (n) => chooser(view)(state, n, own()) };

@@ -150,3 +150,40 @@ test('what plays while the list is being refreshed is not in the new one', async
   assert.deepEqual([...next.ids, ...(next.discover || [])].filter((id) => played.includes(id)), []);
   assert.ok(store);
 });
+
+describe('albums that only touch the genre of the list', () => {
+  // one in `every` recommended albums is really industrial, one in `every` carries the tag among four genres of something else, the rest is that something else
+  const METAL = ['doom', 'hardcore', 'metal', 'sludge'];
+  const mixed = (every, candidateCount) => ({
+    libraryCount: 60, wishlistCount: 0, candidateCount, recsPerPage: 8,
+    sourceTags: (n) => (n % 2 ? ['industrial', 'ebm'] : METAL),
+    candidateTags: (i) => (i % every === 0 ? ['industrial', 'ebm'] : i % every === 1 || i % every === 2 ? ['industrial', ...METAL] : METAL),
+  });
+  const loose = (state, ids) => ids.map((id) => state.pool[id].tags.includes('metal'));
+  const build = async (options) => {
+    const { store, common } = setup(options);
+    const state = await refreshTags({ ...common, tags: ['industrial'] });
+    return { store, common, state, ids: state.tagLists.industrial.ids };
+  };
+
+  test('are left out when there are enough of the others', async () => {
+    const { state, ids } = await build(mixed(5, 400));
+    assert.ok(ids.length >= 20, `got ${ids.length}`);
+    assert.ok(!loose(state, ids).some(Boolean));
+  });
+
+  test('complete the list up to 20, at its end', async () => {
+    const { state, ids } = await build(mixed(6, 60));   // (ten really industrial albums in all)
+    const flags = loose(state, ids);
+    assert.equal(ids.length, 20);
+    assert.ok(flags.some(Boolean) && !flags[0]);
+    assert.equal(flags.indexOf(true), flags.filter((flag) => !flag).length, 'the loose ones come last');
+  });
+
+  test('do not come in when a list that has 20 grows', async () => {
+    const { store, common } = await build(mixed(5, 400));
+    const added = await extendListMany({ ...common, view: 'tags', tags: ['industrial'], count: 100 });
+    const state = await store.load();
+    assert.ok(!loose(state, state.tagLists.industrial.ids).some(Boolean), `${added.length} added`);
+  });
+});

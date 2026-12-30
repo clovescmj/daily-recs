@@ -408,22 +408,70 @@ export function markShown(state, ids) {
   state.shownArtistsToday = [...new Set([...(state.shownArtistsToday || []), ...ids.map((id) => state.pool[id].artistId)])];
 }
 
+export const TIED_ENOUGH = 0.3;   // an album below this only touches the genres of the list (see genreTies)
+const TIE_MIN_SEEN = 4;           // a genre on fewer albums than this, the one being judged left out, says nothing yet
+const TIE_PRIOR = 3;              // albums' worth of doubt: a genre seen a few times is pulled to what is common for any album
+
+/**
+ * How tied an album is to the genres `keys`, from 0 to 1: the average over its genres, where the ones of the list count 1 and each other one
+ * counts how much more often than usual it comes with them, among all the albums whose tags are known (the user's and the recommended ones).
+ * Artists write long lists of tags: "industrial" next to "ebm" is an industrial album, next to four kinds of metal it is a detail.
+ */
+export function genreTies(state, keys) {
+  const wanted = new Set(keys.map(normalizeTag));
+  const known = Object.fromEntries(Object.entries(state.tagCache || {}).filter(([, entry]) => entry.t).map(([id, entry]) => [id, entry.t.split('|')]));
+  for (const candidate of Object.values(state.pool)) if (candidate.tags && candidate.tags.length) known[candidate.id] = candidate.tags;
+  const albums = [...Object.values(known), ...Object.values(state.albumTags || {}).filter(Boolean).map((stored) => stored.split('|'))];
+  const seen = new Map();   // genre -> { all: albums with it, tied: those that carry a genre of the list too }
+  let carrying = 0;
+  for (const tags of albums) {
+    const own = new Set(tags.map(normalizeTag));
+    const carries = [...own].some((tag) => wanted.has(tag));
+    if (carries) carrying += 1;
+    for (const tag of own) {
+      const entry = seen.get(tag) || { all: 0, tied: 0 };
+      entry.all += 1;
+      if (carries) entry.tied += 1;
+      seen.set(tag, entry);
+    }
+  }
+  const usual = albums.length ? carrying / albums.length : 1;
+  return (candidate) => {
+    if (usual >= 1) return 1;   // every known album carries them: nothing to compare with
+    const listed = new Set((candidate.tags || []).map(normalizeTag).filter((tag) => wanted.has(tag))).size;
+    const itself = known[candidate.id] ? 1 : 0;   // (an album is no evidence for itself)
+    let sum = listed;
+    let count = listed;
+    for (const genre of genresOf(candidate)) {
+      const { all, tied } = seen.get(genre) || { all: 0, tied: 0 };
+      if (wanted.has(genre) || all - itself < TIE_MIN_SEEN) continue;
+      const share = (tied - (listed ? itself : 0) + TIE_PRIOR * usual) / (all - itself + TIE_PRIOR);
+      sum += Math.max(0, (share - usual) / (1 - usual));
+      count += 1;
+    }
+    return count ? sum / count : 0;
+  };
+}
+
 /**
  * List for a set of genres the user picked ("what do I want to hear today?"): albums that carry at least one of those tags,
- * the ones with more of them first. Among those, the closest to the taste come first (see score). With several genres they take turns, so the one with more albums does not leave
+ * the ones with more of them first. Among those, the most tied to the genres come first (see genreTies), and among equals the closest to the
+ * taste (see score). `tied`: true takes only the ones tied enough, false only the others, undefined both. With several genres they take turns, so the one with more albums does not leave
  * the others out. Albums whose tags weren't read still come from the user's albums of that genre, so they fill the end of the list.
  */
-export function pickFocused(state, count, keys, exclude, { allowUnknown = true } = {}) {
+export function pickFocused(state, count, keys, exclude, { allowUnknown = true, tied } = {}) {
   const wanted = new Set(keys.map(normalizeTag));
   const ranked = rankedCandidates(state, { ...exclude, keys: [...wanted] });
   // The genre counts wherever it is among the tags (see genresOf); what is only loosely of the genre goes last, by its score.
   // What comes only from albums the user doesn't own (`hop`, see recommender.js) goes after what comes from theirs.
   const weigh = createSourceWeigher(state);
+  const tieOf = genreTies(state, keys);
   const tagged = shuffle(ranked).map((candidate) => { // ties are broken at random, so lists are not always the same
     const matching = [...new Set((candidate.tags || []).map(normalizeTag))].filter((tag) => wanted.has(tag));
-    return { candidate, genre: matching[0], matches: matching.length, points: score(candidate, state, weigh) };
-  }).filter(({ matches }) => matches > 0)
-    .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.points - a.points);
+    const tie = matching.length ? tieOf(candidate) : 0;
+    return { candidate, genre: matching[0], matches: matching.length, tie: Math.round(tie * 10), enough: tie >= TIED_ENOUGH, points: score(candidate, state, weigh) };
+  }).filter(({ matches, enough }) => matches > 0 && (tied === undefined || enough === tied))
+    .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.tie - a.tie || b.points - a.points);
   const groups = groupBy(tagged, (entry) => `${Boolean(entry.candidate.hop)}|${entry.matches}`);
   const artists = new Set();
   const usable = (candidate) => !artists.has(candidate.artistId);
