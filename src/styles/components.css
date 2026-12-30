@@ -86,6 +86,7 @@
 .dr-play { box-sizing: border-box; flex: none; width: 41px; height: 41px; padding: 0; border: 1px solid var(--dr-border-soft); background: var(--dr-white); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .dr-play:hover { background: var(--dr-button-plain-hover); border-color: var(--dr-border); }
 .dr-play:active { background: var(--dr-button-plain-active); }
+.dr-play:disabled { opacity: .6; pointer-events: none; }
 .dr-play:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
 .dr-play svg { width: 28px; height: 28px; fill: var(--dr-gray-700); display: block; } /* Material's play and pause: the glyph takes about half of the box */
 .dr-play .dr-play-pause, .dr-play.is-playing .dr-play-start { display: none; }

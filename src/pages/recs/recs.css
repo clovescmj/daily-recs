@@ -6,7 +6,7 @@
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-header {
   display: flex; justify-content: space-between; align-items: center; gap: var(--dr-space-l); flex-wrap: wrap;
-  padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
+  margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line); /* (the space over the line is the gap to .loading, which has no height while nothing loads) */
 }
 .page-heading { display: flex; align-items: center; min-height: 41px; gap: var(--dr-space-m); } /* as tall as the play button, which comes with the list: nothing moves when it does */
 .page-eyebrow { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
@@ -76,13 +76,19 @@
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
-/* While a list is being built: an equalizer, what is going on (and how far it is, when that is known), a thin bar, and placeholders for the albums */
-.status-box.is-loading { padding: 0; overflow: hidden; } /* (the bar at its foot follows the rounded corners) */
-.loading { display: flex; align-items: center; gap: var(--dr-space-m); padding: var(--dr-space-m) var(--dr-space-l); min-height: 68px; box-sizing: border-box; } /* fixed height: the text is centred in it, whether it has one line or two */
-.loading-text { flex: 1; min-width: 0; }
-.loading-text strong { display: block; font-size: var(--dr-font-m); }
+/* While a list is being built, one line at the foot of the header: an equalizer, what is going on (and how far it is, when that is known), and a thin bar */
+.loading {
+  position: relative; flex: 1 0 100%; display: flex; align-items: center; gap: var(--dr-space-s); height: 0; min-width: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s);
+  overflow: hidden; visibility: hidden; opacity: 0; transition: height var(--dr-dur-base) var(--dr-ease), margin-bottom var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); /* it opens and closes, so what is under it slides */
+}
+.loading.is-on { height: 34px; margin-bottom: var(--dr-space-l); visibility: visible; opacity: 1; } /* (the margin keeps it inside the header, over its line) */
+.loading .dr-progress { position: absolute; left: 0; bottom: 0; }
+.loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
+.loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .loading-text strong.is-new { animation: loading-in var(--dr-dur-base) var(--dr-ease); }
-.loading-wait { flex: 0 1 auto; min-width: 0; max-width: 260px; } /* as wide as its text, up to this; in a narrow window it shrinks with the box */
+.loading-text span { flex: none; color: var(--dr-text-muted); }
+@media (max-width: 520px) { .loading-text span { display: none; } }
+.loading-wait { flex: 0 1 auto; min-width: 0; max-width: 260px; } /* as wide as its text, up to this; in a narrow window it shrinks with the line */
 .wait-btn { max-width: 100%; padding-left: var(--dr-space-s); }
 .wait-btn .wait-pause, .wait-btn.is-playing .wait-play { display: none; }
 .wait-btn.is-playing .wait-pause { display: block; }
@@ -93,11 +99,8 @@
 .wait-label.is-run .wait-text { animation: wait-scroll var(--dr-wait-dur, 8s) linear infinite; } /* a long name runs to its end and back */
 @keyframes wait-scroll { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(var(--dr-wait-x)); } }
 @media (prefers-reduced-motion: reduce) { .wait-label.is-run .wait-text { animation: none; } .wait-label.is-run { -webkit-mask-image: none; mask-image: none; } .wait-label.is-run .wait-text { display: block; overflow: hidden; text-overflow: ellipsis; } }
-.loading-sub { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), margin-top var(--dr-dur-base) var(--dr-ease); }
-.loading-sub.is-on { grid-template-rows: 1fr; opacity: 1; margin-top: var(--dr-space-2xs); }
-.loading-sub span { overflow: hidden; min-height: 0; font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .loading-sub { transition: none; } .dr-grid.is-growing::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .landing, .loading { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .dr-section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }

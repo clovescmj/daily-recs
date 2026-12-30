@@ -3,7 +3,7 @@
 export const HOST_ORIGIN = 'https://bandcamp.com';
 
 export const session = {
-  /** Which saved list is on screen: 'best' (always on open), 'surprise', 'tags' or 'artist'. Switching costs nothing once a list exists. */
+  /** Which list the page is on: 'best' (always on open), 'surprise', 'tags' or 'artist'. The page goes to it as soon as it is picked. */
   view: 'best',
   /** What the list on screen was asked for: the genres of a 'tags' list (normalised keys), or the id of the artist of an 'artist' one. */
   tagKeys: [],
@@ -11,7 +11,7 @@ export const session = {
   artist: null,
   /** True while the opening screen ("What do you want to hear today?") is showing. */
   landing: false,
-  /** A list that is being built: { view, keys, artist, sawRunning }. The page switches to it as soon as it is ready. */
+  /** The list the page is on, while it is not there yet: { view, keys, artist, sawRunning, refused }. Placeholders stand for its albums. */
   pending: null,
   /** Latest `state` read from storage (null until loaded). */
   state: null,
@@ -27,9 +27,9 @@ export const session = {
   wishedSongs: new Map(),
   /** True when a list for today exists, which is when the player bar is shown even if nothing is playing. */
   hasList: false,
-  /** True until a list has been drawn: nothing was on screen yet, so there is no other list to show while the chosen one is built. The loading box offers a song to play only while it is true. */
+  /** True until a list has been drawn: nothing was on screen yet, so nothing can be playing while the chosen one is built. The loading line offers a song to play only while it is true. */
   fresh: true,
-  /** True while a run is building a list: the loading box offers a song to listen to meanwhile. */
+  /** True while a run is building a list: the loading line offers a song to listen to meanwhile. */
   running: false,
   /** The day (todayKey) the lists on screen belong to. */
   loadedDay: '',

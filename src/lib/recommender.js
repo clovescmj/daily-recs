@@ -674,7 +674,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       const result = await addDiscover(fetchFn, state, keys, ids, pacing);
       ({ discover, more: discoverMore, failed: discoverFailed } = result);
       if (!seeds.length && !ids.length && !discover.length) { // not an album of the genre in the collection, and nothing on discovery: the message says so, and no list is saved
-        await store.setStatus({ running: false, error: discoverFailed ? "Bandcamp's discover page did not answer. Try again in a few minutes." : 'no_seeds', scope: 'list', mode: 'tags', tagLabels: labels });
+        await store.setStatus({ running: false, error: discoverFailed ? "Bandcamp's discover page did not answer. Try again in a few minutes." : 'no_seeds', scope: 'list', mode: 'tags', tagLabels: labels, tags: keys });
         return state;
       }
     }

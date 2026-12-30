@@ -24,9 +24,10 @@ let pickers = 0;
 
 /**
  * Fills `root` with the picker. `onPick(artist)` runs with the artist as the search gives it (see cleanArtist). `recent()` gives the artists to offer while the field is empty:
- * those whose list of today is a click away. Returns { focus, clear }.
+ * those whose list of today is a click away. One of them
+ * with no details (a list made by an older version) is looked up once, and `onDetails(artist)` runs with what was found. Returns { focus, clear }.
  */
-export function createArtistPicker(root, onPick, recent = () => [], search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
+export function createArtistPicker(root, onPick, { recent = () => [], onDetails = () => {} } = {}, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
   const listId = `artist-results-${pickers += 1}`;
   root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist" aria-label="Search for an artist" autocomplete="off" spellcheck="false">
     <div class="dr-menu-head" hidden><b>Today's artists</b></div>
@@ -56,10 +57,26 @@ export function createArtistPicker(root, onPick, recent = () => [], search = (te
     draw();
   }
 
+  const details = new Map();   // artist id -> what the search said of it, or null while it is asked
+
   /** Nothing is typed: the artists of today, if any. */
   function showRecent() {
-    show(recent().slice(0, MAX_RESULTS));
+    show(recent().slice(0, MAX_RESULTS).map((artist) => details.get(artist.id) || artist));
     head.hidden = !results.length;
+  }
+
+  /** Looks up the artists of today that have no details, one at a time. */
+  async function completeRecent() {
+    for (const { id, name } of results.filter((artist) => !artist.photo && !artist.place && !details.has(artist.id))) {
+      details.set(id, null);
+      try {
+        const found = (await search(name)).find((artist) => artist.id === id);
+        if (!found) continue;
+        details.set(id, found);
+        onDetails(found);
+        if (!head.hidden) showRecent();
+      } catch { /* the row stays with the name only */ }
+    }
   }
 
   async function ask() {
@@ -121,5 +138,5 @@ export function createArtistPicker(root, onPick, recent = () => [], search = (te
   box.addEventListener('mousedown', (event) => event.preventDefault());   // (the focus stays in the field)
   box.addEventListener('click', (event) => { const row = event.target.closest('.artist-row'); if (row) pick(results[Number(row.dataset.index)]); });
 
-  return { focus: () => field.focus({ preventScroll: true }), clear };
+  return { focus: () => { field.focus({ preventScroll: true }); if (!head.hidden) completeRecent(); }, clear };
 }

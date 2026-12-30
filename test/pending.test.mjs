@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { pendingOutcome } from '../src/lib/pending.js';
+import { isAbout, pendingOutcome } from '../src/lib/pending.js';
+
+test('a run is about a list when it is the same one', () => {
+  const best = { view: 'best', keys: [] };
+  const tags = { view: 'tags', keys: ['rock', 'jazz'] };
+  const artist = { view: 'artist', keys: ['71'] };
+  assert.ok(isAbout({ mode: 'best' }, best));
+  assert.ok(!isAbout({ mode: 'surprise' }, best));
+  assert.ok(isAbout({ mode: 'tags', tags: ['jazz', 'rock'] }, tags), 'in any order');
+  assert.ok(!isAbout({ mode: 'tags', tags: ['jazz'] }, tags));
+  assert.ok(isAbout({ mode: 'artist', artist: { id: '71' } }, artist));
+  assert.ok(!isAbout({ mode: 'artist', artist: { id: '72' } }, artist), 'the run of another artist, that goes on after the user left it');
+  assert.ok(isAbout({}, artist), 'one that does not say');
+});
 
 describe('pendingOutcome', () => {
   test('a list that exists is ready, whatever the run says', () => {

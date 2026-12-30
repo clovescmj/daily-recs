@@ -16,25 +16,20 @@ import { initNewDay, startDay } from './new-day.js';
 import { typedLabels } from './tag-picker.js';
 import { showNewsIfNew } from './notices.js';
 import { noteUse } from './review.js';
-import { pendingOutcome } from '../../lib/pending.js';
+import { isAbout, pendingOutcome } from '../../lib/pending.js';
 import { $ } from './dom.js';
 import { toast } from './toast.js';
 import { initViewSwitch } from './views.js';
 import { dislikeAlbum, saveAlbumSong, setWish, undoDislike } from './wishlist-actions.js';
 
-/** Switches to a list the moment the run that was asked for has produced it. */
+/** The list that was asked for is there, or its run ended without one (an error, or no album of that genre: the status box says why). */
 function resolvePending(state, status) {
   const pending = session.pending;
   if (!pending) return;
-  const outcome = pendingOutcome(pending, { hasList: Boolean(listFor(state, pending.view, pending.keys)), running: Boolean(status.running) });
+  const outcome = pendingOutcome(pending, { hasList: Boolean(listFor(state, pending.view, pending.keys)), running: Boolean(status.running) && isAbout(status, pending) });
   if (outcome === 'running') pending.sawRunning = true;
-  if (outcome !== 'ready' && outcome !== 'ended') return;
-  // The choice stays the active one in both cases: with a list it is shown, and when the run ended without one (an error, or no album of
-  // that genre) the status box says why, while the toggle still shows what the user asked for (not the list that was there before).
-  session.view = pending.view;
-  session.tagKeys = pending.keys;
-  session.artist = pending.artist || null;
-  session.pending = null;
+  if (outcome === 'ready' || outcome === 'ended') session.pending = null;
+  else if (pending.refused && !status.running && status.error !== 'rate_limited') askFor(pending);
 }
 
 /** `progressOnly`: only the progress of a run moved (several times a second): the state, which is large, is not read again. The end of a run always reads it. */
@@ -50,30 +45,47 @@ async function refreshView({ progressOnly = false } = {}) {
 /** The message that asks for a list. */
 const refreshMessage = ({ view, keys, artist }) => ({ type: MSG.REFRESH, mode: view, ...askedFor({ keys, artist }), labels: typedLabels(keys) });
 
-/** The user picked a list: show today's if it exists, otherwise ask for it and switch when it is ready. */
+/** Asks for a pending list. The answer comes when its run is over. */
+async function askFor(pending) {
+  pending.refused = false;
+  const reply = await tell(refreshMessage(pending));
+  if (session.pending !== pending || !reply || !reply.ok) return;
+  if (((await loadStatus()) || {}).error === 'rate_limited') pending.refused = true;   // (nothing was built: it is asked for again when Bandcamp answers)
+  else pending.sawRunning = true;
+  await refreshView();
+}
+
+/** The page goes to a list at once. Until it is known to exist it is pending. */
+function goTo(view, keys, artist) {
+  Object.assign(session, { view, tagKeys: keys, artist, pending: { view, keys, artist, sawRunning: false, refused: false } });
+  return session.pending;
+}
+
+/** The user picked a list: the page goes to it at once, and it is asked for when today's does not exist yet. The one that was being built, if any, goes on by itself. */
 async function chooseView(view, keys = [], artist = null) {
   startDay();
+  const pending = goTo(view, keys, artist);
+  if (session.state && listFor(session.state, view, keys)) session.pending = null;   // (one that is ready shows without passing by the loading)
+  if (session.state) render(session.state, (await loadStatus()) || {});
   const state = await loadState();
+  if (session.view !== view || session.tagKeys !== keys) return;   // (another list was picked meanwhile)
   const list = listFor(state, view, keys);
   await savePicked(view, keys, artist);   // reopening the tab today brings this list back
   if (list) {
-    session.view = view;
-    session.tagKeys = keys;
-    session.artist = artist;
+    session.pending = null;
     await refreshView();
     if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
     if (artist && knowsMore(artist, list)) await tell(refreshMessage({ view, keys, artist })); // their photo and details, for the menu
     if (artist && lacksStyle(list)) await tell({ type: MSG.EXTEND_LIST, view, artist, count: STYLE_COUNT }); // the same for "More in this style"
     return;
   }
-  session.pending = { view, keys, artist, sawRunning: false };
-  await refreshView();   // the toggle already shows the new choice
-  await tell(refreshMessage({ view, keys, artist }));
+  session.pending = pending;
+  await askFor(pending);
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
 async function startFromLanding(view, keys, artist = null) {
-  session.pending = { view, keys, artist, sawRunning: false };   // the toggle shows the choice right away, before the list is ready
+  goTo(view, keys, artist);
   await leaveLanding();
   await refreshView();   // a run that is already going on now shows its progress
   await chooseView(view, keys, artist);

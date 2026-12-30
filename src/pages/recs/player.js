@@ -432,7 +432,10 @@ async function nextTrack() {
   let next = whatIsNext();
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
     toast('Finding more albums…');
-    if (await moreForRadio()) next = whatIsNext();
+    const request = playRequest;
+    const found = await moreForRadio();
+    if (request !== playRequest) return undefined;   // (the user started something meanwhile)
+    if (found) next = whatIsNext();
     else toast(session.view === 'artist' ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
   }
   return next && playNext(next);
@@ -535,7 +538,7 @@ const hasMoreStyle = (list) => Boolean(list.discover && list.discover.length && 
 
 /** Asks for the next batch in the background. Resolves with the ids that were added (none when nothing more fits). */
 async function loadMoreAlbums() {
-  if (radioBusy || radioOff()) return [];
+  if (radioBusy || radioOff() || session.pending) return [];
   const key = radioListKey();
   const ended = endedArtistList();
   if (ended && !hasMoreStyle(ended)) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
@@ -561,9 +564,9 @@ async function loadMoreAlbums() {
   return ids;
 }
 
-/** The list ran out while a batch is being loaded (or none was): waits for it. True when there are albums to play again. */
+/** The list ran out while a batch, or the list the user went to, is being loaded: waits for it. True when there are albums to play again. */
 async function moreForRadio() {
-  for (let i = 0; i < 400 && radioBusy; i += 1) await sleepMs(300);
+  for (let i = 0; i < 400 && (radioBusy || session.pending) && cardsLeft() <= 0; i += 1) await sleepMs(300);
   if (cardsLeft() > 0) return true;
   return (await loadMoreAlbums()).length > 0;
 }
@@ -616,10 +619,15 @@ function registerMediaSessionHandlers() {
 
 // ── Highlighting the playing card ───────────────────────────────────────────────────────────────────────────────
 
+/** The user went from one list to another that is still being built: what was playing goes on, and the controls stay. */
+const isSwitching = () => Boolean(session.pending) && !session.fresh;
+
 /** The play button next to the page title mirrors the player: play / pause. */
-function paintPlayAll() {
+export function paintPlayAll() {
   const button = document.getElementById('play-all');
   if (!button) return;
+  button.hidden = !session.hasList && !isSwitching();
+  button.disabled = !session.hasList && !player.current.id;   // (nothing to play yet)
   const playing = !audio.paused;
   button.classList.toggle('is-playing', playing);
   const label = playing ? 'Pause' : 'Play';
@@ -744,7 +752,7 @@ function snapshot() {
   const track = current.tracks[current.index];
   const queue = queueItems();
   const snap = {
-    has: session.hasList, plain: player.waiting, // (the bar stays hidden while the list is built: the loading box has the button)
+    has: session.hasList || isSwitching() || Boolean(player.current.id && !player.waiting), plain: player.waiting, // (the bar stays hidden while the first list is built: the loading box has the button)
     art: album ? coverUrl(album.art, SMALL_COVER) : '', url: trackUrl(album, track),
     albumTitle: album ? album.title : '', songTitle: track ? track.title : '', artist: album ? album.artist : '',
     trackNo: track ? current.index + 1 : 0, track: track ? track.title : '', msg: player.message,

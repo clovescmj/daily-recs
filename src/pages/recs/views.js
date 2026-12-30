@@ -1,7 +1,9 @@
 // The switch between the lists (Best matches, Surprise me, Artist, Tags), the pickers behind the last two, and the heading that says which list is on the page.
 import { listTitle, titleTags } from '../../lib/list-places.js';
+import { MSG } from '../../lib/messages.js';
 import { artistsOfToday } from '../../lib/state.js';
 import { createArtistPicker } from './artist-picker.js';
+import { tell } from './data.js';
 import { $, alignDropdown, esc } from './dom.js';
 import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
 import { session } from './session.js';
@@ -32,25 +34,21 @@ const MENU_ROOM_PX = 540;
 let picker = null;
 let artists = null;
 
-/** What the toggle shows as chosen: the list being built (if the user just asked for one), otherwise the list on screen. */
-const shownChoice = () => session.pending || { view: session.view, keys: session.tagKeys, artist: session.artist };
-
 function tagsButtonText(state) {
-  const { view, keys } = shownChoice();
+  const { view, tagKeys: keys } = session;
   if (view !== 'tags') return 'Tags';
   const labels = keys.map((key) => labelOf(state, key));
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} +${labels.length - 2}` : labels.join(', ');
 }
 
 function artistButtonText() {
-  const { view, artist } = shownChoice();
+  const { view, artist } = session;
   return view === 'artist' && artist ? artist.name : 'Artist';
 }
 
-/** Draws the four buttons: which one is active, and that they rest while a list is being built. */
-export function renderViewSwitch(state, status) {
-  const busy = Boolean(status.running);
-  const chosen = shownChoice().view;
+/** Draws the four buttons and which one is active. They work while a list is being built too: the user can go back, or to another one. */
+export function renderViewSwitch(state) {
+  const chosen = session.view;
   const button = (id, view, icon, text, extra = '') => {
     const el = $(id);
     const html = `${icon}<span>${esc(text)}</span>${extra}`;
@@ -58,13 +56,11 @@ export function renderViewSwitch(state, status) {
     el.classList.toggle('is-active', chosen === view);
     el.setAttribute('aria-pressed', String(chosen === view));
     el.title = VIEW_HELP[view];
-    el.disabled = busy;
   };
   button('view-best', 'best', TARGET_ARROW_ICON, 'Best matches');
   button('view-surprise', 'surprise', SPARKLES_ICON, 'Surprise me');
   button('view-artist', 'artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
   button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
-  if (busy) closeMenus();
 }
 
 const MENUS = { 'view-tags': 'tags-menu', 'view-artist': 'artist-menu' };   // button -> its menu
@@ -98,7 +94,8 @@ const otherArtists = () => artistsOfToday(session.state).filter(({ id }) => sess
 export function initViewSwitch(onChoose) {
   const choose = (...choice) => { closeMenus(); onChoose(...choice); };
   picker = createTagPicker($('tags-menu'), { withButton: true, onGo: (keys) => choose('tags', keys) });
-  artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist), otherArtists);
+  artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist),
+    { recent: otherArtists, onDetails: (artist) => tell({ type: MSG.REFRESH, mode: 'artist', artist }) });   // (their list exists: it only keeps the details)
   $('view-best').addEventListener('click', () => choose('best'));
   $('view-surprise').addEventListener('click', () => choose('surprise'));
   for (const button of Object.keys(MENUS)) $(button).addEventListener('click', () => toggleMenu(button));

@@ -4,10 +4,10 @@ import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
 import { cardHtml, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
 import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
-import { emit, maintainRadio, markPlaying } from './player.js';
+import { emit, maintainRadio, markPlaying, paintPlayAll } from './player.js';
 import { fillMissingSongs } from './songs.js';
 import { session } from './session.js';
-import { renderStatus } from './status-line.js';
+import { isLoading, renderStatus } from './status-line.js';
 import { renderHeading, renderViewSwitch } from './views.js';
 import { flushWishlistQueue } from './wishlist-actions.js';
 
@@ -58,11 +58,11 @@ function listFor(state, view, keys = [], { anyDay = false } = {}) {
   return listOf(state, view, keys);
 }
 
-/** The list on screen. */
+/** The list the page is on, or null while it is not there. */
 // (after midnight the list on screen stays until the user asks for the new ones: nothing is taken away from under the music)
 const currentList = (state) => {
   const anyDay = session.newDay;
-  return listFor(state, session.view, session.tagKeys, { anyDay }) || (session.view === 'best' || session.fresh ? null : listFor(state, 'best', [], { anyDay }));
+  return listFor(state, session.view, session.tagKeys, { anyDay });
 };
 
 /** Albums of the current list that should be on the page: not hidden (unless hidden during this visit). */
@@ -131,7 +131,7 @@ function renderGrid(state, status) {
 
   if (list) session.fresh = false;
   renderDiscover(state, list);
-  if (!list && (status.running || session.pending) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
+  if (!list && isLoading(status) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
   if (!list) { setEmpty(status.error ? '' : 'Getting today\'s recommendations ready…'); return; }
   if (!ids.length) {
     if (list.artist && !list.ids.length) { setEmpty(`No related artists found for ${esc(list.artist.name)}.`, { note: true }); markPlaying(); return; }
@@ -145,21 +145,13 @@ function renderGrid(state, status) {
   markPlaying();
 }
 
-/** The heading follows the list on the page; before there is one, the list that was asked for. */
-function paintHeading(state) {
-  const list = currentList(state);
-  const asked = session.pending || { view: session.view, keys: session.tagKeys, artist: session.artist };
-  const shown = !list ? asked : list.tags ? { view: 'tags', keys: list.tags } : list.artist ? { view: 'artist', keys: [list.artist.id], artist: list.artist } : { view: list === state.surprise ? 'surprise' : 'best', keys: [] };
-  renderHeading(state, shown);
-}
-
 export function render(state, status) {
   session.state = state;
-  renderViewSwitch(state, status);
+  renderViewSwitch(state);
   renderStatus(status);
   renderGrid(state, status);
-  paintHeading(state);
-  $('play-all').hidden = !session.hasList;
+  renderHeading(state, { view: session.view, keys: session.tagKeys, artist: session.artist });
+  paintPlayAll();
   emit(true);
   maintainRadio();
   fillMissingSongs();
