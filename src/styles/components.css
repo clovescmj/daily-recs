@@ -297,8 +297,3 @@ a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
   background: var(--dr-tag-bg); color: var(--dr-tag-text); font: var(--dr-weight-bold) var(--dr-font-xs)/var(--dr-line-body) var(--dr-font-family); /* (1.5: Bandcamp's tag is 19px tall, 15 of text and 2+2 of padding) */
   letter-spacing: .4px; text-transform: uppercase;
 }
-
-/* ── The new capability of a version, in a .dr-box: on What's new and in its window ── */
-.dr-feature { margin: var(--dr-space-m) 0; }
-.dr-feature-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0; font: var(--dr-weight-bold) var(--dr-font-l)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }
-.dr-feature-text { margin: var(--dr-space-s) 0 0; font-size: var(--dr-font-m); line-height: var(--dr-line-body); color: var(--dr-text); }

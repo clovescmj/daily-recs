@@ -9,15 +9,22 @@ const decode = (text) => text
 const MAX_ITEMS = 8;
 const MAX_LENGTH = 240;
 
-/** `{ title, items, feature }` of the first block of the page, or null when there is none. `feature`: { name, text } of the box of the new capability, or null. */
+const TAGGED = /^\s*<span class="dr-new-tag">[\s\S]*?<\/span>\s*<strong>([\s\S]*?)<\/strong>([\s\S]*)$/;
+const cut = (html) => decode(html).slice(0, MAX_LENGTH);
+
+/** An item of the list: its text, or { name, text } when it has the tag "New". */
+function itemOf(html) {
+  const tagged = TAGGED.exec(html);
+  return tagged ? { name: cut(tagged[1]), text: cut(tagged[2]) } : cut(html);
+}
+
+/** `{ title, items }` of the first block of the page, or null when there is none. An item is its text or, with the tag "New", { name, text }. */
 export function latestNews(html) {
-  const block = /<h2>([\s\S]*?)<\/h2>\s*(<div class="dr-box dr-feature">[\s\S]*?<\/div>\s*)?<ul>([\s\S]*?)<\/ul>/.exec(String(html || ''));
+  const block = /<h2>([\s\S]*?)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/.exec(String(html || ''));
   if (!block) return null;
   const title = decode(block[1]).slice(0, MAX_LENGTH);
-  const items = [...block[3].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => decode(m[1]).slice(0, MAX_LENGTH)).filter(Boolean).slice(0, MAX_ITEMS);
-  const box = /<\/span>([\s\S]*?)<\/p>\s*<p[^>]*>([\s\S]*?)<\/p>/.exec(block[2] || '');   // (after the tag "New")
-  const feature = box ? { name: decode(box[1]).slice(0, MAX_LENGTH), text: decode(box[2]).slice(0, MAX_LENGTH) } : null;
-  return title && items.length ? { title, items, feature } : null;
+  const items = [...block[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => itemOf(m[1])).filter(Boolean).slice(0, MAX_ITEMS);
+  return title && items.length ? { title, items } : null;
 }
 
 /**
