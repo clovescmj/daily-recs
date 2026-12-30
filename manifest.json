@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Daily Recs for Bandcamp",
   "version": "1.8.0",
-  "description": "New music every day, picked from what fans of your Bandcamp albums also own. Never shows what you already have.",
+  "description": "New music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.",
   "minimum_chrome_version": "109",
   "icons": {
     "16": "icons/app-16.png",

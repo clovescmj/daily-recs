@@ -2,7 +2,7 @@
   "name": "bandcamp-daily-recs",
   "version": "1.8.0",
   "private": true,
-  "description": "Chrome extension: new music every day, picked from what fans of your Bandcamp albums also own.",
+  "description": "Chrome extension: new music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.",
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",

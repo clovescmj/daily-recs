@@ -7,7 +7,7 @@ Paste these into the developer dashboard. Not shipped inside the extension packa
 **Name:** Daily Recs for Bandcamp
 
 **Summary (max 132 characters):**
-New music every day, picked from what fans of your Bandcamp albums also own. Never shows what you already have.
+New music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.
 
 **Category:** Entertainment (or the closest music option available)
 
@@ -15,18 +15,30 @@ New music every day, picked from what fans of your Bandcamp albums also own. Nev
 
 **Description:**
 
-> Daily Recs adds a "daily recs" tab to your own Bandcamp profile, where it picks up to 50 new songs for you every day, and more load in the background while you listen. It starts from the albums you own and have in your wishlist, follows what other fans of those albums also own, and shows only albums you don't have, from artists you don't have, that share a genre with your taste.
+> New music on Bandcamp every day, from artists who aren't in your collection yet.
 >
-> • Best matches: the albums that the most fans of your albums also own.
-> • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
-> • Artist: search for an artist and get albums by related artists.
-> • Tags: albums in the genres you pick.
-> • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
-> • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
-> • Backup & export: save everything to a file and import it in another browser. Importing only adds what is missing and never overwrites what you have. You can also export your Liked Songs as a CSV file.
-> • The albums you hide sync between your computers through your Google account. Liked Songs stay in your browser, and the wishlist stays in your Bandcamp account.
+> Daily Recs adds a "daily recs" tab to your Bandcamp profile, with new songs picked for your taste. You can also start from any artist or genre you like.
 >
-> It runs in your browser and only talks to Bandcamp (bandcamp.com and the servers of its audio and covers). It uses the session you already have open and never sees your password. There are no analytics, no ads and no accounts. The About page (right-click the toolbar icon) can clear everything it saved.
+> PICK WHERE TO START
+> • Best matches: the closest to what you own.
+> • Surprise me: less obvious, still in your genres.
+> • Artist: music related to any artist you choose.
+> • Tags: music in the genres you choose.
+>
+> PRESS PLAY AND LISTEN
+> • One song from each album, and more music loads as you go.
+> • Like a song? Add it to your Bandcamp wishlist or to your Liked Songs.
+> • Not your thing? Hide it, and you'll see less like it.
+> • A player in Bandcamp's style, with a queue and media keys.
+>
+> KEEP WHAT YOU FIND
+> • Back up everything to a file and use it in another browser.
+> • Export your Liked Songs as a spreadsheet (CSV).
+>
+> PRIVATE
+> • It runs in your browser and only talks to Bandcamp. No ads, no analytics, no new account.
+> • It never sees your password.
+> • The albums you hide can sync between your computers through your Google account.
 >
 > You need to be signed in to Bandcamp. This is an independent project, not made, endorsed or supported by Bandcamp.
 

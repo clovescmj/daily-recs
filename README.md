@@ -1,6 +1,6 @@
 # Daily Recs for Bandcamp
 
-New music every day, picked from what fans of your Bandcamp albums also own.
+New music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.
 
 A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a new list of albums each day, starting from what you own and what you've saved, and never showing what you already have. You can also search by genre, or start from an artist.
 
