@@ -13,7 +13,7 @@ import { titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, textIcon } from './icons.js';
-import { createPlaces, cursorIn, isListOf, listAlbums, listName, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
+import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listName, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
 import { lacksStyle } from '../../lib/artist-list.js';
 import { listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
@@ -424,6 +424,25 @@ export const togglePlay = () => {
   if (!player.waiting && audio.ended && !whatIsNext()) { history.length = 0; savePlayed(); return playFrom((name, ids) => ids[0]); } // the end: play starts the list again
   return audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
+
+/** Whether the play button of the header is about the song in the bar (see isSongOf). A list that is not there yet has nothing to start. */
+const isHeaderOfSong = () => !session.hasList || Boolean(session.pending)
+  || isSongOf({ id: player.current.id, list: player.list, context: player.context, waiting: player.waiting }, listOnScreen());
+
+/** The play button of the header, pressed: it plays the list on the page. When the song is of another list this one starts, from where it stopped. */
+export function toggleList() {
+  if (isHeaderOfSong()) return togglePlay();
+  const name = listOnScreen();
+  const ids = visibleCardIds();
+  const id = startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name));
+  if (!id) return togglePlay();
+  if (id !== player.current.id) return playAlbum(id, null, 'list', name);
+  Object.assign(player, { context: 'list', list: name });   // (the album is on both lists: its song goes on, now as one of this list)
+  places.move(name, id);
+  savePlaces();
+  markPlaying();
+  return audio.paused ? audio.play().catch(() => {}) : undefined;
+}
 export const pause = () => audio.pause();
 
 async function nextTrack() {
@@ -622,13 +641,13 @@ function registerMediaSessionHandlers() {
 /** The user went from one list to another that is still being built: what was playing goes on, and the controls stay. */
 const isSwitching = () => Boolean(session.pending) && !session.fresh;
 
-/** The play button next to the page title mirrors the player: play / pause. */
+/** The play button next to the page title: pause while a song of this list plays, play otherwise (see toggleList). */
 export function paintPlayAll() {
   const button = document.getElementById('play-all');
   if (!button) return;
   button.hidden = !session.hasList && !isSwitching();
   button.disabled = !session.hasList && !player.current.id;   // (nothing to play yet)
-  const playing = !audio.paused;
+  const playing = !audio.paused && isHeaderOfSong();
   button.classList.toggle('is-playing', playing);
   const label = playing ? 'Pause' : 'Play';
   button.title = label;

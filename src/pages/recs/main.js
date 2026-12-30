@@ -4,7 +4,7 @@ import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
 import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
-import { chooseAlbum, initPlayer, togglePlay } from './player.js';
+import { chooseAlbum, initPlayer, toggleList } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
 import { STYLE_COUNT, lacksStyle } from '../../lib/artist-list.js';
 import { needsDiscover } from '../../lib/recommender.js';
@@ -144,7 +144,7 @@ async function init() {
   initViewSwitch(chooseView);
   initLanding(startFromLanding);
   initNewDay(chooseView);
-  $('play-all').addEventListener('click', () => togglePlay());
+  $('play-all').addEventListener('click', () => toggleList());
   $('album-grid').addEventListener('click', onGridClick);
   $('discover-grid').addEventListener('click', onGridClick);
   $('discover-more').addEventListener('click', loadMoreDiscover);

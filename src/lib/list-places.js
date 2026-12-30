@@ -66,6 +66,12 @@ export function createPlaces() {
   };
 }
 
+/**
+ * True when the play button next to the title of the list `screen` is about the song in the bar (pause, go on), and not a start of that list:
+ * the song is of the list, there is none, or it is the one played while a list is made. The Liked Songs are not of any list.
+ */
+export const isSongOf = ({ id, list, context, waiting }, screen) => !id || waiting || (context === 'list' && (!list || list === screen));
+
 /** The card a list starts from when play is pressed: the one it stopped at, the next one when its song had ended, or the first (also when all of it played). */
 export function startingCard(ids, at, ended, order = ids) {
   const index = cursorIn(ids, order, at);

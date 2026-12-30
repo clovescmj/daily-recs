@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard } from '../src/lib/list-places.js';
+import { createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -150,4 +150,14 @@ test('a list whose card was hidden goes on from where that card was', () => {
   assert.equal(startingCard(['1', '2', '4'], '3', false, order), '4');
   assert.equal(startingCard(['2', '3', '4'], '1', false, order), '2');
   assert.equal(startingCard(['1', '2', '3'], '4', false, order), '1', 'it was the last one: from the top');
+});
+
+test('the play button of the header is about the song in the bar only when that song is of the list on the page', () => {
+  const best = 'best||2026-01-02';
+  const song = { id: '1', list: best, context: 'list', waiting: false };
+  assert.equal(isSongOf(song, best), true);
+  assert.equal(isSongOf({ ...song, list: 'artist|7|2026-01-02' }, best), false);
+  assert.equal(isSongOf({ ...song, context: 'liked' }, best), false, 'Liked Songs');
+  assert.equal(isSongOf({ ...song, id: null }, best), true, 'nothing played yet');
+  assert.equal(isSongOf({ ...song, list: '', waiting: true }, best), true, 'the song played while a list is made');
 });
