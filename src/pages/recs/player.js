@@ -425,9 +425,8 @@ export const togglePlay = () => {
   return audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
 
-/** Whether the play button of the header is about the song in the bar (see isSongOf). A list that is not there yet has nothing to start. */
-const isHeaderOfSong = () => !session.hasList || Boolean(session.pending)
-  || isSongOf({ id: player.current.id, list: player.list, context: player.context, waiting: player.waiting }, listOnScreen());
+/** Whether the play button of the header is about the song in the bar (see isSongOf). */
+const isHeaderOfSong = () => isSongOf({ id: player.current.id, list: player.list, context: player.context, waiting: player.waiting }, listOnScreen());
 
 /** The play button of the header, pressed: it plays the list on the page. When the song is of another list this one starts, from where it stopped. */
 export function toggleList() {
@@ -641,13 +640,13 @@ function registerMediaSessionHandlers() {
 /** The user went from one list to another that is still being built: what was playing goes on, and the controls stay. */
 const isSwitching = () => Boolean(session.pending) && !session.fresh;
 
-/** The play button next to the page title: pause while a song of this list plays, play otherwise (see toggleList). */
+/** The play button next to the page title: pause while a song of this list plays, play otherwise (see toggleList). It is off until the list is there: what goes on playing is of another one, and the bar has its controls. */
 export function paintPlayAll() {
   const button = document.getElementById('play-all');
   if (!button) return;
   button.hidden = !session.hasList && !isSwitching();
-  button.disabled = !session.hasList && !player.current.id;   // (nothing to play yet)
-  const playing = !audio.paused && isHeaderOfSong();
+  button.disabled = !session.hasList || isSwitching();
+  const playing = !button.disabled && !audio.paused && isHeaderOfSong();
   button.classList.toggle('is-playing', playing);
   const label = playing ? 'Pause' : 'Play';
   button.title = label;
