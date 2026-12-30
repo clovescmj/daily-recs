@@ -7,7 +7,7 @@ Paste these into the developer dashboard. Not shipped inside the extension packa
 **Name:** Daily Recs for Bandcamp
 
 **Summary (max 132 characters):**
-New music picked for you every day, from your own taste. Never shows what you already own on Bandcamp.
+New music every day, picked from what fans of your Bandcamp albums also own. Never shows what you already have.
 
 **Category:** Entertainment (or the closest music option available)
 
@@ -15,11 +15,11 @@ New music picked for you every day, from your own taste. Never shows what you al
 
 **Description:**
 
-> Daily Recs adds a "daily recs" tab to your own Bandcamp profile, where it picks up to 50 new songs for you every day, and more load in the background while you listen. It starts from the albums you own and have in your wishlist, follows what other fans of those albums also own, and shows only albums you don't have, from artists you don't have, that share a genre with your taste, with no repeats.
+> Daily Recs adds a "daily recs" tab to your own Bandcamp profile, where it picks up to 50 new songs for you every day, and more load in the background while you listen. It starts from the albums you own and have in your wishlist, follows what other fans of those albums also own, and shows only albums you don't have, from artists you don't have, that share a genre with your taste.
 >
 > • Best matches: the albums that the most fans of your albums also own.
-> • Tags: albums with the genres you pick.
 > • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
+> • Tags: albums in the genres you pick. The list stays until you refresh it, so you can come back to it on another day.
 > • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
 > • Backup & export: save everything to a file and import it in another browser. Importing only adds what is missing and never overwrites what you have. You can also export your Liked Songs as a CSV file.
@@ -35,7 +35,7 @@ New music picked for you every day, from your own taste. Never shows what you al
 ## Graphics (you need to make these with the extension running)
 - Icon 128×128: already in the package (`icons/icon-128.png`).
 - Screenshots, 1280×800 (at least 1, up to 5). Done, in this order. Each one has the logo and a headline on the dark background; the first shows the page in a browser frame, the others show the feature alone. Made from a real profile (`store/images/source-profile-1280x800.png`) by `node tools/store-shots/build.mjs` (local, not in git):
-  1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, from your own taste").
+  1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, from what fans of your albums also own").
   2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me and Tags ("Three ways to dig").
   3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its Backup & export link ("Keep the songs you love").
   4. `store/images/screenshot-4-queue-1280x800.png`: the recommendations queue ("Always know what's next").

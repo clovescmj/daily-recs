@@ -1,14 +1,14 @@
 // Draws the page from the stored state and the run status.
-import { hiddenIn, tagListKey, todayKey } from '../../lib/state.js';
+import { hiddenIn, listFor as listOf } from '../../lib/state.js';
 import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
 import { cardHtml, findCard, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
 import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
-import { emit, maintainRadio, markPlaying } from './player.js';
+import { emit, maintainRadio, markPlaying, noteListOpened } from './player.js';
 import { fillMissingSongs } from './songs.js';
 import { session } from './session.js';
 import { renderStatus } from './status-line.js';
-import { renderViewSwitch } from './views.js';
+import { renderHeading, renderViewSwitch } from './views.js';
 import { flushWishlistQueue } from './wishlist-actions.js';
 
 let renderedKey = '';   // signature of the album list currently in the grid
@@ -52,13 +52,10 @@ function collectionNote(state, list) {
   return { message: `None of your albums has ${genres}${scanning ? ' yet' : ''}`, aside: scanning ? `${formatNumber(scanned)} of ${formatNumber(total)} scanned` : '' };
 }
 
-const isFromToday = (list) => Boolean(list && list.date === todayKey());
-
-/** Today's list for a view ('best', 'surprise', or 'tags' with its genres), or null when it hasn't been built. */
-export function listFor(state, view, keys = [], { anyDay = false } = {}) {
-  if (!state) return null;
-  const list = view === 'surprise' ? state.surprise : view === 'tags' ? (state.tagLists || {})[tagListKey(keys)] : state.today;
-  return list && (anyDay || isFromToday(list)) ? list : null;
+/** The list for a view ('best' or 'surprise' of today, or 'tags' with its genres, of any day), or null when it hasn't been built. */
+function listFor(state, view, keys = [], { anyDay = false } = {}) {
+  if (anyDay && state && view !== 'tags') return (view === 'surprise' ? state.surprise : state.today) || null;
+  return listOf(state, view, keys);
 }
 
 /** The list on screen. */
@@ -129,7 +126,7 @@ function renderGrid(state, status) {
   if (!ids.length) {
     // a genre list with a discover section: the section says what was not found, the other one still shows
     if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
-    else setEmpty('Nothing new for now. Come back tomorrow.');
+    else setEmpty(list.tags ? 'Nothing left in this list. Refresh it to look for more.' : 'Nothing new for now. Come back tomorrow.');
     return;
   }
 
@@ -137,11 +134,21 @@ function renderGrid(state, status) {
   markPlaying();
 }
 
+/** The heading follows the list on the page; before there is one, the list that was asked for. */
+function paintHeading(state, status) {
+  const list = currentList(state);
+  const asked = session.pending || { view: session.view, keys: session.tagKeys };
+  const shown = !list ? asked : list.tags ? { view: 'tags', keys: list.tags } : { view: list === state.surprise ? 'surprise' : 'best', keys: [] };
+  renderHeading(state, shown, { canRefresh: Boolean(list && list.tags), busy: Boolean(status.running || session.pending || session.refreshing) });
+}
+
 export function render(state, status) {
   session.state = state;
   renderViewSwitch(state, status);
   renderStatus(status);
   renderGrid(state, status);
+  noteListOpened();
+  paintHeading(state, status);
   $('play-all').hidden = !session.hasList;
   emit(true);
   maintainRadio();

@@ -29,6 +29,7 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .play-all .play-all-pause, .play-all.is-playing .play-all-play { display: none; }
 .play-all.is-playing .play-all-pause { display: block; }
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
+.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-space-2xs) var(--dr-space-m); }
 .page-subtitle { margin: 0; font-size: var(--dr-font-m); line-height: var(--dr-line-m); color: var(--dr-text-muted); }
 .page-actions { display: flex; }
 /* The buttons sit in the middle between the line under the tabs and the line that ends the header (they were 10px lower: 37px from the one and 17px from the other).
@@ -46,12 +47,13 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .button:focus-visible, .view-button:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
 .icon-fill { width: var(--dr-icon-size-button); height: var(--dr-icon-size-button); fill: currentColor; display: block; flex: none; } /* the list buttons: an icon inside a button */
 
-/* ── The lists of the day: a toggle that works like radio buttons (Tags with its genre picker, Best matches, Surprise me) ── */
-.view-switch { display: flex; }
-.view-switch > * + *, .view-switch > .tags-picker + .view-button { margin-left: -1px; }
-.view-button { border-radius: 0; } /* a segment of the toggle: only its two ends are rounded */
-.tags-picker .view-button { border-radius: var(--dr-radius) 0 0 var(--dr-radius); }
-.view-switch > .view-button:last-child { border-radius: 0 var(--dr-radius) var(--dr-radius) 0; }
+/* ── The lists: a toggle that works like radio buttons, in two groups: the recommendations of the day (Best matches, Surprise me) and the searches (Tags, with its genre picker) ── */
+.view-switch { display: flex; gap: var(--dr-space-s); }
+.view-group { display: flex; }
+.view-group > * + * { margin-left: -1px; }
+.view-group > .view-button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; } /* a segment of a group: only the two ends are rounded */
+.view-group > .view-button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+@media (max-width: 520px) { .view-switch { flex-direction: column; } .landing-options { align-items: center; } } /* one row for each group */
 .view-button.is-active, .view-button.is-active:hover:not(:disabled) { background: var(--dr-gray-700); border-color: var(--dr-gray-700); color: var(--dr-white); position: relative; z-index: 1; } /* stays dark on hover */
 .view-button:disabled { opacity: .6; cursor: default; }
 .view-button .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
@@ -100,6 +102,7 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .more-status { display: flex; align-items: center; justify-content: center; gap: var(--dr-space-s); margin: var(--dr-space-xl) 0 var(--dr-space-s); color: var(--dr-text); font-size: var(--dr-font-m); }
 .more-status[hidden] { display: none; }
 .more-status.is-end { flex-direction: column; gap: var(--dr-space-2xs); }
+.more-status .dr-select { margin-top: var(--dr-space-s); }
 .more-status-sub { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 .more-status-check { display: inline-flex; width: 18px; height: 18px; color: var(--dr-success); }
 .more-status-check svg { width: 100%; height: 100%; fill: currentColor; }

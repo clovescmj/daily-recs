@@ -4,7 +4,10 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.8.0
-- The albums that already played (ten seconds or more, or a shorter song to its end) have a softer cover with "Played" in its top left corner, in every list of the day and also after a reload. The cover comes back when you point at it.
+- Tags lists are kept: the same list, in the same order, on any day, with what played marked. Play goes on from where the list stopped, and a list opened again reads nothing from Bandcamp until 20 or fewer songs are left. The ten lists opened last are kept. Best matches and Surprise me are still made anew each day.
+- New "Refresh list" button on Tags lists: a new search in the same genres, only with what you have not played, skipped or hidden. The current list stays on the page until the new one is ready, and stays for good when there is nothing new.
+- The list buttons are in two groups, the recommendations of the day and Tags, and the title says which list is on the page. The descriptions of the lists and of the extension were rewritten.
+- The albums that already played (ten seconds or more, or a shorter song to its end) have a softer cover with "Played" in its top left corner, in every list and also after a reload. The cover comes back when you point at it.
 - A song skipped before two seconds now keeps out the artist too, not only the album: it is the clearest "no" of all, and it counted for less than listening. Albums skipped before this version keep out only themselves.
 - Fixed: owning, playing or hiding an album of a label kept out everything else on the label's page. Now it keeps out the artist of that album only. Albums played or hidden before this version still keep out the whole page.
 - Fixed: compilations ("Various Artists") were dropped from every list. They are now recommended like any other album, and one that you play or hide keeps out only itself.

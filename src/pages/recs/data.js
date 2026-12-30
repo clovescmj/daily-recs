@@ -37,7 +37,8 @@ export async function pickedToday() {
   const picked = (await chrome.storage.local.get(PICKED_KEY))[PICKED_KEY];
   return picked && picked.date === todayKey() ? { view: picked.view, tags: picked.tags || [] } : null;
 }
-export const savePicked = (view, tags = []) => chrome.storage.local.set({ [PICKED_KEY]: { date: todayKey(), view, tags } });
+/** `reopened`: a Tags list made on another day, which is not a "new list" for the tab. */
+export const savePicked = (view, tags = [], { reopened = false } = {}) => chrome.storage.local.set({ [PICKED_KEY]: { date: todayKey(), view, tags, ...(reopened ? { played: true } : {}) } });
 
 /** A song of the list on screen played: the tag "new list" of the tab has done its job (it is on until the list of the day is played). */
 export async function markPickedPlayed() {

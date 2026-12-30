@@ -1,8 +1,8 @@
 # Daily Recs for Bandcamp
 
-New music picked for you every day, from your own taste.
+New music every day, picked from what fans of your Bandcamp albums also own.
 
-A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a fresh list of albums picked from what you own and what you've saved, never repeating and never showing what you already have.
+A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a new list of albums each day, starting from what you own and what you've saved, and never showing what you already have. You can also search by genre, and keep the list for as long as you like.
 
 ## Install
 From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafhlnelkmbhcjbafoimgnako), or by hand from a file. Step by step, for someone who is not a developer: [INSTALL.md](INSTALL.md). By hand, in short:
@@ -17,11 +17,11 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 - When everything those albums point at has been heard, it looks one step further (what the albums close to your taste recommend). Only a list still under 20 albums gets albums of Bandcamp's discover page, in the genres of your collection, up to 20: best sellers whose own page passes the same genre rule.
 - Shows only what's new to you: nothing you own, nothing repeated (an album you played or skipped does not come back, nor does it enter another list that day; one that was only shown may complete another list, after the new ones). An album only gets in if at least two of its genres, or half of them, are yours, the genres take turns (the ones most of your albums carry lead, by the square root of their size, without crowding out the rest), and albums of the same genre are not played one after the other. A list can be shorter than 50 when few albums fit.
 - The **heart** adds the song of a card to your Bandcamp wishlist and to Liked Songs, the **+** saves it to Liked Songs only (kept in your browser, with a backup and a CSV export), and the **⊘** hides an album at once: that album, its artist and the albums Bandcamp pairs with it stop coming.
-- **Tags:** albums with the genres you choose; type any tag. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
 - **Best matches:** the albums that the most fans of your albums also own.
 - **Surprise me:** albums from deeper in the same ranking, further from what you own but still in your genres.
-- A player bar in Bandcamp's style (queue, Liked Songs, media keys). Each card is one song: the player plays it and then the next card, in the order of the page; a song played from Liked Songs goes on with the Liked Songs. 50 more albums are asked for in the background when a list loads and again when 20 or fewer are left (up to 300 a day). While your first list is built, a random song from your collection can play.
-- A tab left open past midnight shows a notice at the bottom to get the new day's list; a small dot on the toolbar icon says that a version with news was installed.
+- **Tags:** albums in the genres you choose; type any tag. The list stays the same on any day, with what you played marked and play going on from where you stopped. **Refresh list** searches again, for albums you haven't played. The ten lists you opened last are kept. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
+- A player bar in Bandcamp's style (queue, Liked Songs, media keys). Each card is one song: the player plays it and then the next card, in the order of the page; a song played from Liked Songs goes on with the Liked Songs. 50 more albums are asked for in the background when a list loads and again when 20 or fewer are left (up to 300 in a list). While your first list is built, a random song from your collection can play.
+- A tab left open past midnight with Best matches or Surprise me shows a notice at the bottom to get the new day's list; a small dot on the toolbar icon says that a version with news was installed.
 
 ## Project layout
 ```
@@ -37,7 +37,7 @@ src/
     recommender.js       refresh / feedback use cases (store + fetch injected)
     taste-sync.js        hidden albums + source scores <-> chrome.storage.sync (chunked, last-write-wins)
     taste-profile.js     genres of the user's albums and which ones are offered (genres.js: known genres, places.js: places that are never genres)
-    list-places.js       where playback is in each list of the day
+    list-places.js       where playback is in each list, and what played from it
     queue-rows.js        which rows the queue shows (the cards after the one that plays, or the Liked Songs after the song that plays)
     liked.js, liked-csv.js   the Liked Songs list, and its CSV export
     backup.js            the backup file: what goes in it, and how it is added to what is already there

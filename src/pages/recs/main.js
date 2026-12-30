@@ -6,10 +6,11 @@ import { loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorag
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, togglePlay } from './player.js';
 import { needsDiscover } from '../../lib/recommender.js';
-import { listFor, render } from './render.js';
+import { listFor, todayKey } from '../../lib/state.js';
+import { render } from './render.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
-import { initNewDay } from './new-day.js';
+import { initNewDay, startDay } from './new-day.js';
 import { typedLabels } from './tag-picker.js';
 import { showNewsIfNew } from './notices.js';
 import { noteUse } from './review.js';
@@ -21,6 +22,7 @@ import { dislikeAlbum, saveAlbumSong, setWish, undoDislike } from './wishlist-ac
 
 /** Switches to a list the moment the run that was asked for has produced it. */
 function resolvePending(state, status) {
+  if (session.refreshing && status.running) session.refreshing.sawRunning = true;
   const pending = session.pending;
   if (!pending) return;
   const outcome = pendingOutcome(pending, { hasList: Boolean(listFor(state, pending.view, pending.keys)), running: Boolean(status.running) });
@@ -40,11 +42,12 @@ async function refreshView() {
   refreshLanding();
 }
 
-/** The user picked a list: show it if it exists today, otherwise ask for it and switch when it is ready. */
+/** The user picked a list: show it if it exists (a Tags list, of any day), otherwise ask for it and switch when it is ready. */
 async function chooseView(view, keys = []) {
-  await savePicked(view, keys);   // reopening the tab today brings this list back
+  startDay();
   const state = await loadState();
   const list = listFor(state, view, keys);
+  await savePicked(view, keys, { reopened: Boolean(list) && list.date !== todayKey() });   // reopening the tab today brings this list back
   if (list) {
     session.view = view;
     session.tagKeys = keys;
@@ -55,6 +58,22 @@ async function chooseView(view, keys = []) {
   session.pending = { view, keys, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
   await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
+}
+
+/** "Refresh list": a new search for the Tags list on screen, which stays (and plays on) until the new one takes its place. */
+async function refreshList() {
+  if (session.refreshing || session.pending || session.view !== 'tags') return;
+  const keys = session.tagKeys;
+  session.refreshing = { view: 'tags', keys, sawRunning: false };
+  try {
+    await refreshView();   // the box and the button say at once that it started
+    const reply = await tell({ type: MSG.REFRESH, mode: 'tags', tags: keys, labels: typedLabels(keys), force: true });
+    const status = await loadStatus();
+    if (reply && status && status.nothingNew) toast('Nothing new right now.');
+  } finally {
+    session.refreshing = null;
+    await refreshView();
+  }
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
@@ -118,6 +137,7 @@ async function init() {
   initViewSwitch(chooseView);
   initLanding(startFromLanding);
   initNewDay(chooseView);
+  document.addEventListener('click', (event) => { if (event.target.closest('[data-refresh-list]')) refreshList(); });
   $('play-all').addEventListener('click', () => togglePlay());
   $('album-grid').addEventListener('click', onGridClick);
   $('discover-grid').addEventListener('click', onGridClick);

@@ -150,6 +150,7 @@
       case 'notice':
         if (message.kind === 'reload') showReloadNotice();
         else if (message.kind === 'newday') showNewDayNotice();
+        else if (message.kind === 'newday-over') DRNotice.hide('newday');
         else if (message.kind === 'review') showReviewNotice();
         else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
         break;
@@ -234,7 +235,7 @@
     const frame = document.createElement('iframe');
     frame.id = 'dr-frame';
     frame.allow = 'autoplay';
-    frame.title = "Daily Recs: today's recommendations";
+    frame.title = 'Daily Recs: your recommendations';
     frame.scrolling = 'no';
     frame.src = chrome.runtime.getURL('src/pages/recs/recs.html');
     const anchor = document.querySelector('.grid-tabs-anchor') || tabsContainer.parentElement;

@@ -1,6 +1,6 @@
 // A tab left open past midnight: it keeps the list it has, and a notice at the bottom of the Bandcamp page says that a new day started. The user decides when to
-// get the new recommendations; the same list (Best matches, Surprise me or the same genres) is then asked for today.
-import { msUntilTomorrow, todayKey } from '../../lib/state.js';
+// get the new recommendations; the same list (Best matches or Surprise me) is then asked for today. A Tags list is not of a day: nothing changes on it.
+import { listFor, msUntilTomorrow, todayKey } from '../../lib/state.js';
 import { postToHost } from './host-bridge.js';
 import { session } from './session.js';
 
@@ -12,12 +12,21 @@ let getNewRecs = () => {};
 /** The button of the notice was pressed (the notice lives in the Bandcamp page and sends it as a command). */
 export const newDayAccepted = () => getNewRecs();
 
+/** The user chose a list: it is one of today, whatever day the page was opened on, and the notice has nothing more to offer. */
+export function startDay() {
+  session.loadedDay = todayKey();
+  if (!session.newDay) return;
+  session.newDay = false;
+  postToHost({ dr: 'notice', kind: 'newday-over' });
+}
+
 export function initNewDay(showNewList) {
   session.loadedDay = todayKey();
 
   const check = () => {
     if (todayKey() === session.loadedDay) return;
     if (session.landing) { session.loadedDay = todayKey(); return; }   // the opening screen is the start of the day anyway
+    if (!session.pending && session.view === 'tags' && listFor(session.state, 'tags', session.tagKeys)) { session.loadedDay = todayKey(); return; }
     if (session.newDay) return;
     session.newDay = true;
     postToHost({ dr: 'notice', kind: 'newday' });
@@ -25,8 +34,6 @@ export function initNewDay(showNewList) {
 
   getNewRecs = () => {
     if (!session.newDay) return;
-    session.newDay = false;
-    session.loadedDay = todayKey();
     showNewList(session.view, session.tagKeys);
   };
 

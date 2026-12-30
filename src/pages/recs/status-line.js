@@ -120,7 +120,7 @@ export function renderStatus(status) {
   box.classList.remove('is-loading');
   if (!(status.error === 'rate_limited' && status.retryAt)) clearInterval(countdownTimer);
   // A list was asked for but the worker has not started it yet (it may be busy with something queued before): the box shows at once.
-  const pending = session.pending;
+  const pending = session.pending || session.refreshing;
   const starting = Boolean(pending && !pending.sawRunning && !status.running && status.error !== 'rate_limited');
   if (status.running || starting) {
     // On the opening screen the day's list is built in the background: nothing to show until the user picks something.

@@ -6,9 +6,9 @@ import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 import { VIEW_HELP } from './views.js';
 
 const OPTIONS = [
-  { id: 'landing-tags-option', view: 'tags', icon: TAGS_ICON, text: 'Tags' },
   { id: 'landing-best-option', view: 'best', icon: TARGET_ARROW_ICON, text: 'Best matches' },
   { id: 'landing-surprise-option', view: 'surprise', icon: SPARKLES_ICON, text: 'Surprise me' },
+  { id: 'landing-tags-option', view: 'tags', icon: TAGS_ICON, text: 'Tags' },
 ];
 
 // The pop-up of "Tags" works exactly like the one on the list: the button opens a drop-down with the genres.

@@ -14,18 +14,25 @@
     <div class="page-heading">
       <button type="button" id="play-all" class="play-all" aria-label="Play" title="Play" hidden><svg class="play-all-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="play-all-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg></button>
       <div>
-        <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
-        <p class="page-subtitle">New music Daily Recs picks for you every day, from your own taste.</p>
+        <div class="title-row">
+          <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
+          <button type="button" id="refresh-list" class="dr-select" data-refresh-list title="Search again, for albums you haven't played" hidden>Refresh list</button>
+        </div>
+        <p class="page-subtitle" id="page-subtitle"></p>
       </div>
     </div>
     <div class="page-actions">
       <div class="view-switch" role="group" aria-label="Choose a list">
-        <div class="tags-picker">
-          <button type="button" id="view-tags" class="dr-select view-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
-          <div id="tags-menu" class="dr-menu tags-menu" hidden></div>
+        <div class="view-group">
+          <button type="button" id="view-best" class="dr-select view-button"></button>
+          <button type="button" id="view-surprise" class="dr-select view-button"></button>
         </div>
-        <button type="button" id="view-best" class="dr-select view-button"></button>
-        <button type="button" id="view-surprise" class="dr-select view-button"></button>
+        <div class="view-group">
+          <div class="tags-picker">
+            <button type="button" id="view-tags" class="dr-select view-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
+            <div id="tags-menu" class="dr-menu tags-menu" hidden></div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -33,12 +40,16 @@
     <h2 class="landing-title">What do you want to hear today?</h2>
     <p class="landing-subtitle">Pick one to start.</p>
     <div class="view-switch landing-options" role="radiogroup" aria-label="What do you want to hear today?">
-      <div class="tags-picker">
-        <button type="button" id="landing-tags-option" class="dr-select view-button" role="radio" aria-checked="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
-        <div id="landing-tags" class="dr-menu tags-menu" hidden></div>
+      <div class="view-group">
+        <button type="button" id="landing-best-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="best"></button>
+        <button type="button" id="landing-surprise-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="surprise"></button>
       </div>
-      <button type="button" id="landing-best-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="best"></button>
-      <button type="button" id="landing-surprise-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="surprise"></button>
+      <div class="view-group">
+        <div class="tags-picker">
+          <button type="button" id="landing-tags-option" class="dr-select view-button" role="radio" aria-checked="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
+          <div id="landing-tags" class="dr-menu tags-menu" hidden></div>
+        </div>
+      </div>
     </div>
     <p id="landing-hint" class="landing-hint"></p>
     <button type="button" id="landing-go" class="button button--large">Start digging</button>
