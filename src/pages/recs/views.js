@@ -107,13 +107,22 @@ function closeMenus() {
   markButton();
 }
 
+let tagsOpenedFor = null;   // the list the ticks of the Tags menu were made on
+/** The menu starts from the tags of the list on the page. Ticks made and not searched for yet are still there when it opens again on the same list. */
+function openTags() {
+  const keys = session.view === 'tags' ? session.tagKeys : [];
+  const name = keys.join('+');
+  if (tagsOpenedFor === name && picker.getSelected().length) picker.open(); else picker.setSelected(keys);
+  tagsOpenedFor = name;
+}
+
 /** The button was pressed: its menu opens (the other one closes), or closes when it was open. */
 function toggleMenu(button) {
   const menu = $(MENUS[button]);
   const opens = menu.hidden;
   closeMenus();
   if (!opens) return;
-  if (button === 'view-tags') picker.setSelected(session.view === 'tags' ? session.tagKeys : []); else artists.clear();
+  if (button === 'view-tags') openTags(); else artists.clear();
   document.body.style.minHeight = `${MENU_ROOM_PX}px`;
   menu.hidden = false;
   alignDropdown(menu);

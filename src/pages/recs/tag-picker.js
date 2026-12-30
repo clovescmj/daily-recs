@@ -31,16 +31,17 @@ export const labelOf = (state, key) => {
 
 /**
  * Fills `root` with the picker. `withButton`: add a "Find music" button (calls `onGo(keys)`); `onChange(keys)` runs whenever
- * the ticked genres change. Returns { render, getSelected, setSelected, focus }.
+ * the ticked genres change. Returns { render, open, getSelected, setSelected, focus }: `open` is for when the menu shows, `render` for when what is known changes.
  */
 export function createTagPicker(root, { withButton = false, onGo = () => {}, onChange = () => {} } = {}) {
-  // Top to bottom: the field, "+ Add" (when something new was typed), the tags typed by the user, and the "My tags" block (its heading and the genres
+  // Top to bottom: the field, "+ Add" (when something new was typed), the ticked tags, and the "My tags" block (its heading and the genres
   // found in their albums). Only that last block scrolls.
   root.innerHTML = `<input class="dr-field" type="search" placeholder="Add a tag to your search…" aria-label="Add a tag to your search" autocomplete="off">
     <div class="tags-add"></div>
     <ul class="tags-typed"></ul><div class="tags-mine"><div class="dr-menu-head"></div><ul class="tags-list"></ul></div>${withButton ? '<div class="tags-foot"><button type="button" class="dr-button dr-button--primary tags-go">Find music</button><p class="tags-note">This will refresh your list with a new search.</p></div>' : ''}`;
   const $in = (selector) => root.querySelector(selector);
   let selected = new Set();
+  let onTop = [];   // the ticked tags above "My tags". Set when the menu opens and when something is typed or added, never on a tick: no row moves under the pointer
 
   const update = () => {
     const go = $in('.tags-go');
@@ -64,9 +65,11 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
     const typedKey = typedTagKey(typed);
     const known = state ? selectableTags(state) : [];
     const knownKeys = new Set(known.map((tag) => tag.key));
-    // Ticked tags that are not in the list of the user's own genres were typed: they sit above "My tags" (a tag that is in the list stays there).
-    const typedRows = [...selected].filter((key) => !knownKeys.has(key)).map((key) => ({ key, label: labelOf(state, key), count: null }));
+    // The ticked ones are above "My tags", and not in it too. One of them that is unticked stays there, to be ticked again, until the next time.
+    const counts = new Map(known.map((tag) => [tag.key, tag.count]));
+    const typedRows = onTop.map((key) => ({ key, label: labelOf(state, key), count: counts.get(key) || null }));
     const rows = known
+      .filter((tag) => !onTop.includes(tag.key))
       .filter((tag) => !typed || tag.key.includes(typedKey) || tag.label.toLowerCase().includes(typed.toLowerCase()))
       .slice(0, MAX_LISTED_TAGS)
       .map((tag) => ({ key: tag.key, label: tag.label, count: tag.count }));
@@ -86,37 +89,39 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
     update();
   }
 
+  const raise = () => { onTop = [...selected]; render(); };
   const add = (key, label) => { selected.add(key); customLabels.set(key, label); };
 
-  $in('.dr-field').addEventListener('input', render);
+  $in('.dr-field').addEventListener('input', raise);
   $in('.dr-field').addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     // Enter takes the "+ Add" row when there is one, otherwise the first genre of the list that is not ticked yet
     const first = $in('.tags-add-button') || $in('.tags-list input[type=checkbox]:not(:checked)');
-    if (first && selected.size < MAX_PICKED_TAGS) { add(first.value || first.dataset.key, first.dataset.label); $in('.dr-field').value = ''; render(); }
+    if (first && selected.size < MAX_PICKED_TAGS) { add(first.value || first.dataset.key, first.dataset.label); $in('.dr-field').value = ''; raise(); }
   });
   $in('.tags-add').addEventListener('click', (event) => {
     const addButton = event.target.closest('.tags-add-button');
     if (!addButton || selected.size >= MAX_PICKED_TAGS) return;
     add(addButton.dataset.key, addButton.dataset.label);
     $in('.dr-field').value = '';
-    render();
+    raise();
   });
   root.addEventListener('change', (event) => {
     const box = event.target.closest('input[type=checkbox]');
     if (!box) return;
     if (box.checked && selected.size >= MAX_PICKED_TAGS) { box.checked = false; return; }
     if (box.checked) add(box.value, box.dataset.label); else selected.delete(box.value);
-    if (!box.checked && box.closest('.tags-typed')) render(); else update();   // (an unticked typed tag leaves the top group)
+    update();
   });
   const go = $in('.tags-go');
   if (go) go.addEventListener('click', () => { if (selected.size) onGo([...selected].sort()); });
 
   return {
     render,
+    open() { $in('.dr-field').value = ''; raise(); $in('.tags-mine').scrollTop = 0; },
     getSelected: () => [...selected].sort(),
-    setSelected(keys) { selected = new Set(keys); $in('.dr-field').value = ''; render(); },
+    setSelected(keys) { selected = new Set(keys); this.open(); },
     focus: () => $in('.dr-field').focus({ preventScroll: true }), // (the menu opens under the button that was pressed: the page stays where it is)
   };
 }

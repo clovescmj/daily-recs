@@ -64,7 +64,7 @@ function toggleMenu(view) {
   const opens = menu.hidden;
   closeMenus();
   if (!opens) return;
-  if (view === 'tags') picker.render(); else artists.clear();
+  if (view === 'tags') picker.open(); else artists.clear();
   menu.hidden = false;
   alignDropdown(menu);
   $(`landing-${view}-option`).setAttribute('aria-expanded', 'true');
