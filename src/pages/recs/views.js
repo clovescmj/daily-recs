@@ -53,7 +53,6 @@ export function renderViewSwitch(state) {
     const el = $(id);
     const html = `${icon}<span>${esc(text)}</span>${extra}`;
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-    el.classList.toggle('is-active', chosen === view);
     el.setAttribute('aria-pressed', String(chosen === view));
     el.title = VIEW_HELP[view];
   };
@@ -61,9 +60,16 @@ export function renderViewSwitch(state) {
   button('view-surprise', 'surprise', SPARKLES_ICON, 'Surprise me');
   button('view-artist', 'artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
   button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
+  markButton();
 }
 
 const MENUS = { 'view-tags': 'tags-menu', 'view-artist': 'artist-menu' };   // button -> its menu
+
+/** The dark button: the one whose menu is open, as on the opening screen, or else the one of the list on the page. */
+function markButton() {
+  const open = Object.keys(MENUS).find((button) => !$(MENUS[button]).hidden);
+  for (const view of ['best', 'surprise', 'artist', 'tags']) $(`view-${view}`).classList.toggle('is-active', `view-${view}` === (open || `view-${session.view}`));
+}
 
 function closeMenus() {
   document.body.style.minHeight = '';
@@ -71,6 +77,7 @@ function closeMenus() {
     $(menu).hidden = true;
     $(button).setAttribute('aria-expanded', 'false');
   }
+  markButton();
 }
 
 /** The button was pressed: its menu opens (the other one closes), or closes when it was open. */
@@ -84,6 +91,7 @@ function toggleMenu(button) {
   menu.hidden = false;
   alignDropdown(menu);
   $(button).setAttribute('aria-expanded', 'true');
+  markButton();
   (button === 'view-tags' ? picker : artists).focus();
 }
 
@@ -98,7 +106,7 @@ const otherArtists = () => artistsOfToday(session.state).filter(({ id }) => sess
 
 /** Wires the switch. `onChoose(view, keys, artist)` is called when the user picks a list. */
 export function initViewSwitch(onChoose) {
-  const choose = (...choice) => { closeMenus(); onChoose(...choice); };
+  const choose = (...choice) => { onChoose(...choice); closeMenus(); };   // (in this order: the button of the old list is not marked again in between)
   picker = createTagPicker($('tags-menu'), { withButton: true, onGo: (keys) => choose('tags', keys) });
   artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist),
     { recent: otherArtists, onDetails: (artist) => tell({ type: MSG.REFRESH, mode: 'artist', artist }) });   // (their list exists: it only keeps the details)
