@@ -1,7 +1,7 @@
 // Message protocol between the extension's pages / content script and the service worker.
 // Every message is validated and normalised here before it is acted upon (the sender is checked in the service worker).
 import { readBackup } from './backup.js';
-import { isTagKey, toNumericId } from './bandcamp.js';
+import { cleanArtist, isTagKey, toNumericId } from './bandcamp.js';
 import { LISTEN_KINDS, cleanSource } from './listening.js';
 
 export const MSG = Object.freeze({
@@ -12,7 +12,7 @@ export const MSG = Object.freeze({
   WISHLIST_DONE: 'wishlist-done',
   MARK_PLAYED: 'mark-played',        // a song of this album played, or was skipped at once (the album and its artist are kept out of the next days' lists)
   EXTEND_LIST: 'extend-list',        // more albums at the end of a list: one when the user hides one, 50 at a time for the radio
-  MORE_DISCOVER: 'more-discover',    // "Load more albums" under the discovery section of a genre list
+  MORE_DISCOVER: 'more-discover',    // "Load more albums" under the last section of a genre list, or of an artist's
   COLOR_SCHEME: 'color-scheme',      // { dark } reported by a page, to pick the toolbar icon that suits the theme
   OPEN_MAIN: 'open-main',            // open the daily recs tab (asks to sign in first when needed)
   OPEN_WHATS_NEW: 'open-whats-new',  // the profile tab asks to open the What's new page
@@ -44,28 +44,35 @@ function cleanLabels(labels, tags) {
   return clean;
 }
 
+/** The artist of a message about their list, as { artist: { id, name, url } }; nothing in the others. A list of an artist with a bad one is refused (see parseMessage). */
+function cleanArtistOf(raw) {
+  const artist = cleanArtist(raw.artist);
+  return artist ? { artist } : {};
+}
+
 /** Returns the normalised message, or null if it isn't a well-formed message of ours. */
 export function parseMessage(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = toNumericId(raw.id);
+  if ((raw.mode === 'artist' || raw.view === 'artist') && !cleanArtist(raw.artist)) return null;
   switch (raw.type) {
     case MSG.REFRESH:
     {
       const tags = cleanTags(raw.tags);
       const labels = cleanLabels(raw.labels, tags);
       return {
-        type: raw.type, force: raw.force === true, mode: ['surprise', 'tags'].includes(raw.mode) ? raw.mode : 'best',
-        tags, ...(Object.keys(labels).length ? { labels } : {}),
+        type: raw.type, force: raw.force === true, mode: ['surprise', 'tags', 'artist'].includes(raw.mode) ? raw.mode : 'best',
+        tags, ...cleanArtistOf(raw), ...(Object.keys(labels).length ? { labels } : {}),
       };
     }
     case MSG.EXTEND_LIST:
       return {
-        type: raw.type, view: ['surprise', 'tags'].includes(raw.view) ? raw.view : 'best',
+        type: raw.type, view: ['surprise', 'tags', 'artist'].includes(raw.view) ? raw.view : 'best',
         count: Number.isInteger(raw.count) && raw.count >= 1 && raw.count <= MAX_EXTEND_COUNT ? raw.count : 1,
-        tags: cleanTags(raw.tags),
+        tags: cleanTags(raw.tags), ...cleanArtistOf(raw),
       };
     case MSG.MORE_DISCOVER:
-      return { type: raw.type, tags: cleanTags(raw.tags) };
+      return { type: raw.type, tags: cleanTags(raw.tags), ...cleanArtistOf(raw) };
     case MSG.COLOR_SCHEME:
       return { type: raw.type, dark: raw.dark === true };
     case MSG.OPEN_MAIN:

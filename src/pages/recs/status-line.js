@@ -20,6 +20,7 @@ export function progressParts(status) {
   const albums = status.total ? `${formatNumber(status.done)} of ${formatNumber(status.total)} albums` : '';
   if (status.mode === 'tags' && status.phase === PHASE.SCANNING) return { title: `Finding your ${genres} albums`, detail: albums };
   if (status.mode === 'tags' && SAMPLING_PHASES.has(status.phase)) return { title: `Digging into ${genres}`, detail: albums };
+  const artist = (status.artist || {}).name || 'the artist';
   if (SAMPLING_PHASES.has(status.phase)) {
     if (status.bootstrap) return { title: 'Learning your taste', detail: 'First time only, takes a few minutes' };
     return { title: surprise ? 'Digging for surprises' : 'Sampling your collection', detail: albums };
@@ -30,6 +31,9 @@ export function progressParts(status) {
     case PHASE.TASTE: return { title: 'Checking tags', detail: albums };
     case PHASE.RANKING: return { title: 'Ranking candidates', detail: status.candidates ? `${formatNumber(status.candidates)} found` : '' };
     case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
+    case PHASE.ARTIST: return { title: `Reading ${artist}`, detail: '' };
+    case PHASE.RELATED: return { title: 'Finding related artists', detail: albums };
+    case PHASE.STYLE: return { title: 'Looking for more in this style', detail: '' };
     case PHASE.PICKING: return { title: `Picking ${DAILY_COUNT} for you`, detail: '' };
     default: return { title: 'Working', detail: '' };
   }
@@ -126,9 +130,10 @@ export function renderStatus(status) {
     // On the opening screen the day's list is built in the background: nothing to show until the user picks something.
     if (session.landing) { box.hidden = true; return; }
     const shown = starting
-      ? { mode: pending.view, phase: PHASE.SAMPLING, tagLabels: pending.keys.map((key) => tagName(session.state, key)) }
+      ? pending.artist ? { mode: 'artist', phase: PHASE.ARTIST, artist: pending.artist }
+        : { mode: pending.view, phase: PHASE.SAMPLING, tagLabels: pending.keys.map((key) => tagName(session.state, key)) }
       : status;
-    const determinate = (shown.phase === PHASE.SAMPLING || shown.phase === PHASE.TASTE) && shown.total;
+    const determinate = [PHASE.SAMPLING, PHASE.TASTE, PHASE.RELATED].includes(shown.phase) && shown.total;
     box.hidden = false;
     box.classList.add('is-loading');
     paintLoading(box, progressParts(shown), determinate ? shown : null);
@@ -143,6 +148,9 @@ export function renderStatus(status) {
     box.hidden = false;
     box.innerHTML = `<strong>No albums found for ${esc((status.tagLabels || []).join(' + ') || 'this tag')}.</strong>
       <p>${total ? `None of your albums has it (${formatNumber(scanned)} of ${formatNumber(total)} scanned so far) and Bandcamp has nothing under that name. Check the spelling or pick another tag.` : 'Check the spelling or pick another tag.'}</p>`;
+  } else if (status.error === 'no_related') {
+    box.hidden = false;
+    box.innerHTML = `<strong>No related artists found for ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;
   } else if (status.error === 'rate_limited') {
     box.hidden = false;
     box.innerHTML = `<strong>Bandcamp asked us to slow down.</strong><p id="retry-countdown">${status.retryAt ? '' : 'Try again in a few minutes.'}</p>`;

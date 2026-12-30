@@ -2,12 +2,13 @@
 import { reportBugUrl, supportUrl } from '../../lib/config.js';
 import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
-import { loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
+import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, keepPlayingList, togglePlay } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
+import { needsLook } from '../../lib/artist-list.js';
 import { needsDiscover } from '../../lib/recommender.js';
-import { listFor, todayKey } from '../../lib/state.js';
+import { isKeptView, listFor, todayKey } from '../../lib/state.js';
 import { render } from './render.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
@@ -33,6 +34,7 @@ function resolvePending(state, status) {
   // that genre) the status box says why, while the toggle still shows what the user asked for (not the list that was there before).
   session.view = pending.view;
   session.tagKeys = pending.keys;
+  session.artist = pending.artist || null;
   session.pending = null;
 }
 
@@ -46,34 +48,41 @@ async function refreshView({ progressOnly = false } = {}) {
   refreshLanding();
 }
 
-/** The user picked a list: show it if it exists (a Tags list, of any day), otherwise ask for it and switch when it is ready. */
-async function chooseView(view, keys = []) {
+const REOPENED_COUNT = 20;   // albums asked for when a list of an artist that had ended is opened on another day
+
+/** The message that asks for a list. */
+const refreshMessage = ({ view, keys, artist }, more = {}) => ({ type: MSG.REFRESH, mode: view, ...askedFor({ keys, artist }), labels: typedLabels(keys), ...more });
+
+/** The user picked a list: show it if it exists (a Tags or Artist list, of any day), otherwise ask for it and switch when it is ready. */
+async function chooseView(view, keys = [], artist = null) {
   startDay();
   const state = await loadState();
   const list = listFor(state, view, keys);
-  await savePicked(view, keys, { reopened: Boolean(list) && list.date !== todayKey() });   // reopening the tab today brings this list back
+  await savePicked(view, keys, { reopened: Boolean(list) && list.date !== todayKey(), artist });   // reopening the tab today brings this list back
   if (list) {
     session.view = view;
     session.tagKeys = keys;
+    session.artist = artist;
     await refreshView();
-    if (view === 'tags' && needsDiscover(list)) await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) }); // adds the discovery section the list lacks
+    if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
+    if (artist && needsLook(list, todayKey())) await tell({ type: MSG.EXTEND_LIST, view, artist, count: REOPENED_COUNT }); // what is new since the list ended, with the list already on the page
     return;
   }
-  session.pending = { view, keys, sawRunning: false };
+  session.pending = { view, keys, artist, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
   await keepPlayingList();
-  await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
+  await tell(refreshMessage({ view, keys, artist }));
 }
 
-/** "Refresh list": a new search for the Tags list on screen, which stays (and plays on) until the new one takes its place. */
+/** "Refresh list": a new search for the Tags or Artist list on screen, which stays (and plays on) until the new one takes its place. */
 async function refreshList() {
-  if (session.refreshed || session.pending || session.view !== 'tags') return;
-  const keys = session.tagKeys;
+  if (session.refreshed || session.pending || !isKeptView(session.view)) return;
+  const asked = { view: session.view, keys: session.tagKeys, artist: session.artist };
   session.refreshed = true;
-  session.refreshing = { view: 'tags', keys, sawRunning: false };
+  session.refreshing = { ...asked, sawRunning: false };
   try {
     await refreshView();   // the box and the button say at once that it started
-    const reply = await tell({ type: MSG.REFRESH, mode: 'tags', tags: keys, labels: typedLabels(keys), force: true });
+    const reply = await tell(refreshMessage(asked, { force: true }));
     const status = await loadStatus();
     if (reply && status && status.nothingNew) toast('Nothing new right now.');
   } finally {
@@ -83,11 +92,11 @@ async function refreshList() {
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
-async function startFromLanding(view, keys) {
-  session.pending = { view, keys, sawRunning: false };   // the toggle shows the choice right away, before the list is ready
+async function startFromLanding(view, keys, artist = null) {
+  session.pending = { view, keys, artist, sawRunning: false };   // the toggle shows the choice right away, before the list is ready
   await leaveLanding();
   await refreshView();   // a run that is already going on now shows its progress
-  await chooseView(view, keys);
+  await chooseView(view, keys, artist);
 }
 
 function onGridClick(event) {
@@ -115,7 +124,7 @@ async function loadMoreDiscover() {
   button.disabled = true;
   button.textContent = 'Loading…';
   try {
-    const reply = await send({ type: MSG.MORE_DISCOVER, tags: session.tagKeys });
+    const reply = await send({ type: MSG.MORE_DISCOVER, ...askedFor({ keys: session.tagKeys, artist: session.artist }) });
     if (!reply || !reply.ok || !(reply.ids || []).length) toast('No more albums found for now.');
   } catch {
     toast("Couldn't load more albums. Try again.");
@@ -156,12 +165,12 @@ async function init() {
   noteUse();
 
   const picked = await pickedToday();
-  if (picked) { session.view = picked.view; session.tagKeys = picked.tags; } // the first drawing is already the list of today's choice
+  if (picked) { session.view = picked.view; session.tagKeys = picked.tags; session.artist = picked.artist; } // the first drawing is already the list of today's choice
   setLandingVisible(!picked);   // once a day: the first time the tab is opened. Nothing is loaded until the user presses the button
   watchStorage(refreshView);
   await refreshView();
   document.documentElement.classList.remove('is-booting');
-  if (picked) await chooseView(picked.view, picked.tags);   // already chose today: show that list (build it if it's missing)
+  if (picked) await chooseView(picked.view, picked.tags, picked.artist);   // already chose today: show that list (build it if it's missing)
 }
 
 /**

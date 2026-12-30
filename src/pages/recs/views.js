@@ -1,22 +1,27 @@
-// The switch between the lists (Best matches, Surprise me, Tags), the genre picker behind "Tags", and the heading that says which list is on the page.
+// The switch between the lists (Best matches, Surprise me, Tags, Artist), the pickers behind the last two, and the heading that says which list is on the page.
 import { listTitle } from '../../lib/list-places.js';
+import { isKeptView } from '../../lib/state.js';
+import { createArtistPicker } from './artist-picker.js';
 import { $, alignDropdown, esc } from './dom.js';
-import { CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
+import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
 import { syncRefreshButtons } from './refresh-button.js';
 import { session } from './session.js';
 import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
 export const VIEW_HELP = {
   tags: 'Albums in the genres you choose.',
+  artist: 'Albums by artists related to the one you choose.',
   best: 'Albums that fans of your collection also own. New every day.',
   surprise: 'Less obvious albums, still in your genres. New every day.',
 };
 const TODAYS_TITLE = "Today's recommendations for you";
 
-/** The heading of the page: what the list on it is, and "Refresh list" for a Tags list. `shown`: { view, keys }. */
+/** What the title of a list is made of: the names of its genres, or of its artist. `shown`: { view, keys, artist }. */
+export const titleLabels = (state, { view, keys = [], artist }) => (view === 'artist' ? [artist && artist.name] : keys.map((key) => labelOf(state, key)));
+
+/** The heading of the page: what the list on it is, and "Refresh list" for a Tags or Artist list. `shown`: { view, keys, artist }. */
 export function renderHeading(state, shown, { canRefresh, busy }) {
-  const isTags = shown.view === 'tags';
-  const title = isTags ? listTitle({ view: 'tags', labels: shown.keys.map((key) => labelOf(state, key)) }) : TODAYS_TITLE;
+  const title = isKeptView(shown.view) ? listTitle({ view: shown.view, labels: titleLabels(state, shown) }) : TODAYS_TITLE;
   $('page-title').textContent = title;
   $('album-grid').setAttribute('aria-label', title);
   $('refresh-list').hidden = !canRefresh;
@@ -26,9 +31,10 @@ export function renderHeading(state, shown, { canRefresh, busy }) {
 // This page lives in an iframe as tall as its content: while the menu is open the page is kept tall enough to show all of it.
 const MENU_ROOM_PX = 540;
 let picker = null;
+let artists = null;
 
 /** What the toggle shows as chosen: the list being built (if the user just asked for one), otherwise the list on screen. */
-const shownChoice = () => (session.pending ? { view: session.pending.view, keys: session.pending.keys } : { view: session.view, keys: session.tagKeys });
+const shownChoice = () => session.pending || { view: session.view, keys: session.tagKeys, artist: session.artist };
 
 function tagsButtonText(state) {
   const { view, keys } = shownChoice();
@@ -37,7 +43,12 @@ function tagsButtonText(state) {
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} +${labels.length - 2}` : labels.join(', ');
 }
 
-/** Draws the three buttons: which one is active, and that they rest while a list is being built. */
+function artistButtonText() {
+  const { view, artist } = shownChoice();
+  return view === 'artist' && artist ? artist.name : 'Artist';
+}
+
+/** Draws the four buttons: which one is active, and that they rest while a list is being built. */
 export function renderViewSwitch(state, status) {
   const busy = Boolean(status.running);
   const chosen = shownChoice().view;
@@ -53,30 +64,45 @@ export function renderViewSwitch(state, status) {
   button('view-best', 'best', TARGET_ARROW_ICON, 'Best matches');
   button('view-surprise', 'surprise', SPARKLES_ICON, 'Surprise me');
   button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
-  if (busy) closeTagsMenu();
+  button('view-artist', 'artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
+  if (busy) closeMenus();
 }
 
-function closeTagsMenu() {
+const MENUS = { 'view-tags': 'tags-menu', 'view-artist': 'artist-menu' };   // button -> its menu
+
+function closeMenus() {
   document.body.style.minHeight = '';
-  $('tags-menu').hidden = true;
-  $('view-tags').setAttribute('aria-expanded', 'false');
+  for (const [button, menu] of Object.entries(MENUS)) {
+    $(menu).hidden = true;
+    $(button).setAttribute('aria-expanded', 'false');
+  }
 }
 
-function openTagsMenu() {
-  picker.setSelected(session.view === 'tags' ? session.tagKeys : []);
+/** The button was pressed: its menu opens (the other one closes), or closes when it was open. */
+function toggleMenu(button) {
+  const menu = $(MENUS[button]);
+  const opens = menu.hidden;
+  closeMenus();
+  if (!opens) return;
+  if (button === 'view-tags') picker.setSelected(session.view === 'tags' ? session.tagKeys : []); else artists.clear();
   document.body.style.minHeight = `${MENU_ROOM_PX}px`;
-  $('tags-menu').hidden = false;
-  alignDropdown($('tags-menu'));
-  $('view-tags').setAttribute('aria-expanded', 'true');
-  picker.focus();
+  menu.hidden = false;
+  alignDropdown(menu);
+  $(button).setAttribute('aria-expanded', 'true');
+  (button === 'view-tags' ? picker : artists).focus();
 }
 
-/** Wires the switch. `onChoose(view, keys)` is called when the user picks a list. */
+/** Wires the switch. `onChoose(view, keys, artist)` is called when the user picks a list. */
 export function initViewSwitch(onChoose) {
-  picker = createTagPicker($('tags-menu'), { withButton: true, onGo: (keys) => { closeTagsMenu(); onChoose('tags', keys); } });
-  $('view-best').addEventListener('click', () => { closeTagsMenu(); onChoose('best'); });
-  $('view-surprise').addEventListener('click', () => { closeTagsMenu(); onChoose('surprise'); });
-  $('view-tags').addEventListener('click', () => { if ($('tags-menu').hidden) openTagsMenu(); else closeTagsMenu(); });
-  document.addEventListener('click', (event) => { if (!clickedInside(event, '.tags-picker')) closeTagsMenu(); });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('tags-menu').hidden) { closeTagsMenu(); $('view-tags').focus(); } });
+  const choose = (...choice) => { closeMenus(); onChoose(...choice); };
+  picker = createTagPicker($('tags-menu'), { withButton: true, onGo: (keys) => choose('tags', keys) });
+  artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist));
+  $('view-best').addEventListener('click', () => choose('best'));
+  $('view-surprise').addEventListener('click', () => choose('surprise'));
+  for (const button of Object.keys(MENUS)) $(button).addEventListener('click', () => toggleMenu(button));
+  document.addEventListener('click', (event) => { if (!clickedInside(event, '.list-picker')) closeMenus(); });
+  document.addEventListener('keydown', (event) => {
+    const open = event.key === 'Escape' && Object.keys(MENUS).find((button) => !$(MENUS[button]).hidden);
+    if (open) { closeMenus(); $(open).focus(); }
+  });
 }

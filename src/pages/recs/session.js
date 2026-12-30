@@ -3,19 +3,21 @@
 export const HOST_ORIGIN = 'https://bandcamp.com';
 
 export const session = {
-  /** Which saved list is on screen: 'best' (always on open), 'surprise' or 'tags'. Switching costs nothing once a list exists. */
+  /** Which saved list is on screen: 'best' (always on open), 'surprise', 'tags' or 'artist'. Switching costs nothing once a list exists. */
   view: 'best',
-  /** Genres of the 'tags' list on screen (normalised keys). */
+  /** What the list on screen was asked for: the genres of a 'tags' list (normalised keys), or the id of the artist of an 'artist' one. */
   tagKeys: [],
+  /** The artist of the 'artist' list on screen, { id, name, url } (null for the other lists). */
+  artist: null,
   /** True while the opening screen ("What do you want to hear today?") is showing. */
   landing: false,
-  /** A list that is being built: { view, keys, sawRunning }. The page switches to it as soon as it is ready. */
+  /** A list that is being built: { view, keys, artist, sawRunning }. The page switches to it as soon as it is ready. */
   pending: null,
-  /** "Refresh list" was pressed and its answer did not come yet: { view, keys, sawRunning }. The list on screen stays until the new one takes its place. */
+  /** "Refresh list" was pressed and its answer did not come yet: { view, keys, artist, sawRunning }. The list on screen stays until the new one takes its place. */
   refreshing: null,
   /** True from the moment "Refresh list" was pressed until the page is loaded again: the button stays off. */
   refreshed: false,
-  /** When this page was opened (ms): a Tags list made after that is new, any other was opened again. */
+  /** When this page was opened (ms): a Tags or Artist list made after that is new, any other was opened again. */
   openedAt: Date.now(),
   /** Latest `state` read from storage (null until loaded). */
   state: null,

@@ -1,4 +1,4 @@
-// "Refresh list" of a Tags list: in the header, and at the end of the list. One search for each visit: once it was pressed, every one of them
+// "Refresh list" of a Tags or Artist list: in the header, and at the end of the list. One search for each visit: once it was pressed, every one of them
 // stays off until the page is loaded again.
 import { session } from './session.js';
 

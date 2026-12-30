@@ -1,9 +1,9 @@
 // Where playback is in each list. An album can be on two lists of the same day, so one place for all of them is not enough: after a switch the
 // player would go on from that album in the middle of the new list, instead of starting from its top.
-// A list goes by a name (see listName): Best matches and Surprise me by their day; a Tags list, which is kept on any day, by when it was made, so
+// A list goes by a name (see listName): Best matches and Surprise me by their day; a Tags or Artist list, which is kept on any day, by when it was made, so
 // the list that "Refresh list" brings starts from its top, with nothing played.
 
-import { hiddenIn, listFor } from './state.js';
+import { hiddenIn, isKeptView, keptLists, listFor } from './state.js';
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isId = (value) => /^\d+$/.test(String(value));
@@ -25,7 +25,7 @@ export function createPlaces() {
     at: (list) => (places.has(list) ? places.get(list).at : null),
     /** True when the song of the card the list is at played to its end: the list then goes on from the next one. */
     ended: (list) => places.has(list) && places.get(list).ended,
-    /** The list was put on screen (the Tags lists opened last are the ones kept). */
+    /** The list was put on screen (the Tags and Artist lists opened last are the ones kept). */
     open(list, now = Date.now()) { placeOf(list).openedAt = now; },
     /** The song of the card the list is at played to its end. */
     finish(list) { if (places.has(list)) places.get(list).ended = true; },
@@ -86,32 +86,32 @@ export function cursorIn(ids, order, at) {
   return ids.findLastIndex((id) => before.has(id));
 }
 
-/** What tells a Tags list from the one that "Refresh list" puts in its place: when it was made (its day, when an older version made it). */
+/** What tells a kept list (Tags, Artist) from the one that "Refresh list" puts in its place: when it was made (its day, when an older version made it). */
 const stampOf = (list) => String(list.made || list.date);
 
-/** The name of a list: the view, its genres when it is a Tags list, and `day` (for a Tags list, what stampOf gives). */
-export const listName = ({ view, tagKeys = [], day }) => `${view}|${view === 'tags' ? [...tagKeys].sort().join('+') : ''}|${day}`;
+/** The name of a list: the view, what it was asked for when it is a kept one (`tagKeys`: its genres, or the id of its artist), and `day` (for a kept list, what stampOf gives). */
+export const listName = ({ view, tagKeys = [], day }) => `${view}|${isKeptView(view) ? [...tagKeys].sort().join('+') : ''}|${day}`;
 
-/** The name of the list of a view in `state` (a Tags list that was not made has a name that no list answers to). */
+/** The name of the list of a view in `state` (a kept list that was not made has a name that no list answers to). */
 export function currentName(state, { view, tagKeys = [], day }) {
-  const list = view === 'tags' ? listFor(state, view, tagKeys) : null;
-  return listName({ view, tagKeys, day: view === 'tags' ? (list ? stampOf(list) : '') : day });
+  const list = isKeptView(view) ? listFor(state, view, tagKeys) : null;
+  return listName({ view, tagKeys, day: isKeptView(view) ? (list ? stampOf(list) : '') : day });
 }
 
-/** True when `name` is of a list worth remembering on `day`: one of that day, or a Tags list that is still kept. */
+/** True when `name` is of a list worth remembering on `day`: one of that day, or a Tags or Artist list that is still kept. */
 export function isLiveList(state, name, day) {
   const [view, key, stamp] = name.split('|');
-  if (view !== 'tags') return stamp === day;
-  const list = state && (state.tagLists || {})[key];
+  if (!isKeptView(view)) return stamp === day;
+  const list = state && keptLists(state, view)[key];
   return Boolean(list) && stampOf(list) === stamp;
 }
 
-/** When each Tags list was last opened, from what storage has: { "metal+noise": ms }. */
-export function openedTags(raw) {
+/** When each kept list of a view was last opened, from what storage has: { "metal+noise": ms }. */
+export function openedLists(raw, wanted) {
   const opened = {};
   for (const [name, saved] of Object.entries(isObject(raw) ? raw : {})) {
     const [view, key] = name.split('|');
-    if (view === 'tags' && isObject(saved) && Number.isFinite(saved.openedAt)) opened[key] = Math.max(opened[key] || 0, saved.openedAt);
+    if (view === wanted && isObject(saved) && Number.isFinite(saved.openedAt)) opened[key] = Math.max(opened[key] || 0, saved.openedAt);
   }
   return opened;
 }
@@ -131,15 +131,16 @@ export function listOrder(state, name) {
 function listCalled(state, name) {
   if (!state || !name) return null;
   const [view, key, day] = name.split('|');
-  const list = view === 'surprise' ? state.surprise : view === 'tags' ? (state.tagLists || {})[key] : state.today;
-  if (!list || (view === 'tags' ? stampOf(list) : list.date) !== day) return null;
+  const list = view === 'surprise' ? state.surprise : isKeptView(view) ? keptLists(state, view)[key] : state.today;
+  if (!list || (isKeptView(view) ? stampOf(list) : list.date) !== day) return null;
   return list;
 }
 
 const MAX_TITLE_TAGS = 3;
 
-/** What a list is called on the page: "Best matches", "Surprise me" or "Tags: rock + jazz" (with more than three tags, the first two and how many more). */
+/** What a list is called on the page: "Best matches", "Surprise me", "Related to {artist}" or "Tags: rock + jazz" (with more than three tags, the first two and how many more). */
 export function listTitle({ view, labels = [] }) {
+  if (view === 'artist') return `Related to ${labels[0] || 'an artist'}`;
   if (view !== 'tags') return view === 'surprise' ? 'Surprise me' : 'Best matches';
   const shown = labels.length > MAX_TITLE_TAGS ? [...labels.slice(0, MAX_TITLE_TAGS - 1), `${labels.length - MAX_TITLE_TAGS + 1} more`] : labels;
   return shown.length ? `Tags: ${shown.join(' + ')}` : 'Tags';

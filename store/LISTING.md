@@ -20,6 +20,7 @@ New music every day, picked from what fans of your Bandcamp albums also own. Nev
 > • Best matches: the albums that the most fans of your albums also own.
 > • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
 > • Tags: albums in the genres you pick. The list stays until you refresh it, so you can come back to it on another day.
+> • Artist: search for an artist and get albums by related artists. This list stays too.
 > • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
 > • Backup & export: save everything to a file and import it in another browser. Importing only adds what is missing and never overwrites what you have. You can also export your Liked Songs as a CSV file.
@@ -45,7 +46,7 @@ New music every day, picked from what fans of your Bandcamp albums also own. Nev
 ## Privacy practices tab
 
 **Single purpose:**
-Show a daily list of new music recommendations (one song per album) on the user's own Bandcamp profile, based on their collection and wishlist.
+Show a daily list of new music recommendations (one song per album) on the user's own Bandcamp profile, based on their collection and wishlist, or on a genre or an artist they choose.
 
 **Permission justifications**
 - `storage`: keeps the library snapshot, the recommendations and the user's taste on this computer, and syncs the albums the user hides (with a score per source of recommendations) through the user's Google account.
@@ -53,7 +54,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 - `offscreen`: opens a hidden page that only checks whether the browser is in dark or light mode, so the toolbar icon can use the symbol that is visible on the user's toolbar (the service worker cannot check this itself). It reads and sends no other data.
 - `contextMenus`: adds the right-click menu on the toolbar icon (Open Daily Recs, Feedback, Report a bug, What's new, About).
 - `scripting`: when the user clicks the heart, runs Bandcamp's own "add to wishlist" function in the user's Bandcamp tab, so the wishlist changes exactly as if they had clicked Bandcamp's button.
-- Host access `https://*.bandcamp.com/*`: reads the user's collection and wishlist, and the "you may also like" section, tags and songs of album pages (these live on artists' subdomains). Nothing else is accessed. The audio and covers it plays come from Bandcamp's own media servers (`bcbits.com`), loaded by the page as any image or audio; no access is needed for that.
+- Host access `https://*.bandcamp.com/*`: reads the user's collection and wishlist, and the "you may also like" section, tags and songs of album pages (these live on artists' subdomains). When the user searches for an artist, it also asks Bandcamp's search and reads the pages of that artist and of related albums. Nothing else is accessed. The audio and covers it plays come from Bandcamp's own media servers (`bcbits.com`), loaded by the page as any image or audio; no access is needed for that.
 - Content script on `https://bandcamp.com/*`: adds the "daily recs" tab and the player bar to the user's own profile page. It is not loaded on the sign-in, account settings, cart and checkout, or purchases pages.
 
 **Remote code:** No, I am not using remote code.
@@ -68,6 +69,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 - [x] The code is on GitHub (so the privacy policy URL exists).
 - [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
 - [ ] For 1.7.0: paste the new description, and replace screenshots 2 (modes) and 3 (liked).
+- [ ] For 1.8.0: screenshot 2 ("Three ways to dig") does not show the Artist list.
 - [ ] For 1.7.2: replace screenshots 2 (modes) and 5 (wishlist): generic genres and numbers.
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).

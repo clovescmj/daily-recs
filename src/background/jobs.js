@@ -2,14 +2,15 @@
 // The service worker can be terminated at any time, so nothing here is kept only in memory in a way that matters:
 // the queue and the in-flight map are just coordination for the current worker instance.
 import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
+import { extendArtist, moreStyle, refreshArtist } from '../lib/artist-list.js';
 import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
 import { addLiked } from '../lib/liked.js';
-import { dequeueWishlistOp, emptyState, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
+import { dequeueWishlistOp, emptyState, isKeptView, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
 import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY, PLACES_KEY } from '../lib/storage-keys.js';
-import { openedTags } from '../lib/list-places.js';
+import { openedLists } from '../lib/list-places.js';
 import { tagFit } from '../lib/taste-profile.js';
 import { syncState } from '../lib/taste-sync.js';
 import { loadStatus, store } from './storage.js';
@@ -92,21 +93,23 @@ const isLastTry = async () => ((await chrome.storage.session.get(ATTEMPT_KEY))[A
 export async function retryAfterRateLimit() {
   const status = await loadStatus();
   if (!status || status.error !== 'rate_limited') return;
-  const mode = ['surprise', 'tags'].includes(status.mode) ? status.mode : 'best';
-  await runRefresh({ mode, tags: status.tags || [], force: mode === 'tags' && status.force === true });
+  const mode = ['surprise', 'tags', 'artist'].includes(status.mode) ? status.mode : 'best';
+  await runRefresh({ mode, tags: status.tags || [], artist: status.artist, force: isKeptView(mode) && status.force === true });
 }
 
 const inFlight = new Map();
 const waitingPlayed = new Set();   // albums that played while a run was going on, not yet in the state
 
 /** Identical refresh requests share one run; different ones (e.g. forced + surprise) run one after the other. */
-export function runRefresh({ force = false, mode = 'best', tags = [], labels = {} } = {}) {
-  const key = `${force}:${mode}:${tags.join('+')}`;
+export function runRefresh({ force = false, mode = 'best', tags = [], labels = {}, artist = null } = {}) {
+  const key = `${force}:${mode}:${artist ? artist.id : tags.join('+')}`;
   if (inFlight.has(key)) return inFlight.get(key);
   const job = enqueue(async () => {
     if (await isCoolingDown()) return;
     await syncNow();
-    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force, playedMeanwhile: waitingPlayed, opened: openedTags((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY]) });
+    const kept = isKeptView(mode) && { fetch: (...args) => fetch(...args), store, force, playedMeanwhile: waitingPlayed, opened: openedLists((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], mode) };
+    if (mode === 'tags') await refreshTags({ ...kept, tags, labels });
+    else if (mode === 'artist') await refreshArtist({ ...kept, artist });
     else await refresh({ fetch: (...args) => fetch(...args), store, force, mode, waits: !(await isLastTry()) });
     await planRetry();
   }).finally(() => inFlight.delete(key));
@@ -137,18 +140,20 @@ export async function runScan(tuning) {
 }
 
 /** One more album for the end of a list. Resolves with the ids, or null while Bandcamp asked to slow down. Never shown as progress: it happens in the background. */
-export const runExtend = ({ view, tags, count = 1 }) => enqueue(async () => {
+export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async () => {
   if (await isCoolingDown()) return null;
   const fetchFn = (...args) => fetch(...args);
+  if (view === 'artist') return extendArtist({ fetch: fetchFn, store, id: artist.id, count });
   if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
   const id = await extendList({ fetch: fetchFn, store, view, tags });
   return id ? [id] : [];
 });
 
-/** More albums for the discovery section of a genre list ("Load more albums"). Resolves with the ids that were added. */
-export const runMoreDiscover = ({ tags }) => enqueue(async () => {
+/** More albums for the last section of a genre list, or of an artist's ("Load more albums"). Resolves with the ids that were added. */
+export const runMoreDiscover = ({ tags, artist }) => enqueue(async () => {
   if (await isCoolingDown()) return [];
-  return moreDiscover({ fetch: (...args) => fetch(...args), store, tags });
+  const fetchFn = (...args) => fetch(...args);
+  return artist ? moreStyle({ fetch: fetchFn, store, id: artist.id }) : moreDiscover({ fetch: fetchFn, store, tags });
 });
 
 /** The song of some cards that do not have one (a list made by an older version): their pages are read, at a polite pace. */

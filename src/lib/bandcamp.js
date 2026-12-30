@@ -100,6 +100,12 @@ async function request(fetchFn, url, init = {}, { retries = 2, baseDelayMs = RET
 
 export const fetchText = async (fetchFn, url, options) => (await request(fetchFn, url, {}, options)).text();
 
+/** The text of a page and the address it ended at (Bandcamp sends the visitor on from some of them). */
+export async function fetchPage(fetchFn, url, options) {
+  const response = await request(fetchFn, url, {}, options);
+  return { url: response.url || url, text: await response.text() };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Who is signed in, and what they own
 // ---------------------------------------------------------------------------------------------------------------------
@@ -228,23 +234,90 @@ export function parseDiscover(json, tag) {
 /**
  * One page of the albums that carry a genre tag on Bandcamp's discover page: the best sellers or the newest (`slice`, chosen at random
  * when not given), DISCOVER_BATCH of them, in the order Bandcamp gives. `cursor` is where the page starts ('*': the beginning); the
- * answer carries the cursor of the next page (null at the end). Throws when Bandcamp does not answer.
+ * answer carries the cursor of the next page (null at the end). Several tags bring the albums that have all of them. Throws when Bandcamp does not answer.
  */
 export async function fetchDiscoverPage(fetchFn, tag, { random = Math.random, slice, cursor = '*', ...options } = {}) {
+  const tags = Array.isArray(tag) ? tag : [tag];
   const chosen = slice || DISCOVER_SLICES[Math.floor(random() * DISCOVER_SLICES.length)];
   const response = await request(fetchFn, `${BANDCAMP_ORIGIN}/api/discover/1/discover_web`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ category_id: 0, tag_norm_names: [tag], geoname_id: 0, slice: chosen, cursor, size: DISCOVER_BATCH, include_result_types: ['a'] }),
+    body: JSON.stringify({ category_id: 0, tag_norm_names: tags, geoname_id: 0, slice: chosen, cursor, size: DISCOVER_BATCH, include_result_types: ['a'] }),
   }, options);
   const json = await response.json();
   if (!json || json.__api_special__ || !Array.isArray(json.results)) throw new Error("Bandcamp's discover page did not answer.");
   const next = typeof json.cursor === 'string' && json.cursor && json.results.length ? json.cursor : null;
-  return { albums: parseDiscover(json, tag), slice: chosen, cursor: next };
+  return { albums: parseDiscover(json, tags.join('+')), slice: chosen, cursor: next };
 }
 
 /** The albums of the first page (see fetchDiscoverPage). */
 export const fetchDiscover = async (fetchFn, tag, options) => (await fetchDiscoverPage(fetchFn, tag, options)).albums;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Artists: Bandcamp's own search suggestions, and what the page of an artist has
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Asks Bandcamp's search suggestions for artists ('b') or albums ('a'). Only the text goes: no cookies and no fan id. */
+async function searchSuggestions(fetchFn, text, filter, options) {
+  const response = await request(fetchFn, `${BANDCAMP_ORIGIN}/api/bcsearch_public_api/1/autocomplete_elastic`, {
+    method: 'POST',
+    credentials: 'omit',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ search_text: text, search_filter: filter, full_page: false, fan_id: null }),
+  }, options);
+  const json = await response.json();
+  if (!json || !json.auto || !Array.isArray(json.auto.results)) throw new Error("Bandcamp's search did not answer.");
+  return json.auto.results.filter((item) => item && item.type === filter);
+}
+
+/** An artist as the search and the messages carry it, { id, name, url }, or null when it is not one we can use. */
+export function cleanArtist(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = toNumericId(raw.id);
+  const name = (typeof raw.name === 'string' ? raw.name : '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_NAME_LENGTH);
+  const url = stripQuery(toHttpsUrl(raw.url));
+  return id && name && isBandcampUrl(url) ? { id, name, url } : null;
+}
+const MAX_NAME_LENGTH = 100;
+
+/** The artists Bandcamp suggests for a text, labels left out: { id, name, url, place, genre, photo }. Throws when the search does not answer. */
+export async function searchArtists(fetchFn, text, options) {
+  const results = await searchSuggestions(fetchFn, text, 'b', options);
+  return results.filter((item) => !item.is_label).map((item) => {
+    const artist = cleanArtist({ id: item.id, name: item.name, url: item.item_url_root });
+    const photo = toMediaUrl(item.img);
+    return artist && { ...artist, place: toLabel(item.location), genre: toLabel(item.genre_name), photo };
+  }).filter(Boolean);
+}
+
+/** The addresses of the albums that the search finds for an artist's name, wherever they are: { name (of the band), url }. */
+export async function searchAlbums(fetchFn, text, options) {
+  const results = await searchSuggestions(fetchFn, text, 'a', options);
+  return results.map((item) => ({ name: toLabel(item.band_name), url: stripQuery(toHttpsUrl(item.item_url_path || '')) })).filter((item) => isBandcampUrl(item.url));
+}
+
+/** The albums linked from an artist's /music page (its songs when it has no album). The page of an artist with a single album is that album. */
+export function parseMusicLinks({ url, text }) {
+  const linksOf = (kind) => {
+    const found = [...text.matchAll(new RegExp(`href="((?:https://[^"/]+)?/${kind}/[^"?&#]+)`, 'g'))];
+    return [...new Set(found.map(([, href]) => toHttpsUrl(new URL(decodeHtmlEntities(href), url).href)))].filter(isBandcampUrl);
+  };
+  const albums = linksOf('album');
+  if (albums.length) return albums;
+  const songs = linksOf('track');
+  if (songs.length) return songs;
+  return /\/(album|track)\//.test(url) && isBandcampUrl(url) ? [stripQuery(url)] : [];
+}
+
+/** Who an album page says the album is by ('' when it does not say). */
+export function albumArtist(html) {
+  try {
+    const { byArtist } = JSON.parse(html.match(/<script type="application\/ld\+json">\s*([\s\S]*?)<\/script>/)[1]);
+    return toLabel(byArtist && byArtist.name);
+  } catch {
+    return '';
+  }
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Album pages

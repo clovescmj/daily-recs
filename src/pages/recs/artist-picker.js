@@ -1,0 +1,112 @@
+// The artist picker: a field that asks Bandcamp's search as the user types, and the artists it finds. Used in the pop-up of the "Artist" button, on
+// the opening screen and on the list.
+import { searchArtists } from '../../lib/bandcamp.js';
+import { esc, safeUrl } from './dom.js';
+
+const MIN_LETTERS = 2;
+const TYPING_PAUSE_MS = 250;
+const MAX_RESULTS = 6;
+
+const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+
+/**
+ * The artists to show for `text`: those just `found`, and those of the `previous` search whose name still has the text (Bandcamp misses some
+ * half-typed names). The same name comes first, then the names that start with the text, then those that have it.
+ */
+export function rankArtists(text, found, previous = []) {
+  const wanted = plain(text);
+  const place = ({ name }) => { const at = plain(name).indexOf(wanted); return plain(name) === wanted ? 0 : at === 0 ? 1 : at > 0 ? 2 : 3; };
+  const all = new Map([...found, ...previous.filter((artist) => place(artist) < 3)].map((artist) => [artist.id, artist]));
+  return [...all.values()].sort((a, b) => place(a) - place(b)).slice(0, MAX_RESULTS);
+}
+
+let pickers = 0;
+
+/** Fills `root` with the picker. `onPick(artist)` runs with { id, name, url }. Returns { focus, clear }. */
+export function createArtistPicker(root, onPick, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
+  const listId = `artist-results-${pickers += 1}`;
+  root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist" aria-label="Search for an artist" autocomplete="off" spellcheck="false">
+    <div class="artist-results" id="${listId}" role="listbox" aria-label="Artists"></div><p class="artist-message" role="status"></p>`;
+  const field = root.querySelector('.dr-field');
+  const box = root.querySelector('.artist-results');
+  const message = root.querySelector('.artist-message');
+  let results = [];
+  let active = -1;      // the row the arrows are on
+  let timer = 0;
+  let asked = 0;        // the search that counts: an answer to an older text is dropped
+  let settled = true;   // false while what is shown may not be for the text in the field
+
+  function draw() {
+    box.innerHTML = results.map((artist, i) => `<div class="dr-menu-row artist-row${i === active ? ' is-active' : ''}" role="option" id="${listId}-${i}" aria-selected="${i === active}" data-index="${i}">
+      ${artist.photo ? `<img src="${esc(safeUrl(artist.photo))}" alt="">` : '<span class="artist-no-photo"></span>'}<span class="artist-text"><b>${esc(artist.name)}</b><span>${esc([artist.place, artist.genre].filter(Boolean).join(' · '))}</span></span></div>`).join('');
+    field.setAttribute('aria-expanded', String(results.length > 0));
+    if (active >= 0) field.setAttribute('aria-activedescendant', `${listId}-${active}`); else field.removeAttribute('aria-activedescendant');
+  }
+
+  function show(artists, text = '') {
+    results = artists;
+    active = -1;
+    message.textContent = text;
+    draw();
+  }
+
+  async function ask() {
+    clearTimeout(timer);
+    const text = field.value.trim();
+    const mine = asked += 1;
+    try {
+      const found = await search(text);
+      if (mine !== asked) return;
+      const artists = rankArtists(text, found, results);
+      show(artists, artists.length ? '' : 'No artists found. Try the full name.');
+    } catch {
+      if (mine !== asked) return;
+      show([], "Couldn't search Bandcamp. Try again.");
+    }
+    settled = true;
+  }
+
+  function clear() {
+    clearTimeout(timer);
+    asked += 1;
+    settled = true;
+    field.value = '';
+    show([]);
+  }
+
+  function pick(artist) {
+    if (!artist) return;
+    clear();
+    onPick({ id: artist.id, name: artist.name, url: artist.url });
+  }
+
+  function onType() {
+    clearTimeout(timer);
+    asked += 1;
+    const long = field.value.trim().length >= MIN_LETTERS;
+    settled = !long;
+    if (long) timer = setTimeout(ask, TYPING_PAUSE_MS); else show([]);
+  }
+
+  function onKey(event) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!results.length) return;
+      active = event.key === 'ArrowDown' ? (active + 1) % results.length : (active <= 0 ? results.length : active) - 1;
+      draw();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (active >= 0) pick(results[active]);
+      else if (settled && results.length) pick(results[0]);
+      else if (field.value.trim().length >= MIN_LETTERS) ask();   // (what is shown may be for an older text: nothing is picked for the user)
+    }
+  }
+
+  field.addEventListener('input', onType);
+  field.addEventListener('keydown', onKey);
+  box.addEventListener('error', ({ target }) => { if (target.tagName === 'IMG') target.replaceWith(Object.assign(document.createElement('span'), { className: 'artist-no-photo' })); }, true);   // (a photo that does not load: the grey box, not a broken image)
+  box.addEventListener('mousedown', (event) => event.preventDefault());   // (the focus stays in the field)
+  box.addEventListener('click', (event) => { const row = event.target.closest('.artist-row'); if (row) pick(results[Number(row.dataset.index)]); });
+
+  return { focus: () => field.focus({ preventScroll: true }), clear };
+}

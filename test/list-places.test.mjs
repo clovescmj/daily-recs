@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, currentName, isLiveList, listAlbums, listName, listTitle, cursorIn, listOrder, openedTags, startingCard } from '../src/lib/list-places.js';
+import { createPlaces, currentName, isLiveList, listAlbums, listName, listTitle, cursorIn, listOrder, openedLists, startingCard } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -158,8 +158,8 @@ test('what played from a list, and when each Tags list was opened', () => {
   places.move(tags, '4', 10); places.markPlayed(tags, song('4')); places.open(tags, 30);
   assert.deepEqual(places.playedFrom(tags), [song('4')]);
   assert.deepEqual(places.playedFrom(best), []);
-  assert.deepEqual(openedTags(places.dump(() => true)), { a: 30 });
-  for (const odd of [null, 'x', { [tags]: null }, { [tags]: { openedAt: 'x' } }]) assert.deepEqual(openedTags(odd), {});
+  assert.deepEqual(openedLists(places.dump(() => true), 'tags'), { a: 30 });
+  for (const odd of [null, 'x', { [tags]: null }, { [tags]: { openedAt: 'x' } }]) assert.deepEqual(openedLists(odd, 'tags'), {});
 });
 
 test('a list whose card was hidden goes on from where that card was', () => {

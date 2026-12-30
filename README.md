@@ -2,7 +2,7 @@
 
 New music every day, picked from what fans of your Bandcamp albums also own.
 
-A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a new list of albums each day, starting from what you own and what you've saved, and never showing what you already have. You can also search by genre, and keep the list for as long as you like.
+A Chrome extension that adds a **daily recs** tab to your Bandcamp profile: a new list of albums each day, starting from what you own and what you've saved, and never showing what you already have. You can also search by genre, or start from an artist, and keep the list for as long as you like.
 
 ## Install
 From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafhlnelkmbhcjbafoimgnako), or by hand from a file. Step by step, for someone who is not a developer: [INSTALL.md](INSTALL.md). By hand, in short:
@@ -20,6 +20,7 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 - **Best matches:** the albums that the most fans of your albums also own.
 - **Surprise me:** albums from deeper in the same ranking, further from what you own but still in your genres.
 - **Tags:** albums in the genres you choose; type any tag. Those most tied to the genre come first; the ones that only carry the tag among many others are used just to complete a short list. The list stays the same on any day, with what you played marked and play going on from where you stopped. **Refresh list** searches again, for albums you haven't played. The ten lists you opened last are kept. When your collection has few of them, a second section brings albums of that genre from Bandcamp's discover page.
+- **Artist:** albums by artists related to the one you choose. It starts from the "you may also like" of the artist's own albums and goes on from the albums that get in, which must be linked and also share precise genres with the artist: your collection does not count, except to leave out the artists you already have. The list stays, like Tags, with its own ten lists kept. When it ends with few albums, or as you reach its end, a second section, "More in this style", brings albums of Bandcamp's discover page with the same styles.
 - A player bar in Bandcamp's style (queue, Liked Songs, media keys). Each card is one song: the player plays it and then the next card, in the order of the page; a song played from Liked Songs goes on with the Liked Songs. 50 more albums are asked for in the background when a list loads and again when 20 or fewer are left (up to 300 in a list). While your first list is built, a random song from your collection can play.
 - A tab left open past midnight with Best matches or Surprise me shows a notice at the bottom to get the new day's list; a small dot on the toolbar icon says that a version with news was installed.
 
@@ -35,6 +36,7 @@ src/
     bandcamp.js          Bandcamp requests and HTML parsing (retry, rate limits, pagination)
     ranking.js           scoring, which albums get in (genre fit, genres taking turns and spread out), surprise mode
     recommender.js       refresh / feedback use cases (store + fetch injected)
+    related.js, artist-list.js  the Artist list: which albums are related and in what order, and the reading of their pages
     taste-sync.js        hidden albums + source scores <-> chrome.storage.sync (chunked, last-write-wins)
     taste-profile.js     genres of the user's albums and which ones are offered (genres.js: known genres, places.js: places that are never genres)
     list-places.js       where playback is in each list, and what played from it

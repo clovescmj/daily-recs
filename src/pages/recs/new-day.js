@@ -1,12 +1,12 @@
 // A tab left open past midnight: it keeps the list it has, and a notice at the bottom of the Bandcamp page says that a new day started. The user decides when to
-// get the new recommendations; the same list (Best matches or Surprise me) is then asked for today. A Tags list is not of a day: nothing changes on it.
-import { listFor, msUntilTomorrow, todayKey } from '../../lib/state.js';
+// get the new recommendations; the same list (Best matches or Surprise me) is then asked for today. A Tags or Artist list is not of a day: nothing changes on it.
+import { isKeptView, listFor, msUntilTomorrow, todayKey } from '../../lib/state.js';
 import { postToHost } from './host-bridge.js';
 import { session } from './session.js';
 
 const RECHECK_MS = 5 * 60 * 1000;   // (timers of a tab in the background are late: coming back to the tab is the main trigger)
 
-/** `showNewList(view, keys)` asks for today's list of the same kind the user was in. */
+/** `showNewList(view, keys, artist)` asks for today's list of the same kind the user was in. */
 let getNewRecs = () => {};
 
 /** The button of the notice was pressed (the notice lives in the Bandcamp page and sends it as a command). */
@@ -26,7 +26,7 @@ export function initNewDay(showNewList) {
   const check = () => {
     if (todayKey() === session.loadedDay) return;
     if (session.landing) { session.loadedDay = todayKey(); return; }   // the opening screen is the start of the day anyway
-    if (!session.pending && session.view === 'tags' && listFor(session.state, 'tags', session.tagKeys)) { session.loadedDay = todayKey(); return; }
+    if (!session.pending && isKeptView(session.view) && listFor(session.state, session.view, session.tagKeys)) { session.loadedDay = todayKey(); return; }
     if (session.newDay) return;
     session.newDay = true;
     postToHost({ dr: 'notice', kind: 'newday' });
@@ -34,7 +34,7 @@ export function initNewDay(showNewList) {
 
   getNewRecs = () => {
     if (!session.newDay) return;
-    showNewList(session.view, session.tagKeys);
+    showNewList(session.view, session.tagKeys, session.artist);
   };
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });

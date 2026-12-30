@@ -102,13 +102,19 @@ export function isTurnedDown(state, keys = []) {
   return (candidate) => hidden.has(candidate.id) || avoided.has(candidate.id) || candidateNet(candidate, state) < 0;
 }
 
+/** The test every list has in common: nothing owned, heard, voted on or hidden, and no artist of those. `exclude`: see exclusions. */
+export function mayShow(state, exclude = {}) {
+  const { seen, seenArtist, avoided } = exclusions(state, exclude);
+  return (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned);
+}
+
 /** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
 export function rankedCandidates(state, exclude = {}) {
   const weigh = createSourceWeigher(state);
   const fitOf = createTagFit(state);
-  const { seen, seenArtist, avoided } = exclusions(state, exclude);
+  const allowed = mayShow(state, exclude);
   return Object.values(state.pool)
-    .filter((c) => !c.discover && !c.kept && !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned))
+    .filter((c) => !c.discover && !c.related && !c.kept && allowed(c))
     .map((candidate) => ({ candidate, points: score(candidate, state, weigh, fitOf) }))
     .sort((a, b) => b.points - a.points)
     .map(({ candidate }) => candidate);
@@ -168,9 +174,9 @@ function takeWeightedTurns(queues, count, usable = () => true, onTake = () => {}
  * one album per artist), `count` of them at most. Each tag's albums are taken in turn, so no tag takes over. `found` is { tag: [candidates] }.
  */
 export function pickDiscover(state, found, keys, count, exclude = {}) {
-  const { seen, seenArtist, avoided } = exclusions(state, { ...exclude, keys });
+  const allowed = mayShow(state, { ...exclude, keys });
   const artists = new Set();
-  const usable = (c) => !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !artists.has(c.artistId) && !isOwned(c, state.owned);
+  const usable = (c) => !artists.has(c.artistId) && allowed(c);
   return takeTurns(Object.values(found).map((items) => shuffle([...items])), count, usable, (c) => artists.add(c.artistId));
 }
 
@@ -424,7 +430,7 @@ const TIE_PRIOR = 3;              // albums' worth of doubt: a genre seen a few 
 export function genreTies(state, keys) {
   const wanted = new Set(keys.map(normalizeTag));
   const known = Object.fromEntries(Object.entries(state.tagCache || {}).filter(([, entry]) => entry.t).map(([id, entry]) => [id, entry.t.split('|')]));
-  for (const candidate of Object.values(state.pool)) if (candidate.tags && candidate.tags.length) known[candidate.id] = candidate.tags;
+  for (const candidate of Object.values(state.pool)) if (!candidate.related && candidate.tags && candidate.tags.length) known[candidate.id] = candidate.tags;
   const albums = [...Object.values(known), ...Object.values(state.albumTags || {}).filter(Boolean).map((stored) => stored.split('|'))];
   const seen = new Map();   // genre -> { all: albums with it, tied: those that carry a genre of the list too }
   let carrying = 0;

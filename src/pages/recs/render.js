@@ -1,5 +1,5 @@
 // Draws the page from the stored state and the run status.
-import { hiddenIn, listFor as listOf } from '../../lib/state.js';
+import { hiddenIn, isKeptView, listFor as listOf } from '../../lib/state.js';
 import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
 import { cardHtml, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
@@ -52,9 +52,9 @@ function collectionNote(state, list) {
   return { message: `None of your albums has ${genres}${scanning ? ' yet' : ''}`, aside: scanning ? `${formatNumber(scanned)} of ${formatNumber(total)} scanned` : '' };
 }
 
-/** The list for a view ('best' or 'surprise' of today, or 'tags' with its genres, of any day), or null when it hasn't been built. */
+/** The list for a view ('best' or 'surprise' of today, or 'tags' and 'artist' with what they were asked for, of any day), or null when it hasn't been built. */
 function listFor(state, view, keys = [], { anyDay = false } = {}) {
-  if (anyDay && state && view !== 'tags') return (view === 'surprise' ? state.surprise : state.today) || null;
+  if (anyDay && state && !isKeptView(view)) return (view === 'surprise' ? state.surprise : state.today) || null;
   return listOf(state, view, keys);
 }
 
@@ -94,13 +94,20 @@ function paintCards(grid, ids, state, known) {
   return key;
 }
 
-/** The section of albums from Bandcamp's discover page (genre lists that came out short). It is not shown when the list has none to ask for. */
+/** The section of albums from Bandcamp's discover page (genre lists that came out short, and artists with few related ones). It is not shown when the list has none to ask for. */
 function renderDiscover(state, list) {
-  const wanted = Boolean(list && list.discover);
-  $('collection-title').hidden = !wanted;
+  const artist = list && list.artist;
+  const wanted = Boolean(list && list.discover && (!artist || list.discover.length || list.discoverFailed));
+  $('collection-title').hidden = !wanted || Boolean(artist);
   $('discover').hidden = !wanted;
   if (!wanted) { discoverKey = ''; $('discover-grid').innerHTML = ''; return; }
   const ids = visibleAlbumIds(state, list, list.discover);
+  const title = artist ? 'More in this style' : 'From Bandcamp Discover';
+  const styles = artist ? (list.styles || []).slice(0, MAX_NOTED_STYLES) : [];
+  $('discover-title').textContent = title;
+  $('discover-grid').setAttribute('aria-label', title);
+  $('discover-note').hidden = !styles.length;
+  $('discover-note').textContent = `Albums on Bandcamp tagged ${styles.join(', ')}`;
   if (!$('collection-icon').firstChild) { $('collection-icon').innerHTML = COLLECTION_SECTION_ICON; $('discover-icon').innerHTML = DISCOVER_SECTION_ICON; }
   $('discover-more').hidden = list.discoverDone === true || Boolean(list.discoverFailed) || !list.discover.length;   // (nothing more to load, or nothing to start from)
   if (!ids.length) {
@@ -110,6 +117,8 @@ function renderDiscover(state, list) {
   }
   discoverKey = paintCards($('discover-grid'), ids, state, discoverKey);
 }
+
+const MAX_NOTED_STYLES = 3;   // pairs of tags the section of an artist names
 
 function renderGrid(state, status) {
   const list = currentList(state);
@@ -125,9 +134,10 @@ function renderGrid(state, status) {
   if (!list && (status.running || session.pending) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
   if (!list) { setEmpty(status.error ? '' : 'Getting today\'s recommendations ready…'); return; }
   if (!ids.length) {
+    if (list.artist && !list.ids.length) { setEmpty(`No related artists found for ${esc(list.artist.name)}.`, { note: true }); markPlaying(); return; }
     // a genre list with a discover section: the section says what was not found, the other one still shows
-    if (list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
-    else setEmpty(list.tags ? 'Nothing left in this list. Refresh it to look for more.' : 'Nothing new for now. Come back tomorrow.');
+    if (list.tags && list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
+    else setEmpty(list.tags || list.artist ? 'Nothing left in this list. Refresh it to look for more.' : 'Nothing new for now. Come back tomorrow.');
     return;
   }
 
@@ -138,9 +148,9 @@ function renderGrid(state, status) {
 /** The heading follows the list on the page; before there is one, the list that was asked for. */
 function paintHeading(state, status) {
   const list = currentList(state);
-  const asked = session.pending || { view: session.view, keys: session.tagKeys };
-  const shown = !list ? asked : list.tags ? { view: 'tags', keys: list.tags } : { view: list === state.surprise ? 'surprise' : 'best', keys: [] };
-  renderHeading(state, shown, { canRefresh: Boolean(list && list.tags), busy: Boolean(status.running || session.pending || session.refreshing) });
+  const asked = session.pending || { view: session.view, keys: session.tagKeys, artist: session.artist };
+  const shown = !list ? asked : list.tags ? { view: 'tags', keys: list.tags } : list.artist ? { view: 'artist', keys: [list.artist.id], artist: list.artist } : { view: list === state.surprise ? 'surprise' : 'best', keys: [] };
+  renderHeading(state, shown, { canRefresh: Boolean(list && (list.tags || list.artist)), busy: Boolean(status.running || session.pending || session.refreshing) });
 }
 
 export function render(state, status) {

@@ -3,20 +3,22 @@
 import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
 import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
 import { findCard, visibleCardIds } from './cards.js';
-import { loadState, markPickedPlayed, send, tell } from './data.js';
+import { askedFor, loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
 import { refreshButtonHtml } from './refresh-button.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
+import { esc } from './dom.js';
+import { titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, textIcon } from './icons.js';
 import { createPlaces, currentName, cursorIn, isLiveList, listAlbums, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
-import { listFor } from '../../lib/state.js';
+import { needsLook } from '../../lib/artist-list.js';
+import { isKeptView, listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
-import { tagName } from '../../lib/taste-profile.js';
 import { waiting } from './waiting.js';
 
 const TRACKS_TTL_MS = 20 * 60 * 1000;      // stream URLs expire, so cached track lists only live a few minutes
@@ -62,7 +64,7 @@ function savePlayed() {
   saveTimer = setTimeout(writePlayed, 300);
 }
 /**
- * Saves where the lists are (those of today, and the Tags lists that are kept) and what played from them. What storage has is read first and added, so another tab with the lists open does
+ * Saves where the lists are (those of today, and the Tags and Artist lists that are kept) and what played from them. What storage has is read first and added, so another tab with the lists open does
  * not lose what played there. One save at a time.
  */
 let placesSaved = Promise.resolve();
@@ -72,16 +74,16 @@ async function liveLists() {
   return (name) => isLiveList(state, name, todayKey());
 }
 let openedList = '';
-/** The Tags list on the page is another one: the lists opened last are the ones that stay. */
+/** The Tags or Artist list on the page is another one: the lists opened last are the ones that stay. */
 export function noteListOpened() {
   const name = listOnScreen();
   if (name === openedList) return;
   openedList = name;
-  if (session.landing || session.view !== 'tags' || !listAlbums(session.state, name)) { openedList = ''; return; }
+  if (session.landing || !isKeptView(session.view) || !listAlbums(session.state, name)) { openedList = ''; return; }
   places.open(name);
   savePlaces();
 }
-/** Another list is about to be asked for: the one that plays counts as opened now, so it is not the one that leaves (see MAX_TAG_LISTS). */
+/** Another list is about to be asked for: the one that plays counts as opened now, so it is not the one that leaves (see forgetOldLists). */
 export function keepPlayingList() {
   if (isLiveList(session.state, player.list, todayKey())) { places.open(player.list); savePlaces(); }
   return placesSaved;
@@ -279,7 +281,7 @@ let playRequest = 0;   // the last album asked for: a slower one asked for befor
 export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen()) {   // (`list` is read now: the user may switch lists while the page of the album loads)
   if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
   const { view } = session;
-  const title = listTitle({ view, labels: session.tagKeys.map((key) => tagName(session.state, key)) });
+  const title = listTitle({ view, labels: titleLabels(session.state, { view, keys: session.tagKeys, artist: session.artist }) });
   const request = ++playRequest;
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
@@ -452,7 +454,7 @@ async function nextTrack() {
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
     toast('Finding more albums…');
     if (await moreForRadio()) next = whatIsNext();
-    else toast(session.view === 'tags' ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
+    else toast(isKeptView(session.view) ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
   }
   return next && playNext(next);
 }
@@ -490,10 +492,11 @@ export const toggleMute = () => { audio.muted = !audio.muted; };
 
 const RADIO_BATCH = 50;                       // albums asked for at a time
 const RADIO_LOW = 20;                         // when this few albums are left to play, the next batch is asked for (a batch takes a few minutes)
+const STYLE_LOW = 5;                          // ...in "More in this style", which grows by 20 at a time and only near its end
 const RADIO_MAX = 300;                        // a list never grows past this many albums in a day
 const RADIO_RETRY_MS = 10 * 60 * 1000;        // after a batch that brought nothing, nothing is asked for again for a while
 let radioBusy = false;
-let radioPausedUntil = 0;
+let radioPaused = { key: '', until: 0 };      // (the list it is about: another one may have more)
 let radioPrimed = '';                         // the list that already got its first extra batch
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -515,11 +518,11 @@ const plural = (n) => `${n} more album${n === 1 ? '' : 's'}`;
 /** kind: 'off', 'finding' (with how many came so far), 'added' (n albums, then off) or 'end' (nothing more fits today). */
 function setMoreStatus(kind, n = 0) {
   const line = document.getElementById('more-status');
-  const grid = document.getElementById('album-grid');
   clearTimeout(more.timer);
   more.kind = kind;
   more.found = kind === 'finding' ? n : -1;
-  if (grid) grid.classList.toggle('is-growing', kind === 'finding');   // a placeholder at the end of the grid, where the albums will come
+  const growing = kind === 'finding' && (endedArtistList() ? 'discover-grid' : 'album-grid');
+  for (const id of ['album-grid', 'discover-grid']) { const grid = document.getElementById(id); if (grid) grid.classList.toggle('is-growing', id === growing); }   // a placeholder at the end of the grid, where the albums will come
   if (!line) return;
   line.hidden = kind === 'off';
   line.classList.toggle('is-end', kind === 'end');
@@ -527,7 +530,8 @@ function setMoreStatus(kind, n = 0) {
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'tags') line.innerHTML = '<span>You\'ve reached the end of this list.</span>' + refreshButtonHtml();
+  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's everything we found related to ${esc((session.artist || {}).name || 'this artist')}. Try another artist or another list.</span>${refreshButtonHtml()}`;
+  else if (kind === 'end' && session.view === 'tags') line.innerHTML = '<span>You\'ve reached the end of this list.</span>' + refreshButtonHtml();
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
@@ -540,28 +544,37 @@ function syncMoreStatus() {
   if (found !== more.found) setMoreStatus('finding', found);
 }
 
-/** A list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. */
+/** A Tags list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. In a list of an artist it goes on through the section. */
 const radioOff = () => {
+  if (session.view === 'artist') return false;
   const discover = document.getElementById('discover');
   return Boolean(discover && !discover.hidden);
 };
 
+/** The list of the artist on screen when everything related was found, or null: what can still come is of its section "More in this style", unless that one ended too. */
+const endedArtistList = (state = session.state) => { const list = session.view === 'artist' ? listFor(state, 'artist', session.tagKeys) : null; return list && list.done ? list : null; };
+const hasMoreStyle = (list) => Boolean(list.discover && list.discover.length && !list.discoverDone);
+
 /** Asks for the next batch in the background. Resolves with the ids that were added (none when nothing more fits). */
 async function loadMoreAlbums() {
   if (radioBusy || radioOff()) return [];
-  if (session.view === 'tags' && visibleCardIds().length >= RADIO_MAX) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
+  const key = radioListKey();
+  const ended = endedArtistList();
+  if ((isKeptView(session.view) && visibleCardIds().length >= RADIO_MAX) || (ended && !hasMoreStyle(ended))) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
   radioBusy = true;
   Object.assign(more, { key: radioListKey(), base: visibleCardIds().length });
   setMoreStatus('finding');
+  const asked = askedFor({ keys: session.tagKeys, artist: session.artist });
   let ids = [];
   let answered = false;
   try {
-    const reply = await send({ type: MSG.EXTEND_LIST, view: session.view, tags: session.tagKeys, count: RADIO_BATCH });
+    const reply = await send(ended ? { type: MSG.MORE_DISCOVER, ...asked } : { type: MSG.EXTEND_LIST, view: session.view, ...asked, count: RADIO_BATCH });
     answered = Boolean(reply && reply.ok);
     ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
-    if (ids.length) await waitForCards(ids); else radioPausedUntil = Date.now() + RADIO_RETRY_MS;
+    if (ids.length) await waitForCards(ids); else radioPaused = { key, until: Date.now() + RADIO_RETRY_MS };
+    if (asked.artist && !ids.length) { const list = endedArtistList(await loadState()); answered = Boolean(list && !hasMoreStyle(list)); }   // (Bandcamp may have asked to slow down: that is not the end)
   } catch {
-    radioPausedUntil = Date.now() + RADIO_RETRY_MS;
+    radioPaused = { key, until: Date.now() + RADIO_RETRY_MS };
   } finally {
     radioBusy = false;
   }
@@ -577,19 +590,26 @@ async function moreForRadio() {
   return (await loadMoreAlbums()).length > 0;
 }
 
-/** A Tags list made on another visit was opened again: it asks for more only when little is left to play. */
-const isNewList = () => session.view !== 'tags' || ((listFor(session.state, 'tags', session.tagKeys) || {}).made || 0) >= session.openedAt;
+/** A Tags or Artist list made on another visit was opened again: it asks for more only when little is left to play. */
+const isNewList = () => !isKeptView(session.view) || ((listFor(session.state, session.view, session.tagKeys) || {}).made || 0) >= session.openedAt;
 
 /** Called when a list is drawn and when a song starts: keeps albums ahead, so the list does not end. */
 export function maintainRadio() {
   syncMoreStatus();
-  if (radioBusy || radioOff() || Date.now() < radioPausedUntil || player.waiting) return;
+  if (radioBusy || radioOff() || player.waiting) return;
   if (!session.hasList || session.pending || session.landing || session.newDay) return;
   const ids = visibleCardIds();
-  if (!ids.length || (ids.length >= RADIO_MAX && (session.view !== 'tags' || cardsLeft() > RADIO_LOW || more.kind === 'end'))) return;   // (a full Tags list says so near its end)
+  const ended = endedArtistList();
   const listKey = radioListKey();
-  const first = radioPrimed !== listKey && ids.length <= RADIO_BATCH && isNewList();   // a list that was just loaded gets a batch at once
-  if (!first && cardsLeft() > RADIO_LOW) return;
+  if (ended && !hasMoreStyle(ended)) {   // (nothing to ask for: the line under the list says so, unless main.js is looking for more, see needsLook)
+    if (more.kind === 'off' && ids.length && !needsLook(ended, todayKey())) { more.key = listKey; setMoreStatus('end'); }
+    return;
+  }
+  if (more.kind === 'end' && ended) setMoreStatus('off');   // (the section came after)
+  if (listKey === radioPaused.key && Date.now() < radioPaused.until) return;
+  if (!ids.length || (ids.length >= RADIO_MAX && (!isKeptView(session.view) || cardsLeft() > RADIO_LOW || more.kind === 'end'))) return;   // (a full Tags or Artist list says so near its end)
+  const first = !ended && radioPrimed !== listKey && ids.length <= RADIO_BATCH && isNewList();   // a list that was just loaded gets a batch at once
+  if (!first && cardsLeft() > (ended ? STYLE_LOW : RADIO_LOW)) return;
   radioPrimed = listKey;
   loadMoreAlbums();
 }
@@ -699,7 +719,7 @@ function queueItems() {
     order: source.ids,
     cursorId: places.at(source.name),
     current: { id: player.waiting ? null : current.id, index: current.index, title: track ? track.title : '' },
-    history: source.name.startsWith('tags|') ? [...places.playedFrom(source.name), ...history] : history,   // (a kept list brings back what played from it on other days)
+    history: isKeptView(source.name.split('|')[0]) ? [...places.playedFrom(source.name), ...history] : history,   // (a kept list brings back what played from it on other days)
     songOf: songOfCard,
     liked: context === 'liked' ? savedItems().items.map(({ id, i, title }) => ({ id, i, title })) : [],
   });

@@ -14,7 +14,7 @@ import { artistKey } from './artist-key.js';
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagName, tagsOfAlbum } from './taste-profile.js';
 import { genreSpellings } from './genres.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
-import { DAILY_COUNT, emptyState, idsOfKeptLists, idsOfTodaysLists, listFor, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
+import { DAILY_COUNT, emptyState, forgetOldLists, idsOfKeptLists, idsOfTodaysLists, listFor, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
 import { carriesGenre, groupBy, isTurnedDown, listGate, listGenres, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
 import { scanSources } from './scanner.js';
 
@@ -41,13 +41,16 @@ export const PHASE = Object.freeze({
   SCANNING: 'scanning',   // reading more of the user's albums to find the ones of a genre
   DISCOVERING: 'discovering', // looking for the genre on Bandcamp's discover page
   PICKING: 'picking',
+  ARTIST: 'artist',       // reading the albums of the artist the user chose
+  RELATED: 'related',     // following the albums that Bandcamp pairs with theirs
+  STYLE: 'style',         // few of them: looking for more in the same style on the discover page
 });
 
 /** Pacing knobs. Tests pass smaller values; production uses these defaults. */
-const withDefaults = (tuning = {}) => ({
+export const withDefaults = (tuning = {}) => ({
   delayMs: SAMPLE_DELAY_MS, stagePauseMs: STAGE_PAUSE_MS, retryDelayMs: undefined, pageDelayMs: undefined, ...tuning,
 });
-const httpOptions = (pacing) => ({ baseDelayMs: pacing.retryDelayMs, pageDelayMs: pacing.pageDelayMs });
+export const httpOptions = (pacing) => ({ baseDelayMs: pacing.retryDelayMs, pageDelayMs: pacing.pageDelayMs });
 
 const artistsOf = (state, ids) => ids.map((id) => state.pool[id] && state.pool[id].artistId).filter(Boolean);
 
@@ -75,17 +78,17 @@ function pickForTags(state, keys, count, { ids = [], artists = [] } = {}, listed
 
 const chooser = (mode) => (mode === 'surprise' ? pickSurprise : pickBest);
 
-function errorCode(error) {
+export function errorCode(error) {
   if (error instanceof NotLoggedInError) return 'not_logged_in';
   if (error instanceof RateLimitedError) return 'rate_limited';
   return String((error && error.message) || error);
 }
 
 /** Waits `ms` plus up to 50% at random. */
-const politePause = (ms) => sleep(ms ? ms + Math.random() * ms * 0.5 : 0);
+export const politePause = (ms) => sleep(ms ? ms + Math.random() * ms * 0.5 : 0);
 
 /** Publishes progress. `report(patch)` always writes; `report.throttled(patch)` skips writes that come too soon. */
-function createReporter(store, base) {
+export function createReporter(store, base) {
   let lastWrite = 0;
   const report = (patch) => { lastWrite = Date.now(); return store.setStatus({ running: true, ...base, ...patch }); };
   report.throttled = (patch) => (Date.now() - lastWrite < PROGRESS_INTERVAL_MS ? undefined : report(patch));
@@ -99,10 +102,11 @@ function createReporter(store, base) {
 function addCandidates(state, source, recommendations, own) {
   for (const rec of recommendations) {
     if (!rec.artist) continue;
-    const kept = state.pool[rec.id];   // only there for a Tags list of another day (see keepPool): it is a candidate again, from what points at it now
+    const kept = state.pool[rec.id];   // only there for a Tags or Artist list of another day (see keepPool): it is a candidate again, from what points at it now
     if (kept && kept.kept) state.pool[rec.id] = { ...rec, srcs: {}, ...(kept.tags ? { tags: kept.tags } : {}), ...(kept.song !== undefined ? { song: kept.song } : {}) };
     const candidate = (state.pool[rec.id] ||= { ...rec, srcs: {} });
     candidate.srcs[source.url] = rec.fans || 1;
+    delete candidate.related;   // it came from an artist's list only: now it is a candidate like the others
     if (own) delete candidate.hop;   // found one step beyond before, but an album of the user's recommends it too
     candidate.via = rec.ownedTitle || candidate.via || source.title;
   }
@@ -110,7 +114,7 @@ function addCandidates(state, source, recommendations, own) {
 
 /**
  * Empties the pool before a run: no stockpile, every run fetches a fresh batch. Liked albums stay (they keep acting as sources), and so do the
- * albums of the lists made today. Those of the Tags lists of other days stay for their cards only, marked `kept`: they are no candidates, or a
+ * albums of the lists made today. Those of the Tags and Artist lists of other days stay for their cards only, marked `kept`: they are no candidates, or a
  * genre picked once would steer every list after it.
  */
 function keepPool(state, today) {
@@ -347,6 +351,20 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
 // A list built around genres the user picked ("what do I want to hear today?")
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** What was bought or saved since the last list must not be recommended (one request when nothing changed). */
+export async function updateLibrary(fetchFn, state, report, pacing, now) {
+  try {
+    const fan = await getFan(fetchFn);
+    await report({ phase: PHASE.LIBRARY });
+    state.owned = await loadLibrary(fetchFn, fan.profileUrl, httpOptions(pacing), state.owned, now.getTime());
+    reconcileWishlist(state);
+    state.fanId = fan.fanId;
+    state.profileUrl = fan.profileUrl;
+  } catch (error) { // the library of the last time is good enough, unless nobody is signed in or Bandcamp asked to slow down
+    if (!state.owned || error instanceof NotLoggedInError || error instanceof RateLimitedError) throw error;
+  }
+}
+
 const MIN_SEEDS = 12;               // fewer albums of the genre than this: look for more of them first
 const SCAN_FOR_SEEDS = 60;          // how many unread albums are read to find them
 const SEED_READS = 60;              // albums of the genre whose "you may also like" is read
@@ -357,7 +375,6 @@ const HOP_BATCH = 40;               // ...reading this many of them at a time
 const MAX_HOP_BATCHES = 3;          // ...at most three times (one step beyond the user's albums, never further)
 const STRICT_TAG_STEP = 50;         // ...in steps of this many, and it stops after two steps that found nothing new
 const MAX_TAGS_PER_LIST = 5;
-const MAX_TAG_LISTS = 10;            // the ones opened last
 /** A genre list that lacks its discovery section: it is short, and discovery was never asked for (a list of an older version) or did not answer. */
 export const needsDiscover = (list) => Boolean(list && list.ids.length < MIN_GENRE_LIST && (list.discover === undefined || list.discoverFailed));
 const DISCOVER_COUNT = 20;          // albums of Bandcamp's discover page added to a genre list that came out short (fewer than MIN_GENRE_LIST)
@@ -397,7 +414,7 @@ function hopSeeds(state, keys, count) {
   const turnedDown = isTurnedDown(state, keys);
   const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
   return Object.values(state.pool)
-    .filter((c) => !c.discover && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c)
+    .filter((c) => !c.discover && !c.related && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c)
       && (c.tags || []).some((tag) => wanted.has(normalizeTag(tag))))
     .sort((a, b) => supporters(b) - supporters(a))
     .slice(0, count)
@@ -572,7 +589,7 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
  * Builds the list for a set of genres. It is kept on any day: asked for again, it is the same one. `force` is "Refresh list": a new search takes its
  * place, with only what did not play (what was seen in the old one comes last); when nothing is left or the run fails, the old one stays.
  * `playedMeanwhile`: albums that play while this runs (the state it loaded does not know them).
- * `opened` ({ list key: ms }) says when each Tags list was last opened: past MAX_TAG_LISTS the oldest goes. It starts from the user's own albums with those tags (bought or saved): their
+ * `opened` ({ list key: ms }) says when each Tags list was last opened: past MAX_KEPT_LISTS the oldest goes. It starts from the user's own albums with those tags (bought or saved): their
  * "you may also like" sections are read, and what comes out keeps only albums of the genre. If the user has few albums
  * of that genre scanned so far, more of their albums are read first. Without a single one, no list is made.
  */
@@ -609,16 +626,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list', mode: 'tags', tagLabels: labels });
       return state;
     }
-    try { // what was bought or saved since the last list must not be recommended (one request when nothing changed)
-      const fan = await getFan(fetchFn);
-      await report({ phase: PHASE.LIBRARY });
-      state.owned = await loadLibrary(fetchFn, fan.profileUrl, httpOptions(pacing), state.owned, now.getTime());
-      reconcileWishlist(state);
-      state.fanId = fan.fanId;
-      state.profileUrl = fan.profileUrl;
-    } catch (error) { // the library of the last time is good enough, unless nobody is signed in or Bandcamp asked to slow down
-      if (!state.owned || error instanceof NotLoggedInError || error instanceof RateLimitedError) throw error;
-    }
+    await updateLibrary(fetchFn, state, report, pacing, now);
     let seeds = seedsFor(state, keys);
     if (seeds.length < MIN_SEEDS) { // not enough albums of this genre known yet: read more of the user's albums
       await report({ phase: PHASE.SCANNING, done: 0, total: SCAN_FOR_SEEDS });
@@ -691,9 +699,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
     markShown(state, [...ids, ...(discover || [])]);
     delete state.tagLists[listKey];   // (at the end of the others)
     state.tagLists[listKey] = { date: today, made: Math.max(now.getTime(), current && current.made ? current.made + 1 : 0), ids, tags: keys, ...(discover ? { discover, discoverMore } : {}), ...(discoverFailed ? { discoverFailed } : {}) };
-    const lastOpened = (key) => opened[key] || state.tagLists[key].made || 0;
-    const others = Object.keys(state.tagLists).filter((key) => key !== listKey).sort((a, b) => lastOpened(b) - lastOpened(a));
-    for (const key of others.slice(MAX_TAG_LISTS - 1)) delete state.tagLists[key];
+    forgetOldLists(state.tagLists, listKey, opened);
     await store.save(state);
     await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list', mode: 'tags', tagLabels: labels });
   } catch (error) {
@@ -722,7 +728,7 @@ function tasteHopSeeds(state, mode, count, ids = []) {
   const turnedDown = isTurnedDown(state);
   const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
   const usable = Object.values(state.pool)
-    .filter((c) => !c.discover && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
+    .filter((c) => !c.discover && !c.related && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
     .sort((a, b) => supporters(b) - supporters(a));
   const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => carriesGenre(c, genre)));
   const taken = new Set();   // (an album is in the queue of each of its genres)

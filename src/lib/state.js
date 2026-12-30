@@ -43,6 +43,7 @@ export const emptyState = () => ({
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
   tagLists: {},          // "metal+noise" -> { date, made (ms; missing in older ones), ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres, kept on any day until refreshed (discover: albums of Bandcamp's discover page, added when the user's own were few)
+  artistLists: {},       // artist id -> { date, made, ids, artist: { id, name, url }, search (see related.js), checked (the day the artist's albums were read last), done?: true, styles?, discover?, discoverMore?, discoverDone?, discoverFailed? }: lists of related artists, kept like tagLists
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
   wishQueue: [],         // wishlist operations waiting for the profile tab: [{ op, id, bandId }]
@@ -126,10 +127,28 @@ export function dequeueWishlistOp(state, id) {
 /** Stable key for a set of genre tags: "metal+noise". */
 export const tagListKey = (keys) => [...new Set(keys)].sort().join('+');
 
-/** The list of a view that can be shown on `today`, or null: Best matches and Surprise me are of their day only; a Tags list is a search, and is kept. */
+/** Tags and Artist are searches, not recommendations of the day: their lists are kept until the user asks for another. */
+export const isKeptView = (view) => view === 'tags' || view === 'artist';
+
+/** The kept lists of a view: { key: list }. */
+export const keptLists = (state, view) => ((view === 'artist' ? state.artistLists : state.tagLists) || {});
+
+const MAX_KEPT_LISTS = 10;   // of each view: the ones opened last
+
+/** Past MAX_KEPT_LISTS the lists opened longest ago go. `opened`: { key: ms }; the one called `current` always stays. */
+export function forgetOldLists(lists, current, opened = {}) {
+  const lastOpened = (key) => opened[key] || lists[key].made || 0;
+  const others = Object.keys(lists).filter((key) => key !== current).sort((a, b) => lastOpened(b) - lastOpened(a));
+  for (const key of others.slice(MAX_KEPT_LISTS - 1)) delete lists[key];
+}
+
+/**
+ * The list of a view that can be shown on `today`, or null: Best matches and Surprise me are of their day only; the others are kept.
+ * `keys`: what a kept list was asked for, its tags or the id of its artist.
+ */
 export function listFor(state, view, keys = [], today = todayKey()) {
   if (!state) return null;
-  if (view === 'tags') return (state.tagLists || {})[tagListKey(keys)] || null;
+  if (isKeptView(view)) return keptLists(state, view)[tagListKey(keys)] || null;
   const list = view === 'surprise' ? state.surprise : state.today;
   return list && list.date === today ? list : null;
 }
@@ -139,7 +158,7 @@ function todaysLists(state, today = todayKey()) {
   const lists = [];
   if (state.today && state.today.date === today) lists.push({ kind: 'best', key: 'best', list: state.today });
   if (state.surprise && state.surprise.date === today) lists.push({ kind: 'surprise', key: 'surprise', list: state.surprise });
-  for (const [key, list] of Object.entries(state.tagLists || {})) if (list.date === today) lists.push({ kind: 'tags', key, list });
+  for (const kind of ['tags', 'artist']) for (const [key, list] of Object.entries(keptLists(state, kind))) if (list.date === today) lists.push({ kind, key, list });
   return lists;
 }
 
@@ -167,8 +186,8 @@ export function hiddenIn(state, id, list) {
 /** Album ids on any of today's lists (their cards need the candidate data kept in the pool). */
 export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => [...list.ids, ...(list.discover || [])]);
 
-/** ...and on the Tags lists of other days, which are kept. */
-export const idsOfKeptLists = (state) => Object.values(state.tagLists || {}).flatMap((list) => [...list.ids, ...(list.discover || [])]);
+/** ...and on the Tags and Artist lists of other days, which are kept. */
+export const idsOfKeptLists = (state) => [...Object.values(keptLists(state, 'tags')), ...Object.values(keptLists(state, 'artist'))].flatMap((list) => [...list.ids, ...(list.discover || [])]);
 
 /**
  * What was played on earlier days never comes back (nor do the artists); what was only shown, and not played, may come back.

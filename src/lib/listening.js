@@ -29,12 +29,12 @@ export const emptyListening = (now = Date.now()) => ({ since: now, played: 0, he
 
 // Where the songs played and liked came from, kept beside the totals (not shown yet): which list, and the main genre of the album. In a
 // few weeks they say which list, and which genres, the user likes most, so the weights can follow that instead of a guess.
-const LISTEN_LISTS = Object.freeze(['best', 'surprise', 'tags']);
+const LISTEN_LISTS = Object.freeze(['best', 'surprise', 'tags', 'artist']);
 const GENRE_KEY = /^[\p{L}\p{N}&'+]{1,40}$/u;
 const MAX_GENRES = 150;   // the genres kept apart; past that, a new one is counted under ''
 const BREAKDOWN = Object.freeze({ played: 'played', saved: 'liked' });   // the totals that are also counted per list and per genre
 
-/** Where a song came from, for the counts: the list on screen ('best', 'surprise' or 'tags') and the main genre of its album ('' when not known). */
+/** Where a song came from, for the counts: the list on screen ('best', 'surprise', 'tags' or 'artist') and the main genre of its album ('' when not known). */
 export const listenSource = (view, album) => ({ list: LISTEN_LISTS.includes(view) ? view : '', genre: mainGenre(album) });
 
 /** The source as the message carries it: anything unexpected is dropped. */

@@ -3,7 +3,7 @@
 import { listenSource } from '../../lib/listening.js';
 import { MSG } from '../../lib/messages.js';
 import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
-import { loadState, send, tell, updateLiked } from './data.js';
+import { askedFor, loadState, send, tell, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf, whatIsNext } from './player.js';
@@ -139,7 +139,7 @@ export async function dislikeAlbum(id) {
 /**
  * Asks for one new album at the end of the current list, in the background: it can take a while, so nothing waits for it.
  */
-const requestReplacement = () => send({ type: MSG.EXTEND_LIST, view: session.view, tags: session.tagKeys })
+const requestReplacement = () => send({ type: MSG.EXTEND_LIST, view: session.view, ...askedFor({ keys: session.tagKeys, artist: session.artist }) })
   .then((reply) => (reply && reply.ok ? reply.id : null))
   .catch(() => null);
 

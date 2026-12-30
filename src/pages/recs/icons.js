@@ -33,8 +33,10 @@ const TAGS_PATH = 'M11.139 22.667q-0.389 0 -0.75 -0.139t-0.667 -0.444L1.917 14.2
 export const TAGS_ICON = fillIcon(TAGS_PATH);
 const TARGET_ARROW_PATH = 'M12 22.667q-2.194 0 -4.139 -0.833t-3.403 -2.292Q3 18.083 2.167 16.139T1.333 12q0 -2.222 0.833 -4.153t2.292 -3.389Q5.917 3 7.861 2.167t4.139 -0.833q1.611 0 3.069 0.458T17.778 3.056l-1.472 1.417q-0.972 -0.556 -2.056 -0.847T12 3.333q-3.611 0 -6.139 2.528t-2.528 6.139q0 3.611 2.528 6.139t6.139 2.528q3.611 0 6.139 -2.528t2.528 -6.139q0 -0.806 -0.139 -1.542T20.139 9l1.528 -1.5q0.472 1.028 0.736 2.153T22.667 12q0 2.194 -0.833 4.139t-2.292 3.403Q18.083 21 16.153 21.833T12 22.667Zm0 -4.333q-2.639 0 -4.486 -1.847T5.667 12q0 -2.639 1.847 -4.486T11.972 5.667q0.667 0 1.319 0.125T14.583 6.194l-1.611 1.556q-0.25 -0.056 -0.486 -0.083t-0.486 -0.028q-1.833 0 -3.097 1.264T7.639 12q0 1.833 1.264 3.083T12 16.333q0.889 0 1.694 -0.333t1.389 -0.917q0.444 -0.444 0.722 -0.972t0.417 -1.111l2.028 -2q0.222 1.472 -0.222 2.917t-1.556 2.556q-0.861 0.861 -2 1.361t-2.472 0.5Zm0 -3.917L9 11.417l1.417 -1.417 1.583 1.583 8.583 -8.583 1.417 1.417 -10 10Z';
 export const TARGET_ARROW_ICON = fillIcon(TARGET_ARROW_PATH);
+const ARTIST_PATH = 'M12 12q-1.65 0-2.825-1.175T8 8t1.175-2.825T12 4t2.825 1.175T16 8t-1.175 2.825T12 12Zm-8 8v-2.8q0-.85.438-1.562T5.6 14.55q1.55-.775 3.15-1.162T12 13t3.25.388 3.15 1.162q.725.375 1.163 1.088T20 17.2V20Z';
+export const ARTIST_ICON = fillIcon(ARTIST_PATH);
 /** The icon of each list as a path, for the notice on the Bandcamp page (which draws it itself: no markup goes there). */
-export const LIST_ICON_PATHS = { tags: TAGS_PATH, best: TARGET_ARROW_PATH, surprise: SPARKLES_PATH };
+export const LIST_ICON_PATHS = { tags: TAGS_PATH, best: TARGET_ARROW_PATH, surprise: SPARKLES_PATH, artist: ARTIST_PATH };
 export const CHEVRON_DOWN_ICON = fillIcon('M12 14.667 6.667 9.333h10.667L12 14.667Z', 'nonzero', ' icon-chevron'); // Material's arrow_drop_down
 
 /** Section headings of a genre list. "From your collection": Bandcamp's own collection icon (the one of its top menu). "From Bandcamp Discover": the compass of Material Symbols (explore, rounded, outline; the viewBox is cropped so it weighs the same as the other icons). */
