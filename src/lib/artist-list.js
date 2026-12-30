@@ -6,7 +6,7 @@ import {
 } from './bandcamp.js';
 import { BATCH_SIZE, MIN_RELATED, createRelated, discoverSlug, isBy, onePerArtist, plainName, sharesPreciseGenre, styleMatches } from './related.js';
 import { PHASE, createReporter, errorCode, httpOptions, politePause, updateLibrary, withDefaults } from './recommender.js';
-import { emptyState, forgetOldLists, listFor, migrateState, rollShownOver, todayKey } from './state.js';
+import { emptyState, forgetOldLists, knowsMore, listFor, migrateState, rollShownOver, todayKey } from './state.js';
 import { markShown, mayShow } from './ranking.js';
 
 const READERS = 2;
@@ -212,7 +212,10 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
   if (!wanted) return state;
   const today = todayKey(now);
   const before = state.artistLists[wanted.id];
-  if (before && before.date === today) return state;
+  if (before && before.date === today) {
+    if (knowsMore(wanted, before)) { before.artist = { ...before.artist, ...wanted }; await store.save(state); }
+    return state;
+  }
   rollShownOver(state, today);
   const status = { scope: 'list', mode: 'artist', artist: wanted };
   const finish = (patch) => store.setStatus({ running: false, ...status, ...patch });

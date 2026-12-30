@@ -51,6 +51,16 @@ describe('the albums of the artist', () => {
 });
 
 describe('the list', () => {
+  test('keeps the photo and the details of the artist, also when they come later in the day', async () => {
+    const { fake, make } = setup({ related: 60 });
+    assert.deepEqual((await make()).artist, NOVA);
+    const calls = fake.calls.length;
+    const known = { ...NOVA, photo: 'https://f4.bcbits.com/img/a1_23.jpg', place: 'Porto, Portugal', genre: 'Ambient' };
+    assert.deepEqual((await make({ artist: known })).artist, known);
+    assert.deepEqual((await make()).artist, known, 'and does not lose them');
+    assert.equal(fake.calls.length, calls, 'nothing is read for this');
+  });
+
   test('is made, stays the same all day, and does not touch the others', async () => {
     const { fake, store, common, make } = setup({ related: 60 });
     const list = await make();

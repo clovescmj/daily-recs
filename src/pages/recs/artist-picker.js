@@ -23,7 +23,7 @@ export function rankArtists(text, found, previous = []) {
 let pickers = 0;
 
 /**
- * Fills `root` with the picker. `onPick(artist)` runs with { id, name, url, photo? }. `recent()` gives the artists to offer while the field is empty:
+ * Fills `root` with the picker. `onPick(artist)` runs with the artist as the search gives it (see cleanArtist). `recent()` gives the artists to offer while the field is empty:
  * those whose list of today is a click away. Returns { focus, clear }.
  */
 export function createArtistPicker(root, onPick, recent = () => [], search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
@@ -89,7 +89,7 @@ export function createArtistPicker(root, onPick, recent = () => [], search = (te
   function pick(artist) {
     if (!artist) return;
     clear();
-    onPick({ id: artist.id, name: artist.name, url: artist.url, ...(artist.photo ? { photo: artist.photo } : {}) });
+    onPick(artist);
   }
 
   function onType() {

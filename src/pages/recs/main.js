@@ -8,7 +8,7 @@ import { chooseAlbum, initPlayer, togglePlay } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
 import { STYLE_COUNT, lacksStyle } from '../../lib/artist-list.js';
 import { needsDiscover } from '../../lib/recommender.js';
-import { listFor } from '../../lib/state.js';
+import { knowsMore, listFor } from '../../lib/state.js';
 import { render } from './render.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
@@ -62,6 +62,7 @@ async function chooseView(view, keys = [], artist = null) {
     session.artist = artist;
     await refreshView();
     if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
+    if (artist && knowsMore(artist, list)) await tell(refreshMessage({ view, keys, artist })); // their photo and details, for the menu
     if (artist && lacksStyle(list)) await tell({ type: MSG.EXTEND_LIST, view, artist, count: STYLE_COUNT }); // the same for "More in this style"
     return;
   }
