@@ -13,7 +13,7 @@
 <main class="page">
   <header class="page-header">
     <div class="page-heading">
-      <button type="button" id="play-all" class="play-all" aria-label="Play" title="Play" hidden><svg class="play-all-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="play-all-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg></button>
+      <button type="button" id="play-all" class="dr-play" aria-label="Play" title="Play" hidden><svg class="dr-play-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="dr-play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg></button>
       <div>
         <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
         <p class="page-subtitle" id="page-subtitle"></p>
@@ -21,11 +21,11 @@
     </div>
     <div class="page-actions">
       <div class="view-switch" role="group" aria-label="Choose a list">
-        <div class="view-group">
+        <div class="dr-segments">
           <button type="button" id="view-best" class="dr-button"></button>
           <button type="button" id="view-surprise" class="dr-button"></button>
         </div>
-        <div class="view-group">
+        <div class="dr-segments">
           <div class="tags-picker">
             <button type="button" id="view-tags" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
             <div id="tags-menu" class="dr-menu tags-menu" hidden></div>
@@ -39,11 +39,11 @@
     <h2 class="landing-title">What do you want to hear today?</h2>
     <p class="landing-subtitle">Pick one to start.</p>
     <div class="view-switch landing-options" role="group" aria-label="What do you want to hear today?">
-      <div class="view-group">
+      <div class="dr-segments">
         <button type="button" id="landing-best-option" class="dr-button" aria-pressed="false" data-view="best"></button>
         <button type="button" id="landing-surprise-option" class="dr-button" aria-pressed="false" data-view="surprise"></button>
       </div>
-      <div class="view-group">
+      <div class="dr-segments">
         <div class="tags-picker">
           <button type="button" id="landing-tags-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
           <div id="landing-tags" class="dr-menu tags-menu" hidden></div>
@@ -54,11 +54,11 @@
     <button type="button" id="landing-go" class="dr-button dr-button--primary dr-button--large">Start digging</button>
   </section>
   <section id="status" class="dr-box status-box" hidden></section>
-  <h2 id="collection-title" class="section-title" hidden><span id="collection-icon"></span><span>From your collection</span></h2>
-  <section id="album-grid" class="album-grid" aria-label="Today's recommendations"></section>
+  <h2 id="collection-title" class="dr-section-title" hidden><span id="collection-icon"></span><span>From your collection</span></h2>
+  <section id="album-grid" class="dr-grid" aria-label="Today's recommendations"></section>
   <div id="discover" class="discover" hidden>
-    <h2 class="section-title"><span id="discover-icon"></span><span>From Bandcamp Discover</span></h2>
-    <section id="discover-grid" class="album-grid" aria-label="From Bandcamp Discover"></section>
+    <h2 class="dr-section-title"><span id="discover-icon"></span><span>From Bandcamp Discover</span></h2>
+    <section id="discover-grid" class="dr-grid" aria-label="From Bandcamp Discover"></section>
     <div class="discover-more"><button type="button" id="discover-more" class="dr-button dr-button--primary" hidden>Load more albums</button></div>
   </div>
   <p id="more-status" class="more-status" role="status" hidden></p>

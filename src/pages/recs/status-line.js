@@ -36,7 +36,7 @@ export function progressParts(status) {
 }
 
 /** Five bars that dance (an equalizer): CSS does the dancing, and stops it for people who asked for less motion. */
-const EQUALIZER = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+const EQUALIZER = '<span class="dr-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 
 // Material's play_arrow and pause (18 px optical size)
 const WAIT_PLAY = '<svg class="dr-icon wait-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg>';
@@ -98,7 +98,7 @@ function startCountdown(retryAt) {
  */
 function paintLoading(box, { title, detail }, progress) {
   if (!box.querySelector('.loading')) {
-    box.innerHTML = `<div class="loading" role="status">${EQUALIZER}<div class="loading-text"><strong></strong><div class="loading-sub"><span></span></div></div><div class="loading-wait" hidden><button type="button" class="dr-button wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div></div><progress></progress>`;
+    box.innerHTML = `<div class="loading" role="status">${EQUALIZER}<div class="loading-text"><strong></strong><div class="loading-sub"><span></span></div></div><div class="loading-wait" hidden><button type="button" class="dr-button wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div></div><progress class="dr-progress dr-progress--thin"></progress>`;
     box.querySelector('.wait-btn').addEventListener('click', () => waiting.toggle());
   }
   const strong = box.querySelector('.loading-text strong');

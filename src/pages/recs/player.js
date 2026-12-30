@@ -506,7 +506,7 @@ async function waitForCards(ids) {
 // ── The line under the list: albums on their way (and how many came so far), how many were added, or that there are no more today ──
 
 const MORE_ADDED_MS = 4000;   // "N more albums added" goes away by itself after this long
-const MORE_EQ = '<span class="eq eq--small" aria-hidden="true"><i></i><i></i><i></i></span>';
+const MORE_EQ = '<span class="dr-eq dr-eq--small" aria-hidden="true"><i></i><i></i><i></i></span>';
 const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0 };
 
 const radioListKey = listOnScreen;
@@ -634,7 +634,7 @@ function paintPlayAll() {
 
 export function markPlaying() {
   paintPlayAll();
-  document.querySelectorAll('.album-card').forEach((card) => {
+  document.querySelectorAll('.dr-card').forEach((card) => {
     const isCurrent = card.dataset.id === player.current.id;
     card.classList.toggle('is-playing', isCurrent);
     card.classList.toggle('is-audible', isCurrent && !audio.paused);
@@ -657,8 +657,8 @@ function rowBaseReader(source) {
       const pooled = (session.state && session.state.pool && session.state.pool[id]) || {};
       cache.set(id, card ? {
         id,
-        album: card.dataset.album || card.querySelector('.album-title').textContent,
-        artist: card.querySelector('.album-artist').textContent,
+        album: card.dataset.album || card.querySelector('.dr-card-title').textContent,
+        artist: card.querySelector('.dr-card-artist').textContent,
         art: coverUrl(pooled.art, SMALL_COVER),
         url: httpsOrEmpty(pooled.url),
         wished: session.wished.has(id),
@@ -799,14 +799,17 @@ async function recoverFromAudioError() {
   }
   recoveredAt = `${id}:${index}`;
   const position = audio.currentTime;
+  const same = () => player.current.id === id && player.current.index === index;   // (another song may have been chosen while the page of the album loaded)
   try {
     const tracks = await fetchTracks(player.album, { fresh: true });
-    if (!tracks[index]) return;
+    if (!same()) return;
+    if (!tracks[index]) throw new Error('the song is no longer there');
     player.current.tracks = tracks;
     audio.src = tracks[index].src;
     audio.currentTime = position;
     await audio.play();
   } catch {
+    if (!same()) return;
     player.message = "Couldn't play this track. Try the next one.";
     emit(true);
   }

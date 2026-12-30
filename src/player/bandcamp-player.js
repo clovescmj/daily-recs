@@ -19,7 +19,7 @@
   // The icon of the Liked Songs list (Material "library music": your own file, as it is).
   const LIKED_ICON = `<svg class="x-icon" viewBox="0 0 24 24" role="img" aria-label="Liked Songs"><title>Liked Songs</title><path d="M12.66 15.333Q13.778 15.333 14.556 14.56q0.778 -0.773 0.778 -1.893v-5.333h3.333v-2.667H14v5.694q-0.306 -0.167 -0.625 -0.264T12.667 10q-1.12 0 -1.893 0.771 -0.773 0.772 -0.773 1.889Q10 13.778 10.771 14.556q0.772 0.778 1.889 0.778ZM7.333 18.667q-0.825 0 -1.412 -0.587Q5.333 17.492 5.333 16.667v-13.333q0 -0.825 0.587 -1.412Q6.508 1.333 7.333 1.333h13.333q0.825 0 1.412 0.587Q22.667 2.508 22.667 3.333v13.333q0 0.825 -0.587 1.412Q21.492 18.667 20.667 18.667H7.333ZM3.333 22.667q-0.825 0 -1.412 -0.587Q1.333 21.492 1.333 20.667v-15.333h2v15.333h15.333v2H3.333Z"/></svg>`;
   const LIKED_PATH = 'M12.66 15.333Q13.778 15.333 14.556 14.56q0.778 -0.773 0.778 -1.893v-5.333h3.333v-2.667H14v5.694q-0.306 -0.167 -0.625 -0.264T12.667 10q-1.12 0 -1.893 0.771 -0.773 0.772 -0.773 1.889Q10 13.778 10.771 14.556q0.772 0.778 1.889 0.778ZM7.333 18.667q-0.825 0 -1.412 -0.587Q5.333 17.492 5.333 16.667v-13.333q0 -0.825 0.587 -1.412Q6.508 1.333 7.333 1.333h13.333q0.825 0 1.412 0.587Q22.667 2.508 22.667 3.333v13.333q0 0.825 -0.587 1.412Q21.492 18.667 20.667 18.667H7.333ZM3.333 22.667q-0.825 0 -1.412 -0.587Q1.333 21.492 1.333 20.667v-15.333h2v15.333h15.333v2H3.333Z';
-  const EMPTY_LIKED = `<li class="empty"><svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${LIKED_PATH}"/></svg><strong>No liked songs yet</strong><span>Click the ${svg(P.addCircle, 'ci', '', 'Add to Liked Songs')} on an album or in the player to save songs here.</span></li>`;
+  const EMPTY_LIKED = `<li class="dr-empty"><svg class="dr-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${LIKED_PATH}"/></svg><strong>No liked songs yet</strong><span>Click the ${svg(P.addCircle, '', '', 'Add to Liked Songs')} on an album or in the player to save songs here.</span></li>`;
   const isImageUrl = (u) => typeof u === 'string' && /^(https:|data:image)/.test(u);
   const mmss = (s) => (isFinite(s) && s > 0 ? `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '00:00');
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,7 +29,7 @@
   const action = (name, on, label, onLabel, path, onPath) => `<a href="#" class="dr-act dr-act--${ACT_KIND[name]} q-${name}${on ? ' on' : ''}" data-act="${name}" title="${on ? onLabel : label}" aria-label="${on ? onLabel : label}">${svg(on ? onPath : path, 'ci', '', on ? onLabel : label)}</a>`;
   const queueVersion = (items) => items.map((it) => `${it.id}:${it.i === undefined ? '' : it.i}${it.sec || ''}${it.wished ? 'w' : ''}${it.saved ? 's' : ''}${it.placeholder ? 'p' : ''}`).join(',');
   /** The cover of a row (the same box when there is none, so the rows keep their height). */
-  const rowCover = (art) => `<span class="qcover" role="button" tabindex="0" aria-label="Play song">${isImageUrl(art) ? `<img src="${esc(art)}" alt="">` : ''}<span class="qplay"><svg class="qp-play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P.play}"/></svg><svg class="qp-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P.pause}"/></svg></span></span>`;
+  const rowCover = (art) => `<span class="dr-row-cover" role="button" tabindex="0" aria-label="Play song">${isImageUrl(art) ? `<img src="${esc(art)}" alt="">` : ''}<span class="dr-row-play"><svg class="dr-play-start" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P.play}"/></svg><svg class="dr-play-pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P.pause}"/></svg></span></span>`;
   /**
    * The song and the artist (or the album) of a row: one link to the album, in a new tab, that wraps both lines and is underlined under the pointer.
    * Without an address, the same two lines as plain text.
@@ -37,8 +37,8 @@
   const rowText = (title, sub, url) => {
     const lines = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
     const link = typeof url === 'string' && url.startsWith('https://')
-      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="qlink" data-open title="View album">${lines}</a>` : `<span class="qlink">${lines}</span>`;
-    return `<span class="qtext">${link}</span>`;
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="dr-row-link" data-open title="View album">${lines}</a>` : `<span class="dr-row-link">${lines}</span>`;
+    return `<span class="dr-row-text">${link}</span>`;
   };
   const pct = (x) => `${Math.max(0, Math.min(1, x || 0)) * 100}%`;
 
@@ -66,8 +66,8 @@
         <div class="transport"><div class="prev"><div class="icon prev-icon" role="button" tabindex="0" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M4 2h4v20H4zM8 12 24 2v20zM22 12 38 2v20z"/></svg></div></div><div class="next"><div class="icon next-icon" role="button" tabindex="0" aria-label="Next track" title="Next track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M34 2h4v20h-4zM4 2l16 10L4 22zM18 2l16 10L18 22z"/></svg></div></div></div>
       </div>
       <div class="col col-4-15 controls-extra">
-        <a href="#" class="x-btn x-queue" title="Recommendations queue" aria-label="Recommendations queue">${svg(P.queue, 'x-icon', '', 'Recommendations queue')}</a>
-        <a href="#" class="x-btn x-saved" title="Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
+        <a href="#" class="x-btn x-queue" role="button" aria-haspopup="dialog" aria-expanded="false" title="Recommendations queue" aria-label="Recommendations queue">${svg(P.queue, 'x-icon', '', 'Recommendations queue')}</a>
+        <a href="#" class="x-btn x-saved" role="button" aria-haspopup="dialog" aria-expanded="false" title="Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
         <span class="dr-sep" aria-hidden="true"></span>
         <div class="vol">
           <div class="vol-icon-wrapper" role="button" tabindex="0" aria-label="Mute or unmute" title="Mute or unmute">${svg(P.vol, 'vol-icon', '', 'Volume')}</div>
@@ -103,6 +103,13 @@
       const t = e.target.closest('[role=button]');
       if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
     });
+    // A cover that does not load: the empty box, never the broken image of the browser (`error` does not bubble, so it is caught on the way down)
+    let failedArt = '';
+    el.addEventListener('error', (e) => {
+      const img = e.target;
+      if (img.tagName !== 'IMG') return;
+      if (img.closest('.np-art')) { failedArt = img.getAttribute('src') || ''; img.removeAttribute('src'); } else img.remove();
+    }, true);
     let seeking = false, lastState = null;
     const setText = (node, v) => { if (node.textContent !== v) node.textContent = v; };
     const setStyle = (node, prop, v) => { if (node.style[prop] !== v) node.style[prop] = v; };
@@ -134,6 +141,7 @@
     q('.vol-slider').addEventListener('keydown', (e) => {
       const d = { ArrowRight: 0.05, ArrowUp: 0.05, ArrowLeft: -0.05, ArrowDown: -0.05 }[e.key];
       if (d !== undefined && lastState) { e.preventDefault(); onCmd('vol', Math.max(0, Math.min(1, (lastState.vol || 0) + d))); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); onCmd('vol', e.key === 'End' ? 1 : 0); }
     });
     q('.playpause').addEventListener('click', () => onCmd('toggle'));
     q('.prev-icon').addEventListener('click', (e) => { if (!e.currentTarget.classList.contains('disabled')) onCmd('prev'); });
@@ -145,13 +153,17 @@
     // the queue and the Liked list are two panels over the bar: opening one closes the other
     /** Opening the queue brings the album that is playing to the top of the list, under its "Playing now" heading. */
     const scrollToPlaying = () => {
-      const list = q('.queue ol'); const row = list.querySelector('li.active');
+      const list = q('.queue ol'); const row = list.querySelector('li.is-now');
       if (!row) { list.scrollTop = 0; return; }
-      const from = row.previousElementSibling && row.previousElementSibling.classList.contains('qsec') ? row.previousElementSibling : row;
+      const from = row.previousElementSibling && row.previousElementSibling.classList.contains('dr-row-head') ? row.previousElementSibling : row;
       list.scrollTop += from.getBoundingClientRect().top - list.getBoundingClientRect().top;
     };
     // (a panel open: the notices of the page move to its left, see profile-tab.css)
-    const markPanelOpen = () => document.body.classList.toggle('dr-panel-open', q('.queue').classList.contains('show') || q('.saved').classList.contains('show'));
+    const markPanelOpen = () => {
+      const queueOpen = q('.queue').classList.contains('show'); const savedOpen = q('.saved').classList.contains('show');
+      q('.x-queue').setAttribute('aria-expanded', String(queueOpen)); q('.x-saved').setAttribute('aria-expanded', String(savedOpen));
+      document.body.classList.toggle('dr-panel-open', queueOpen || savedOpen);
+    };
     const setQueue = (on) => { if (on) setSaved(false); q('.queue').classList.toggle('show', on); q('.x-queue').classList.toggle('active', on); if (on) scrollToPlaying(); markPanelOpen(); };
     const setSaved = (on) => { if (on) setQueue(false); q('.saved').classList.toggle('show', on); q('.x-saved').classList.toggle('active', on); markPanelOpen(); };
     q('.x-queue').addEventListener('click', (e) => { e.preventDefault(); setQueue(!q('.queue').classList.contains('show')); });
@@ -175,7 +187,7 @@
       if (!li) return;
       if (e.target.closest('[data-open]')) return; // the link of the song and the artist opens the album in a new tab
       const act = e.target.closest('[data-act]');
-      if (!act && li.classList.contains('active')) { onCmd('toggle'); return; } // the song that plays: the click pauses or resumes it
+      if (!act && li.classList.contains('is-now')) { onCmd('toggle'); return; } // the song that plays: the click pauses or resumes it
       const i = li.dataset.i === undefined ? -1 : Number(li.dataset.i);
       const track = { id: li.dataset.id, i, title: li.dataset.title || '' };
       if (act) { e.preventDefault(); onCmd(act.dataset.act, act.dataset.act === 'save' ? track : li.dataset.id); } // (a song row: its own + )
@@ -200,7 +212,7 @@
       if (s.has && el.hidden) { el.hidden = false; void el.offsetWidth; }
       el.classList.toggle('is-offscreen', !s.has);
       const img = q('.np-art img');
-      if (isImageUrl(s.art)) { if (img.getAttribute('src') !== s.art) img.src = s.art; } else img.removeAttribute('src');
+      if (isImageUrl(s.art) && s.art !== failedArt) { if (img.getAttribute('src') !== s.art) img.src = s.art; } else img.removeAttribute('src');
       q('.np-art').href = q('.np-link').href = typeof s.url === 'string' && s.url.startsWith('https://') ? s.url : '#'; // (only https: this page is bandcamp.com)
       img.alt = s.albumTitle ? `Cover of ${s.albumTitle}${s.artist ? ` by ${s.artist}` : ''}` : 'No album playing';
       setText(q('.now-playing .title:not(.song)'), s.albumTitle || ''); // hidden: WebScrobbler reads the album from the first `.now-playing .title`, as on Bandcamp's own player
@@ -214,33 +226,33 @@
       if (sig !== queueSig) {
         queueSig = sig;
         const NAMES = { played: 'Played', now: 'Playing now', next: 'Up next' };
-        const sectionLi = (name) => `<li class="qsec">${name}</li>`;
+        const sectionLi = (name) => `<li class="dr-row-head">${name}</li>`;
         // the rows say themselves which songs played, which plays now and which come next
         const heading = (it, i) => (i === 0 || queue[i - 1].sec !== it.sec ? sectionLi(NAMES[it.sec]) : '');
         const sub = (it) => (it.track ? `${it.artist} · ${it.album}` : it.artist); // (a card whose song is not known: the album, with no song to say)
         // (the rows are drawn again: the control that has the keyboard focus gets it back, or it would fall out of the panel)
-        const focused = document.activeElement && document.activeElement.closest('#dr-player .queue:not(.saved) li [data-act], #dr-player .queue:not(.saved) li .qcover');
+        const focused = document.activeElement && document.activeElement.closest('#dr-player .queue:not(.saved) li [data-act], #dr-player .queue:not(.saved) li .dr-row-cover');
         const focusedId = focused && focused.closest('li').dataset.id;
         q('.queue ol').innerHTML = queue.map((it, i) => {
           const current = it.sec === 'now';
           const song = it.track === true;
           return heading(it, i)
-            + `<li data-id="${esc(it.id)}" data-sec="${esc(it.sec || '')}"${it.liked ? ' data-liked="1"' : ''}${song ? ` data-i="${esc(it.i)}" data-title="${esc(it.title)}"` : ''} class="${current ? 'active' : ''}" title="${current ? (s.playing ? 'Pause' : 'Play') : 'Play song'}">${rowCover(it.art)}${rowText(it.title, sub(it), it.url)}<span class="qact">`
+            + `<li data-id="${esc(it.id)}" data-sec="${esc(it.sec || '')}"${it.liked ? ' data-liked="1"' : ''}${song ? ` data-i="${esc(it.i)}" data-title="${esc(it.title)}"` : ''} class="dr-row${current ? ' is-now' : ''}" title="${current ? (s.playing ? 'Pause' : 'Play') : 'Play song'}">${rowCover(it.art)}${rowText(it.title, sub(it), it.url)}<span class="dr-row-actions">`
             + action('wish', it.wished, 'Add to wishlist', 'Remove from wishlist', P.heart, P.heartOn)
             + (song
               ? action('save', it.saved, 'Add to Liked Songs', 'Remove from Liked Songs', P.addCircle, P.checkCircle)
               : action('saveAlbum', it.saved, 'Add song to Liked Songs', 'Remove song from Liked Songs', P.addCircle, P.checkCircle))
             + action('dislike', false, 'Don\'t show music like this', 'Show this album again', P.block, P.block)
             + '</span></li>';
-        }).join('') + (s.queueMore ? '<li class="qmore">More songs load as you listen</li>' : '');
+        }).join('') + (s.queueMore ? '<li class="dr-row-more">More songs load as you listen</li>' : '');
         const row = focusedId && [...q('.queue ol').children].find((li) => li.dataset.id === focusedId);
-        if (row) row.querySelector(focused.dataset.act ? `[data-act="${focused.dataset.act}"]` : '.qcover').focus({ preventScroll: true });
+        if (row) row.querySelector(focused.dataset.act ? `[data-act="${focused.dataset.act}"]` : '.dr-row-cover').focus({ preventScroll: true });
       }
-      const playingRow = q('.queue ol li.active');
+      const playingRow = q('.queue ol li.is-now');
       if (playingRow) {
         const label = s.playing ? 'Pause' : 'Play'; // (the song that plays: its click pauses or resumes it)
         playingRow.title = label;
-        playingRow.querySelector('.qcover').setAttribute('aria-label', label);
+        playingRow.querySelector('.dr-row-cover').setAttribute('aria-label', label);
       }
       // the count at the top is of the songs of the queue (each card is one song); the foot says how far it has gone
       const songs = s.queueAlbums != null ? s.queueAlbums : queue.length;
@@ -263,14 +275,14 @@
         }
         savedCount = s.savedList.length;
         q('.saved ol').innerHTML = s.savedList.length
-          ? s.savedList.map((it) => `<li data-id="${esc(it.id)}" data-i="${esc(it.i)}" data-title="${esc(it.title || '')}" title="Play song">${rowCover(it.art)}${rowText(it.title, `${it.artist} · ${it.album}`, it.url)}<span class="qact">`
+          ? s.savedList.map((it) => `<li class="dr-row" data-id="${esc(it.id)}" data-i="${esc(it.i)}" data-title="${esc(it.title || '')}" title="Play song">${rowCover(it.art)}${rowText(it.title, `${it.artist} · ${it.album}`, it.url)}<span class="dr-row-actions">`
             + action('wish', it.wished, 'Add to wishlist', 'Remove from wishlist', P.heart, P.heartOn)
             + action('save', true, '', 'Remove from Liked Songs', P.addCircle, P.checkCircle)
             + '</span></li>').join('')
           : EMPTY_LIKED;
         q('.l-count').textContent = s.savedList.length ? `${s.savedList.length} ${s.savedList.length === 1 ? 'song' : 'songs'}` : '';
       }
-      q('.queue').classList.toggle('audible', !!s.playing);
+      q('.queue ol').classList.toggle('is-audible', !!s.playing);
       // wishlist heart and thumb down: each one has its own icon and label
       const paint = (selector, on, offLabel, onLabel, offPath, onPath) => {
         const el = q(selector); el.classList.toggle('on', on);

@@ -3,7 +3,6 @@
    The base is in styles/page.css and the shared parts in styles/components.css.
    Sections: header · controls · lists of the day · status · album grid · card actions · profile-tab layout. */
 
-.empty-state { color: var(--dr-text-muted); padding: var(--dr-space-3xl) 0; text-align: center; }
 
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-header {
@@ -11,13 +10,6 @@
   padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
 .page-heading { display: flex; align-items: center; gap: var(--dr-space-m); }
-/* Same play / pause button as Bandcamp's player bar: a square with a thin border, black triangle or two bars. */
-.play-all { flex: none; width: 41px; height: 41px; padding: 0; border: 1px solid var(--dr-border-soft); background: var(--dr-white); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.play-all:hover { border-color: var(--dr-border); }
-.play-all:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
-.play-all svg { width: 28px; height: 28px; fill: var(--dr-gray-700); display: block; } /* Material's play and pause: the glyph takes about half of the box */
-.play-all .play-all-pause, .play-all.is-playing .play-all-play { display: none; }
-.play-all.is-playing .play-all-pause { display: block; }
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
 .page-subtitle { margin: 0; font-size: var(--dr-font-m); line-height: var(--dr-line-m); color: var(--dr-text-muted); }
 .page-actions { display: flex; gap: var(--dr-space-m); }
@@ -31,20 +23,12 @@
 
 /* ── The lists: a toggle that works like radio buttons, in two groups: the recommendations of the day (Best matches, Surprise me) and the searches (Tags, with its genre picker) ── */
 .view-switch { display: flex; gap: var(--dr-space-s); }
-.view-group { display: flex; }
-.view-group > * + * { margin-left: -1px; }
-.view-group > .dr-button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; } /* a segment of a group: only the two ends are rounded */
-.view-group > .dr-button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 @media (max-width: 520px) { .view-switch { flex-direction: column; } .landing-options { align-items: center; } } /* one row for each group */
-.view-group .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
+.dr-segments .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
 .tags-picker { position: relative; }
 .tags-menu { top: calc(100% + 6px); left: 0; z-index: var(--dr-z-menu); width: 340px; max-width: calc(100vw - 32px); } /* looks and opening come from .dr-menu */
 .tags-menu.align-right { left: auto; right: 0; }   /* when the left-aligned menu would run past the window */
-.tags-input {
-  display: block; width: calc(100% - 24px); margin: var(--dr-space-m) var(--dr-space-m) var(--dr-space-xs); padding: var(--dr-space-xs) var(--dr-space-s); font: inherit; font-size: var(--dr-font-s);
-  border: 1px solid var(--dr-input-border); border-radius: var(--dr-radius); outline: none; -webkit-appearance: none; appearance: none;
-}
-.tags-input:focus { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
+.tags-menu .dr-field { width: calc(100% - 24px); margin: var(--dr-space-m) var(--dr-space-m) var(--dr-space-xs); }
 .tags-add:empty { display: none; }
 .tags-list, .tags-typed { list-style: none; margin: 0; padding: 0; }
 .tags-typed:empty { display: none; }
@@ -61,13 +45,13 @@
 .tags-foot .dr-button { width: 100%; }
 
 /* Until the page knows what to show (the opening screen or a list), it stays blank: no flash of the wrong state. main.js lifts it. */
-.is-booting .page-header, .is-booting .album-grid, .is-booting .section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
+.is-booting .page-header, .is-booting .dr-grid, .is-booting .dr-section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
 
 /* ── Opening screen ──────────────────────────────────────────────────────────────────────────────────────────────── */
-.is-landing .page-header, .is-landing .album-grid, .is-landing .section-title, .is-landing .discover { display: none; }
+.is-landing .page-header, .is-landing .dr-grid, .is-landing .dr-section-title, .is-landing .discover { display: none; }
 .landing { text-align: center; padding: var(--dr-space-2xl) 0 var(--dr-space-xl); min-height: 380px; transition: opacity var(--dr-dur-base) var(--dr-ease); } /* min-height: room for the tags menu (landing.js measures it): no jump when it opens */
 .landing.is-leaving { opacity: 0; pointer-events: none; }  /* "Start digging": it fades out, then the list fades in (is-revealing) */
-.is-revealing .page-header, .is-revealing .status-box, .is-revealing .album-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
+.is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
 @keyframes dr-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .landing-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
 .landing-subtitle { margin: var(--dr-space-2xs) 0 var(--dr-space-xl); font-size: var(--dr-font-m); color: var(--dr-text-muted); }
@@ -80,26 +64,12 @@
 .more-status .dr-button { margin-top: var(--dr-space-s); }
 .more-status-sub { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 .more-status .dr-icon { color: var(--dr-success); }
-.eq.eq--small { height: 14px; gap: var(--dr-space-2xs); }
-.eq--small i { width: 3px; }
-.eq--small i:nth-child(1) { height: 7px; } .eq--small i:nth-child(2) { height: 14px; } .eq--small i:nth-child(3) { height: 10px; }
 /* while the radio is finding albums: a placeholder after the last card, where they will come */
-.album-grid.is-growing::after { content: ''; aspect-ratio: 1; margin: var(--dr-space-s); border: 1px dashed var(--dr-border); border-radius: var(--dr-radius); animation: skeleton-in var(--dr-dur-slow) var(--dr-ease) both; }
+.dr-grid.is-growing::after { content: ''; aspect-ratio: 1; margin: var(--dr-space-s); border: 1px dashed var(--dr-border); border-radius: var(--dr-radius); animation: dr-skeleton-in var(--dr-dur-slow) var(--dr-ease) both; }
 .status-box { margin-bottom: var(--dr-space-xl); }
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
-.status-box progress { display: block; width: 100%; height: 6px; margin-top: var(--dr-space-s); border: 0; border-radius: var(--dr-radius); overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--dr-gray-200); }
-.status-box progress::-webkit-progress-bar { background: var(--dr-gray-200); }                  /* a light track, so the bar is easy to see */
-.status-box progress::-webkit-progress-value { background: var(--dr-accent); transition: width var(--dr-dur-base) var(--dr-ease); }
-.status-box progress::-moz-progress-bar { background: var(--dr-accent); }
-/* no known total yet: a bar that slides along the track */
-.status-box progress:indeterminate::-webkit-progress-bar {
-  background: linear-gradient(90deg, var(--dr-gray-200) 0 35%, var(--dr-accent) 35% 65%, var(--dr-gray-200) 65% 100%) 0 0 / 300% 100%; animation: bar-slide var(--dr-loop-bar) linear infinite;
-}
-@keyframes bar-slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .status-box progress:indeterminate::-webkit-progress-bar { animation: none; } }
-
 /* While a list is being built: an equalizer, what is going on (and how far it is, when that is known), a thin bar, and placeholders for the albums */
 .status-box.is-loading { padding: 0; overflow: hidden; } /* (the bar at its foot follows the rounded corners) */
 .loading { display: flex; align-items: center; gap: var(--dr-space-m); padding: var(--dr-space-m) var(--dr-space-l); min-height: 68px; box-sizing: border-box; } /* fixed height: the text is centred in it, whether it has one line or two */
@@ -121,98 +91,17 @@
 .loading-sub.is-on { grid-template-rows: 1fr; opacity: 1; margin-top: var(--dr-space-2xs); }
 .loading-sub span { overflow: hidden; min-height: 0; font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-.status-box.is-loading progress { height: 3px; margin: 0; border-radius: 0; }
-.eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 24px; flex: none; }
-.eq i { display: block; width: 4px; border-radius: 1px; background: var(--dr-accent); transform-origin: bottom; animation: eq-dance var(--dr-loop-eq) ease-in-out infinite; }
-.eq i:nth-child(1) { height: 10px; animation-delay: -.2s; } .eq i:nth-child(2) { height: 22px; animation-delay: -.5s; }
-.eq i:nth-child(3) { height: 15px; animation-delay: -.1s; } .eq i:nth-child(4) { height: 24px; animation-delay: -.7s; }
-.eq i:nth-child(5) { height: 9px; animation-delay: -.35s; }
-@keyframes eq-dance { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
-.skeleton { animation: skeleton-in var(--dr-dur-slow) var(--dr-ease) both; animation-delay: calc(var(--dr-index, 0) * var(--dr-stagger)); } /* the cards come in one after the other */
-.skeleton-cover, .skeleton-line {
-  background: linear-gradient(90deg, var(--dr-gray-200) 0, var(--dr-gray-100) 50%, var(--dr-gray-200) 100%) 0 0 / 600px 100%; animation: shimmer var(--dr-loop-shimmer) linear infinite;
-}
-.skeleton-cover { aspect-ratio: 1; margin-bottom: var(--dr-space-s); }
-.skeleton-line { height: 10px; width: 45%; margin-bottom: var(--dr-space-s); border-radius: 2px; }
-.skeleton-line.wide { width: 70%; } .skeleton-line.short { width: 30%; }
-@keyframes shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
-@keyframes skeleton-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .album-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .loading-sub { transition: none; } .eq i, .skeleton, .skeleton-cover, .skeleton-line, .album-grid.is-growing::after { animation: none; } .eq i { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .landing { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .loading-sub { transition: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
-.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--dr-space-xl) var(--dr-space-l); }
-.section-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0 0 var(--dr-space-m); font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); }
-.section-title > span:first-child { display: contents; }
-.section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }
+.dr-section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }
 .discover { margin-top: var(--dr-space-xl); padding-top: var(--dr-space-xl); border-top: 1px solid var(--dr-line); }   /* the line above "From Bandcamp Discover" is what tells it apart from the albums of the collection */
 .discover-more { display: flex; justify-content: center; margin: var(--dr-space-xl) 0 var(--dr-space-s); }
-.album-grid > .status-box--icon { grid-column: 1 / -1; margin-bottom: 0; }   /* the note of a list with nothing from the collection: the status box, with an icon */
+.dr-grid > .status-box--icon { grid-column: 1 / -1; margin-bottom: 0; }   /* the note of a list with nothing from the collection: the status box, with an icon */
 .status-box--icon { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-space-m); }
 .status-box--icon strong { display: inline; white-space: normal; }
 .status-box--icon .note-aside { margin-left: auto; padding-left: var(--dr-space-m); color: var(--dr-text-muted); white-space: nowrap; }
-.album-grid > .empty-state { grid-column: 1 / -1; padding: var(--dr-space-xl) 0; }
-.album-card { display: flex; flex-direction: column; padding: var(--dr-space-s); border: 1px dotted transparent; background: var(--dr-white); }
-.album-card:hover, .album-card:focus-within { border-color: var(--dr-border-hover); }
-.album-card.is-playing { border: 1px solid var(--dr-border-active); }
-
-.album-cover { position: relative; display: block; }
-.album-cover img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--dr-surface-soft); border: 1px solid var(--dr-line); }
-
-/* Play overlay: Bandcamp's 74×54 black box on a 210px cover (kept proportional), 50% opacity, white 17×20 triangle. */
-.cover-play {
-  position: absolute; left: 32.86%; top: 34.76%; width: 35.24%; height: 25.71%; padding: 0; border: 0; border-radius: var(--dr-radius);
-  background: var(--dr-scrim); font-size: 0; line-height: 0; opacity: 0; transition: opacity var(--dr-dur-fast) ease-out; cursor: pointer;
-}
-.cover-play::before {
-  content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: 0; height: 0; border-left: 17px solid var(--dr-white); border-top: 10px solid transparent; border-bottom: 10px solid transparent;
-}
-.album-card:hover .cover-play, .album-card:focus-within .cover-play, .album-card.is-playing .cover-play { opacity: 1; }
-.album-card.is-audible .cover-play::before { /* pause bars while the album is playing */
-  border: 0; width: 17px; height: 20px; background: linear-gradient(90deg, var(--dr-white) 0 5px, transparent 5px 12px, var(--dr-white) 12px 17px);
-}
-
-/* "Don't show again" badge: takes the place of the play overlay, same box. Only exists on disliked cards. */
-.cover-badge {
-  display: none; position: absolute; left: 32.86%; top: 34.76%; width: 35.24%; height: 25.71%; border-radius: var(--dr-radius);
-  background: var(--dr-scrim); align-items: center; justify-content: center; cursor: default; /* hover shows the tooltip */
-}
-.cover-badge svg { width: 30px; height: 30px; fill: var(--dr-white); display: block; }
-
-.album-body { padding: var(--dr-space-s) 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1; }
-.album-title, .album-line { align-self: flex-start; } /* hover only over the text, not the whole row */
-.album-title { font-size: var(--dr-font-m); font-weight: var(--dr-weight-bold); color: var(--dr-text); line-height: var(--dr-line-tight); }
-.album-line { color: var(--dr-text-muted); }   /* "by" and "from" are plain text; the name after each is the link */
-.album-artist, .album-album { color: inherit; }
-/* each of the three is a link of its own: the hover of the card does nothing to them, and only the one under the pointer is underlined
-   (and darkened, for the artist and the album) */
-.album-title:hover, .album-artist:hover, .album-album:hover { color: var(--dr-text); text-decoration: underline; }
-
-/* Disliked this visit: dimmed (not removed) so it can be undone; the action row keeps its full colours. */
-.album-card.is-disliked .album-cover img { filter: grayscale(1); opacity: .5; transition: opacity var(--dr-menu-dur); }
-.album-card.is-disliked :is(.album-title, .album-line) { opacity: .4; transition: opacity var(--dr-menu-dur); }
-.album-card.is-disliked:hover .album-cover img,
-.album-card.is-disliked:hover :is(.album-title, .album-line) { opacity: .7; }
-.album-card.is-disliked .cover-play { display: none; }
-.album-card.is-disliked .cover-badge { display: inline-flex; }
-
-/* Played: the cover steps back and says so in its corner; the card that plays now, or that was hidden, has its own look.
-   The keyboard brings the cover back like the pointer does (:focus-visible: after a click the focus stays in the card, and the cover must not). */
-.played-badge { display: none; }
-.album-card.is-played:not(.is-disliked) .album-cover img { opacity: .55; transition: opacity var(--dr-menu-dur); }
-.album-card.is-played:not(.is-disliked):hover .album-cover img,
-.album-card.is-played:not(.is-disliked):has(:focus-visible) .album-cover img { opacity: 1; }
-.album-card.is-played:not(.is-disliked) .played-badge {
-  display: block; position: absolute; left: var(--dr-space-s); top: var(--dr-space-s); padding: var(--dr-space-xs) var(--dr-space-s);
-  background: var(--dr-ink-72); color: var(--dr-text-inverse); font-size: var(--dr-font-s); line-height: var(--dr-line-xs); pointer-events: none;
-}
-
-/* ── Card actions: ♥ wishlist on the left · ⊘ don't show music like this on the right ────────────────────────── */
-.album-actions { margin-top: auto; padding-top: var(--dr-space-s); font-size: var(--dr-font-base); color: var(--dr-text-faint); display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-icon-gap); }
-.album-actions a { color: var(--dr-accent); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-.album-actions a:hover { text-decoration: underline; }
-.album-actions .action-dislike { margin-left: auto; } /* the "don't show" icon sits at the right edge of the card */
-
+.dr-grid > .dr-empty { grid-column: 1 / -1; }
 /* ── Footer ───────────────────────────────────────────────────────────────────────────────────────────── */
 .page-footer { margin: var(--dr-space-2xl) 0 var(--dr-space-s); padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-line); font-size: var(--dr-font-s); color: var(--dr-text-faint); }
 
@@ -222,7 +111,3 @@
 .recs-page .page-title { font-size: var(--dr-font-title); }
 .recs-page .page-header { margin-bottom: var(--dr-space-xl); }            /* 24px from the line under the header to the first title (16px of padding below the subtitle stays) */
 .recs-page .page-footer { margin-top: var(--dr-space-2xl); }
-
-/* No grey flash or box on the icons of a card when they are clicked (the keyboard focus ring stays) */
-.album-actions a:active, .album-actions a:focus { background: transparent; box-shadow: none; }
-.album-actions a:focus:not(:focus-visible) { outline: none; }

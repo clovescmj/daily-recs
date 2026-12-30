@@ -140,8 +140,11 @@
   --dr-label-lift: 0px;                    /* optical alignment of a button label: how far the text is raised (the box keeps its size); the large button raises it by 1px */
   --dr-icon-size: 18px;                    /* every icon (cards, lists, queue, player bar, the buttons): the 18 px variants of Material Symbols; not the big play and pause, nor the arrows */
   --dr-icon-gap: var(--dr-space-m);
+  --dr-hit-grow: 3px;                      /* how far the area to click on goes beyond an icon, on each side: 18 + 3 + 3 = 24 */
   --dr-menu-pad-x: var(--dr-space-m);
   --dr-row-pad-y: 5px;
+  --dr-row-media-pad-y: 6px;               /* a row with a cover (the queue, Liked Songs): Bandcamp's own spacing */
+  --dr-row-media-gap: 10px;
 
   /* layers: the bar, its panels and what flies over it share one stacking context (#dr-player); the notices and the modal sit above the whole bar */
   --dr-z-menu: 25;

@@ -37,21 +37,21 @@ test('cardHtml escapes album text and exposes accessible names', () => {
 });
 
 test('every card carries the Played mark, which only shows on the ones that played', () => {
-  assert.match(cardHtml(album, {}), /<span class="played-badge">Played<\/span>/);
+  assert.match(cardHtml(album, {}), /<span class="dr-card-played">Played<\/span>/);
   assert.ok(!cardHtml(album, {}).includes('is-played'));
 });
 
 test('a card is for one song: its title, the artist and the album under it, and the + is for the song', () => {
   const html = cardHtml({ ...album, song: { title: 'The <i>Song</i>', i: 2, trackId: '77', url: 'https://x.bandcamp.com/track/the-song' } }, { saved: false, disliked: false });
-  assert.match(html, /class="album-title"[^>]*>The &lt;i&gt;Song&lt;\/i&gt;<\/a>/);
-  assert.match(html, /class="album-artist"[^>]*>O&#39;Brien<\/a>/);
-  assert.match(html, /class="album-album"[^>]*>A &lt;b&gt;&quot;Title&quot;&lt;\/b&gt;<\/a>/);
+  assert.match(html, /class="dr-card-title"[^>]*>The &lt;i&gt;Song&lt;\/i&gt;<\/a>/);
+  assert.match(html, /class="dr-card-artist"[^>]*>O&#39;Brien<\/a>/);
+  assert.match(html, /class="dr-card-album"[^>]*>A &lt;b&gt;&quot;Title&quot;&lt;\/b&gt;<\/a>/);
   // three links: the song, the artist (the site that published it) and the album, each with its own address
-  assert.match(html, /<a class="album-title" href="https:\/\/x\.bandcamp\.com\/track\/the-song"/);
-  assert.match(html, /<a class="album-artist" href="https:\/\/x\.bandcamp\.com\/"/);
-  assert.match(html, /<a class="album-album" href="https:\/\/x\.bandcamp\.com\/album\/a"/);
-  assert.match(html, /by <a class="album-artist"/);   // ("by" and "from" are outside the links: the hover underlines the name only)
-  assert.match(html, /from <a class="album-album"/);
+  assert.match(html, /<a class="dr-card-title" href="https:\/\/x\.bandcamp\.com\/track\/the-song"/);
+  assert.match(html, /<a class="dr-card-artist" href="https:\/\/x\.bandcamp\.com\/"/);
+  assert.match(html, /<a class="dr-card-album" href="https:\/\/x\.bandcamp\.com\/album\/a"/);
+  assert.match(html, /by <a class="dr-card-artist"/);   // ("by" and "from" are outside the links: the hover underlines the name only)
+  assert.match(html, /from <a class="dr-card-album"/);
   assert.match(html, /data-save[^>]*aria-label="Add song to Liked Songs: /);
   assert.match(html, /data-album="A &lt;b&gt;/);   // (the queue reads the album title from here, not from the first line)
 });
@@ -99,4 +99,14 @@ test('the loading box has a second line only when there is something to say', ()
   assert.equal(progressParts({ phase: PHASE.SAMPLING, done: 12, total: 60 }).detail, '12 of 60 albums');
   assert.equal(progressParts({ phase: PHASE.RANKING, candidates: 340 }).detail, '340 found');
   assert.match(progressParts({ phase: PHASE.SAMPLING, mode: 'tags', tagLabels: ['ambient'], done: 1, total: 4 }).title, /ambient/);
+});
+
+test('a card without a cover, or whose cover does not load, shows the empty box and not a broken image', async () => {
+  const { replaceBrokenCovers } = await import('../src/pages/recs/cards.js');
+  assert.match(cardHtml({ ...album, art: '' }, {}), /<img src="data:image\/gif;base64,/);
+  let listener;
+  replaceBrokenCovers({ addEventListener: (type, fn, capture) => { assert.equal(type, 'error'); assert.equal(capture, true); listener = fn; } });
+  const image = { tagName: 'IMG', src: 'https://f4.bcbits.com/img/a1_16.jpg', closest: () => ({}), getAttribute() { return this.src; } };
+  listener({ target: image });
+  assert.match(image.src, /^data:image\/gif/);
 });

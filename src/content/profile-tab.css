@@ -2,11 +2,7 @@
 .dr-hidden { display: none !important; }
 #grid-tabs li.dr-tab { cursor: pointer; }
 /* "35 new" after the tab name, with Bandcamp's own values for the "New" tag of the playlists tab (.grids ol.tabs .tab-title .tab-new-badge) */
-#grid-tabs li.dr-tab .dr-new-tag {
-  display: inline-flex; vertical-align: middle; margin-left: var(--dr-space-s); padding: var(--dr-space-2xs) 5px; border-radius: 4px;
-  background: var(--dr-tag-bg); color: var(--dr-tag-text); font: var(--dr-weight-bold) var(--dr-font-xs)/var(--dr-line-body) var(--dr-font-family); /* (1.5: Bandcamp's tag is 19px tall, 15 of text and 2+2 of padding) */
-  letter-spacing: .4px; text-transform: uppercase;
-}
+#grid-tabs li.dr-tab .dr-new-tag { margin-left: var(--dr-space-s); }
 #grid-tabs li.dr-tab .dr-new-tag:empty { display: none; }
 #dr-frame { display: block; max-width: 100%; height: 200px; border: 0; background: transparent; }
 #dr-frame[hidden] { display: none; }
@@ -25,27 +21,7 @@ body.dr-player-on { padding-bottom: var(--dr-bar-room); }
   transition: left var(--dr-menu-dur) var(--dr-ease);
 }
 body.dr-panel-open #dr-notices { left: calc((100vw - var(--dr-panel-w)) / 2); }
-.dr-notice {
-  display: flex; align-items: center; gap: var(--dr-space-xs); max-width: 100%; padding: var(--dr-space-xs) var(--dr-space-s) var(--dr-space-xs) var(--dr-space-l);
-  background: var(--dr-surface-inverse); color: var(--dr-text-inverse); border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu);
-  font: var(--dr-font-m)/var(--dr-line-normal) var(--dr-font-family); opacity: 0; transform: translateY(16px); pointer-events: auto;
-  transition: opacity var(--dr-panel-rise) var(--dr-ease), transform var(--dr-panel-rise) var(--dr-ease);
-}
-.dr-notice.show { opacity: 1; transform: none; }
-.dr-notice-icon { flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: currentColor; }
-.dr-notice-text strong { font-weight: var(--dr-weight-bold); }
-.dr-notice-text { flex: 1; padding: var(--dr-space-s) 0; }
-.dr-notice-text:not(:last-child) { margin-right: var(--dr-space-xl); }   /* with an action or the X: room between the text and them */
-.dr-notice-text:last-child { padding-right: var(--dr-space-s); }       /* alone: 16px on both sides (8 of the box and 8 here) */
-.dr-notice-action {
-  flex: none; padding: var(--dr-space-xs) var(--dr-space-m); border: 0; border-radius: var(--dr-radius); background: none; color: var(--dr-accent-inverse);
-  font: inherit; font-weight: var(--dr-weight-bold); cursor: pointer;
-}
-.dr-notice-action:hover:not(:disabled) { background: var(--dr-hover-inverse); }
-.dr-notice-action:active:not(:disabled) { background: var(--dr-active-inverse); }
-.dr-notice-action:focus-visible { outline: var(--dr-focus-outline-inverse); outline-offset: var(--dr-focus-offset-tight); }
-.dr-notice-action:disabled { opacity: .6; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .dr-notice, #dr-notices { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #dr-notices { transition: none; } }
 /* The modal of what's new (DRNotice.modal): a veil over the page and a white box with the X at the top right. */
 .dr-modal {
   position: fixed; inset: 0; z-index: var(--dr-z-modal); display: flex; align-items: center; justify-content: center; padding: var(--dr-space-l);
@@ -56,25 +32,6 @@ body.dr-panel-open #dr-notices { left: calc((100vw - var(--dr-panel-w)) / 2); }
   max-height: calc(100vh - 32px); overflow-y: auto; padding: var(--dr-space-l) var(--dr-space-l) var(--dr-space-xl) var(--dr-space-xl);
   font: var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family);
 }
-.dr-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dr-space-m); margin-bottom: var(--dr-space-s); }
-.dr-modal-head .dr-window-title { padding-top: var(--dr-space-2xs); }
-.dr-modal-caption { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
-.dr-modal-subtitle { margin: var(--dr-space-s) 0 0; font: var(--dr-weight-medium) var(--dr-font-l)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }
-.dr-modal-foot { margin: var(--dr-space-l) 0 0; padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-divider); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
-.dr-modal-foot a { color: var(--dr-link); font-weight: var(--dr-weight-bold); text-decoration: none; }   /* the action of the notice of the same request is bold too */
-.dr-modal-foot a:hover { text-decoration: underline; }
-/* rows with a button (Backup & export) */
-.dr-modal-lead { margin: 0 var(--dr-space-s) var(--dr-space-m) 0; }
-.dr-modal-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dr-space-xl); margin-right: var(--dr-space-s); padding: var(--dr-space-l) 0; border-top: 1px solid var(--dr-divider); }
-.dr-modal-row:last-child { padding-bottom: 0; }
-.dr-modal-row h3 { margin: 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }
-.dr-modal-row p { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-normal); color: var(--dr-text-muted); }
-.dr-modal-row strong { font-weight: var(--dr-weight-bold); color: var(--dr-text); }
-.dr-modal-row .dr-button { flex: none; width: 76px; padding-inline: 0; }   /* one width for the column of buttons */
-.dr-modal-row .dr-modal-result { margin-top: var(--dr-space-s); color: var(--dr-text); overflow-wrap: anywhere; }   /* how the action went */
-.dr-modal-row .dr-modal-result:empty { margin: 0; }
-.dr-modal-list { margin: 0; padding: 0 var(--dr-space-xs) 0 var(--dr-space-l); }
-.dr-modal-list li { margin: var(--dr-space-s) 0; }
 @media (prefers-reduced-motion: reduce) { .dr-modal { transition: none; } }
 /* Opened straight on the daily recs tab (#dailyrecs): Bandcamp's own collection stays out of sight until the panel is there (see early.js). The tab bar stays. */
 html.dr-pending #grids { visibility: hidden; }

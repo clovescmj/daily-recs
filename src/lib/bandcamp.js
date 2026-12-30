@@ -8,6 +8,7 @@ const BANDCAMP_ORIGIN = 'https://bandcamp.com';
 
 const RETRY_BASE_MS = 1500;
 const MAX_RETRY_AFTER_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 20_000;   // everything waits in one queue, so a request that never answers must not hold it
 const PAGE_DELAY_MS = 200;
 const MAX_COLLECTION_PAGES = 200; // hard stop in case the pagination token never advances
 const MAX_TEXT_LENGTH = 300;
@@ -80,7 +81,7 @@ async function request(fetchFn, url, init = {}, { retries = 2, baseDelayMs = RET
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
-      response = await fetchFn(url, { credentials: 'include', ...init });
+      response = await fetchFn(url, { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS), ...init });
     } catch (networkError) {
       if (attempt >= retries) throw networkError;
       await sleep(baseDelayMs * (attempt + 1));
@@ -105,7 +106,7 @@ export const fetchText = async (fetchFn, url, options) => (await request(fetchFn
 
 /** Identifies the signed-in fan. Throws NotLoggedInError when nobody is signed in (a busy or broken Bandcamp says nothing about that). */
 export async function getFan(fetchFn) {
-  const response = await fetchFn(`${BANDCAMP_ORIGIN}/api/fan/2/collection_summary`, { credentials: 'include' });
+  const response = await fetchFn(`${BANDCAMP_ORIGIN}/api/fan/2/collection_summary`, { credentials: 'include', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   if (response.status === 429) throw new RateLimitedError();
   if (response.status >= 500) throw new HttpError(response.status, response.url);
   const json = await response.json().catch(() => null);
@@ -139,7 +140,7 @@ async function fetchAllItems(fetchFn, blob, kind, options) {
       json = await response.json();
     } catch (error) {
       if (error instanceof RateLimitedError) throw error;   // (the run waits and tries again by itself)
-      throw new Error(`Couldn't read your ${kind} from Bandcamp.`);
+      throw new Error(`Couldn't read your ${kind} from Bandcamp.`, { cause: error });
     }
     items.push(...(json.items || []));
     if (!json.more_available || json.last_token === token) break;

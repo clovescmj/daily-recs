@@ -16,6 +16,12 @@ a small adjustment raises the patch number.
 - Fixed: in the queue and in Liked Songs, Enter on a cover worked twice (the song paused and played again), and the player bar lost the keyboard focus each time a song started or stopped. Escape now closes the two panels.
 - Fixed: Escape on the page moved the focus to the Tags button even with its menu closed.
 - Fixed: with "reduce motion" on, the Liked Songs icon and the cover of an added song still moved.
+- Fixed: when Bandcamp asked to slow down while Surprise me was being made, the automatic retry made Best matches instead.
+- Fixed: a request to Bandcamp that never answered held everything behind it, hearts and hidden albums too. Each one now has 20 seconds, and is then tried again.
+- Fixed: Chrome could stop a long search for more albums half way.
+- Fixed: choosing another album while an expired song was being loaded again could mix up the two.
+- Fixed: a cover that does not load is an empty box, not a broken image, a very long word no longer runs out of its card, and a long song name no longer touches the time in the player bar.
+- The icons are easier to hit: the area to click on is larger, the icons look the same.
 
 ## 1.7.2
 - The Reload and Update buttons of the update notices bring the song back at the exact point of the click, and playing if it was. Before, it came back paused, where it was when the extension was updated. If the browser does not let the page play by itself, it waits at that point.

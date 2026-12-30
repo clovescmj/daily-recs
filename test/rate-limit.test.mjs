@@ -62,4 +62,34 @@ describe('rate limit retry', () => {
     await planRetry();
     assert.equal(alarms.length, 0);
   });
+
+  test('Surprise me that was asked to slow down is what the retry builds, not Best matches', async () => {
+    const { refresh } = await import('../src/lib/recommender.js');
+    const { createFakeBandcamp } = await import('./helpers/fake-bandcamp.js');
+    const { createMemoryStore } = await import('./helpers/memory-store.js');
+    for (const mode of ['surprise', 'best']) {
+      const bandcamp = createFakeBandcamp();
+      bandcamp.failures.push({ match: /collection_summary/, status: 429 });
+      const store = createMemoryStore();
+      await refresh({ fetch: bandcamp.fetch, store, mode, tuning: { delayMs: 0, stagePauseMs: 0, retryDelayMs: 1, pageDelayMs: 0 } });
+      assert.equal(store.getStatus().error, 'rate_limited');
+      assert.equal(store.getStatus().mode, mode);
+    }
+  });
+});
+
+test('a task keeps the worker awake while it runs, and only then', async (t) => {
+  const { enqueue } = await import('../src/background/jobs.js');
+  let calls = 0;
+  globalThis.chrome.runtime = { getPlatformInfo: () => { calls += 1; } };
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let finish;
+  const job = enqueue(() => new Promise((resolve) => { finish = resolve; }));
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(60_000);
+  assert.equal(calls, 2);
+  finish('done');
+  assert.equal(await job, 'done');
+  t.mock.timers.tick(60_000);
+  assert.equal(calls, 2);
 });

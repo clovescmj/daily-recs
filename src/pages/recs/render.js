@@ -1,7 +1,7 @@
 // Draws the page from the stored state and the run status.
 import { hiddenIn, listFor as listOf } from '../../lib/state.js';
 import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
-import { cardHtml, findCard, paintDislike, paintSave, paintWish } from './cards.js';
+import { cardHtml, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
 import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
 import { emit, maintainRadio, markPlaying, noteListOpened } from './player.js';
@@ -15,7 +15,7 @@ let renderedKey = '';   // signature of the album list currently in the grid
 let discoverKey = '';   // ...and in the discover grid
 
 const SKELETON_ROWS = 2;
-const skeletonCard = (index) => `<div class="skeleton" style="--dr-index:${index}" aria-hidden="true"><div class="skeleton-cover"></div><div class="skeleton-line wide"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div>`;
+const skeletonCard = (index) => `<div class="dr-skeleton" style="--dr-index:${index}" aria-hidden="true"><div class="dr-skeleton-cover"></div><div class="dr-skeleton-line is-wide"></div><div class="dr-skeleton-line"></div><div class="dr-skeleton-line is-short"></div></div>`;
 
 /** As many placeholders as fill whole rows of the grid, whatever the width of the window (no half-empty last row). */
 function skeletonCount() {
@@ -36,7 +36,7 @@ addEventListener('resize', () => { if (renderedKey.startsWith('skeleton')) setSk
 function setEmpty(message, { note = false, aside = '' } = {}) {
   $('album-grid').innerHTML = !message ? ''
     : note ? `<div class="dr-box status-box status-box--icon">${INFO_NOTE_ICON}<strong>${message}</strong>${aside ? `<span class="note-aside">${esc(aside)}</span>` : ''}</div>`
-      : `<div class="empty-state">${message}</div>`;
+      : `<div class="dr-empty">${message}</div>`;
   renderedKey = '';
 }
 
@@ -82,8 +82,9 @@ function paintCards(grid, ids, state, known) {
       wished: session.wished.has(id), saved: cardSaved(state.pool[id]), disliked: session.dislikedThisVisit.has(id),
     })).join('');
   } else {
+    const cards = new Map([...grid.children].map((card) => [card.dataset.id, card]));   // (one pass, not a search of the page for each album)
     for (const id of ids) {
-      const card = findCard(id);
+      const card = cards.get(id);
       if (!card) continue;
       paintWish(card, session.wished.has(id));
       paintSave(card, cardSaved(state.pool[id]));
@@ -103,7 +104,7 @@ function renderDiscover(state, list) {
   if (!$('collection-icon').firstChild) { $('collection-icon').innerHTML = COLLECTION_SECTION_ICON; $('discover-icon').innerHTML = DISCOVER_SECTION_ICON; }
   $('discover-more').hidden = list.discoverDone === true || Boolean(list.discoverFailed) || !list.discover.length;   // (nothing more to load, or nothing to start from)
   if (!ids.length) {
-    $('discover-grid').innerHTML = `<div class="empty-state">${list.discoverFailed ? "Bandcamp Discover isn't available right now." : 'Nothing new on Bandcamp Discover for this genre.'}</div>`;
+    $('discover-grid').innerHTML = `<div class="dr-empty">${list.discoverFailed ? "Bandcamp Discover isn't available right now." : 'Nothing new on Bandcamp Discover for this genre.'}</div>`;
     discoverKey = '';
     return;
   }

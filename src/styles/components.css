@@ -56,7 +56,7 @@
 .dr-menu {
   position: absolute; background: var(--dr-surface); color: var(--dr-text); text-align: left;
   border: 1px solid var(--dr-border-menu); border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu);
-  transition: opacity var(--dr-menu-dur) var(--dr-ease), transform var(--dr-menu-dur) var(--dr-ease), visibility 0s;
+  transition: opacity var(--dr-menu-dur) var(--dr-ease-out), transform var(--dr-menu-dur) var(--dr-ease-out), visibility 0s;
 }
 .dr-menu[hidden] {
   display: block; opacity: 0; visibility: hidden; transform: translateY(calc(var(--dr-menu-shift) * -1)); max-height: 0; overflow: hidden;
@@ -73,10 +73,223 @@
 
 /* ── Action icon: the heart, the + / check and the ⊘ of the cards, the player bar and the queue. The link says which one it is
    (--wish, --save, --dislike) and whether it is on (`is-on`, or `on` in the bar). ── */
-.dr-act { display: inline-flex; align-items: center; --dr-act-hover: var(--dr-accent); --dr-act-on: var(--dr-accent); }
+.dr-act { position: relative; display: inline-flex; align-items: center; --dr-act-hover: var(--dr-accent); --dr-act-on: var(--dr-accent); }
 .dr-act svg { width: var(--dr-icon-size); height: var(--dr-icon-size); fill: var(--dr-icon); display: block; }
+.dr-act::after { content: ''; position: absolute; inset: calc(var(--dr-hit-grow) * -1); } /* 24px to click on, the icon stays 18 */
 .dr-act:hover svg { fill: var(--dr-act-hover); }
 .dr-act.is-on svg, .dr-act.is-on:hover svg, .dr-act.on svg, .dr-act.on:hover svg { fill: var(--dr-act-on); }
 .dr-act--wish { --dr-act-hover: var(--dr-wish); --dr-act-on: var(--dr-wish); }         /* orange (Bandcamp's own) on hover, and when it is in the wishlist */
 .dr-act--save { --dr-act-hover: var(--dr-success); --dr-act-on: var(--dr-success); }   /* green: a song of it is in Liked Songs */
 .dr-act--dislike { --dr-act-hover: var(--dr-danger); --dr-act-on: var(--dr-danger); } /* red on hover and when active; click again to bring it back */
+
+/* ── Play button: play and pause of a whole list, the square of Bandcamp's player. `is-playing` shows the pause ── */
+.dr-play { box-sizing: border-box; flex: none; width: 41px; height: 41px; padding: 0; border: 1px solid var(--dr-border-soft); background: var(--dr-white); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.dr-play:hover { border-color: var(--dr-border); }
+.dr-play:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
+.dr-play svg { width: 28px; height: 28px; fill: var(--dr-gray-700); display: block; } /* Material's play and pause: the glyph takes about half of the box */
+.dr-play .dr-play-pause, .dr-play.is-playing .dr-play-start { display: none; }
+.dr-play.is-playing .dr-play-pause { display: block; }
+
+/* ── Segments: buttons that are one choice, side by side; the chosen one is .dr-button.is-active ── */
+.dr-segments { display: flex; }
+.dr-segments > * + * { margin-left: -1px; }
+.dr-segments > .dr-button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; } /* a segment of a group: only the two ends are rounded */
+.dr-segments > .dr-button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+
+/* ── Text field ── */
+.dr-field {
+  box-sizing: border-box; display: block; width: 100%; margin: 0; padding: var(--dr-space-xs) var(--dr-space-s); font: inherit; font-size: var(--dr-font-s);
+  border: 1px solid var(--dr-input-border); border-radius: var(--dr-radius); outline: none; -webkit-appearance: none; appearance: none;
+}
+.dr-field:focus { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
+
+/* ── Progress: a <progress>; without a value it slides. --thin at the foot of a box ── */
+.dr-progress { display: block; width: 100%; height: 6px; margin: 0; border: 0; border-radius: var(--dr-radius); overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--dr-gray-200); }
+.dr-progress::-webkit-progress-bar { background: var(--dr-gray-200); }                  /* a light track, so the bar is easy to see */
+.dr-progress::-webkit-progress-value { background: var(--dr-accent); transition: width var(--dr-dur-base) var(--dr-ease); }
+.dr-progress::-moz-progress-bar { background: var(--dr-accent); }
+/* no known total yet: a bar that slides along the track */
+.dr-progress:indeterminate::-webkit-progress-bar {
+  background: linear-gradient(90deg, var(--dr-gray-200) 0 35%, var(--dr-accent) 35% 65%, var(--dr-gray-200) 65% 100%) 0 0 / 300% 100%; animation: dr-bar-slide var(--dr-loop-bar) linear infinite;
+}
+@keyframes dr-bar-slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .dr-progress:indeterminate::-webkit-progress-bar { animation: none; } }
+
+.dr-progress--thin { height: 3px; border-radius: 0; }   /* at the foot of a box */
+
+/* ── Equalizer: something is being made ── */
+.dr-eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 24px; flex: none; }
+.dr-eq i { display: block; width: 4px; border-radius: 1px; background: var(--dr-accent); transform-origin: bottom; animation: dr-eq-dance var(--dr-loop-eq) ease-in-out infinite; }
+.dr-eq i:nth-child(1) { height: 10px; animation-delay: -.2s; } .dr-eq i:nth-child(2) { height: 22px; animation-delay: -.5s; }
+.dr-eq i:nth-child(3) { height: 15px; animation-delay: -.1s; } .dr-eq i:nth-child(4) { height: 24px; animation-delay: -.7s; }
+.dr-eq i:nth-child(5) { height: 9px; animation-delay: -.35s; }
+@keyframes dr-eq-dance { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+.dr-eq.dr-eq--small { height: 14px; gap: var(--dr-space-2xs); }
+.dr-eq--small i { width: 3px; }
+.dr-eq--small i:nth-child(1) { height: 7px; } .dr-eq--small i:nth-child(2) { height: 14px; } .dr-eq--small i:nth-child(3) { height: 10px; }
+
+/* ── Placeholder of a card while its list is made. --dr-index: its place, so that they come in one after the other ── */
+.dr-skeleton { animation: dr-skeleton-in var(--dr-dur-slow) var(--dr-ease) both; animation-delay: calc(var(--dr-index, 0) * var(--dr-stagger)); } /* the cards come in one after the other */
+.dr-skeleton-cover, .dr-skeleton-line {
+  background: linear-gradient(90deg, var(--dr-gray-200) 0, var(--dr-gray-100) 50%, var(--dr-gray-200) 100%) 0 0 / 600px 100%; animation: dr-shimmer var(--dr-loop-shimmer) linear infinite;
+}
+.dr-skeleton-cover { aspect-ratio: 1; margin-bottom: var(--dr-space-s); }
+.dr-skeleton-line { height: 10px; width: 45%; margin-bottom: var(--dr-space-s); border-radius: 2px; }
+.dr-skeleton-line.is-wide { width: 70%; } .dr-skeleton-line.is-short { width: 30%; }
+@keyframes dr-shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
+@keyframes dr-skeleton-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dr-eq i, .dr-skeleton, .dr-skeleton-cover, .dr-skeleton-line { animation: none; } .dr-eq i { transform: none; } }
+
+/* ── Heading of a section, with a .dr-icon ── */
+.dr-section-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0 0 var(--dr-space-m); font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); }
+.dr-section-title > span:first-child { display: contents; }
+.dr-section-title .dr-icon { color: var(--dr-text-muted); }
+
+/* ── Empty: nothing to show here, and what to do about it. The icon and the title are optional ── */
+.dr-empty { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: var(--dr-space-xl) 0; list-style: none; text-align: center; white-space: normal; cursor: default; color: var(--dr-text-muted); font-size: var(--dr-font-base); line-height: var(--dr-line-body); }
+.dr-empty-icon { width: 48px; height: 48px; margin-bottom: var(--dr-space-m); fill: var(--dr-icon); }
+.dr-empty strong { margin-bottom: var(--dr-space-xs); font-size: var(--dr-font-m); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
+.dr-empty span { max-width: 270px; font-size: var(--dr-font-s); }
+.dr-empty span svg { display: inline-block; width: var(--dr-icon-size); height: var(--dr-icon-size); vertical-align: -4px; fill: var(--dr-icon); } /* an icon named in the text, as it is at rest */
+
+/* ── Card: one song of a list, in a .dr-grid. States: is-playing (is-audible: the sound is on), is-played, is-disliked ── */
+.dr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--dr-space-xl) var(--dr-space-l); }
+.dr-card { display: flex; flex-direction: column; padding: var(--dr-space-s); border: 1px dotted transparent; background: var(--dr-white); }
+.dr-card:hover, .dr-card:focus-within { border-color: var(--dr-border-hover); }
+.dr-card.is-playing { border: 1px solid var(--dr-border-active); }
+
+.dr-card-cover { position: relative; display: block; }
+.dr-card-cover img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--dr-surface-soft); border: 1px solid var(--dr-line); }
+
+/* Play overlay: Bandcamp's 74×54 black box on a 210px cover (kept proportional), 50% opacity, white 17×20 triangle. */
+.dr-card-play {
+  position: absolute; left: 32.86%; top: 34.76%; width: 35.24%; height: 25.71%; padding: 0; border: 0; border-radius: var(--dr-radius);
+  background: var(--dr-scrim); font-size: 0; line-height: 0; opacity: 0; transition: opacity var(--dr-dur-fast) var(--dr-ease-out); cursor: pointer;
+}
+.dr-card-play::before {
+  content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 0; height: 0; border-left: 17px solid var(--dr-white); border-top: 10px solid transparent; border-bottom: 10px solid transparent;
+}
+.dr-card:hover .dr-card-play, .dr-card:focus-within .dr-card-play, .dr-card.is-playing .dr-card-play { opacity: 1; }
+.dr-card.is-audible .dr-card-play::before { /* pause bars while the album is playing */
+  border: 0; width: 17px; height: 20px; background: linear-gradient(90deg, var(--dr-white) 0 5px, transparent 5px 12px, var(--dr-white) 12px 17px);
+}
+
+/* "Don't show again" badge: takes the place of the play overlay, same box. Only exists on disliked cards. */
+.dr-card-hidden {
+  display: none; position: absolute; left: 32.86%; top: 34.76%; width: 35.24%; height: 25.71%; border-radius: var(--dr-radius);
+  background: var(--dr-scrim); align-items: center; justify-content: center; cursor: default; /* hover shows the tooltip */
+}
+.dr-card-hidden svg { width: 30px; height: 30px; fill: var(--dr-white); display: block; }
+
+.dr-card-body { padding: var(--dr-space-s) 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1; }
+.dr-card-title, .dr-card-line { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; } /* hover only over the text, not the whole row */
+.dr-card-title { font-size: var(--dr-font-m); font-weight: var(--dr-weight-bold); color: var(--dr-text); line-height: var(--dr-line-tight); }
+.dr-card-line { color: var(--dr-text-muted); }   /* "by" and "from" are plain text; the name after each is the link */
+.dr-card-artist, .dr-card-album { color: inherit; }
+/* each of the three is a link of its own: the hover of the card does nothing to them, and only the one under the pointer is underlined
+   (and darkened, for the artist and the album) */
+.dr-card-title:hover, .dr-card-artist:hover, .dr-card-album:hover { color: var(--dr-text); text-decoration: underline; }
+
+/* Disliked this visit: dimmed (not removed) so it can be undone; the action row keeps its full colours. */
+.dr-card.is-disliked .dr-card-cover img { filter: grayscale(1); opacity: .5; transition: opacity var(--dr-menu-dur); }
+.dr-card.is-disliked :is(.dr-card-title, .dr-card-line) { opacity: .4; transition: opacity var(--dr-menu-dur); }
+.dr-card.is-disliked:hover .dr-card-cover img,
+.dr-card.is-disliked:hover :is(.dr-card-title, .dr-card-line) { opacity: .7; }
+.dr-card.is-disliked .dr-card-play { display: none; }
+.dr-card.is-disliked .dr-card-hidden { display: inline-flex; }
+
+/* Played: the cover steps back and says so in its corner; the card that plays now, or that was hidden, has its own look.
+   The keyboard brings the cover back like the pointer does (:focus-visible: after a click the focus stays in the card, and the cover must not). */
+.dr-card-played { display: none; }
+.dr-card.is-played:not(.is-disliked) .dr-card-cover img { opacity: .55; transition: opacity var(--dr-menu-dur); }
+.dr-card.is-played:not(.is-disliked):hover .dr-card-cover img,
+.dr-card.is-played:not(.is-disliked):has(:focus-visible) .dr-card-cover img { opacity: 1; }
+.dr-card.is-played:not(.is-disliked) .dr-card-played {
+  display: block; position: absolute; left: var(--dr-space-s); top: var(--dr-space-s); padding: var(--dr-space-xs) var(--dr-space-s);
+  background: var(--dr-ink-72); color: var(--dr-text-inverse); font-size: var(--dr-font-s); line-height: var(--dr-line-xs); pointer-events: none;
+}
+
+/* the actions: heart and + on the left, "don't show" on the right */
+.dr-card-actions { margin-top: auto; padding-top: var(--dr-space-s); font-size: var(--dr-font-base); color: var(--dr-text-faint); display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-icon-gap); }
+.dr-card-actions a { color: var(--dr-accent); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.dr-card-actions a:hover { text-decoration: underline; }
+.dr-card-actions .dr-act--dislike { margin-left: auto; } /* the "don't show" icon sits at the right edge of the card */
+
+/* No grey flash or box on the icons of a card when they are clicked (the keyboard focus ring stays) */
+.dr-card-actions a:active, .dr-card-actions a:focus { background: transparent; box-shadow: none; }
+.dr-card-actions a:focus:not(:focus-visible) { outline: none; }
+
+/* ── Row: one song of a list in a panel (the queue, Liked Songs). `is-now` plays; the list is-audible while the sound is on. .dr-row-head names a part, .dr-row-more ends it ── */
+.dr-row { box-sizing: border-box; margin: 0; list-style: none; padding: var(--dr-row-media-pad-y) var(--dr-space-m); /* 12px: the left edge of everything in the panel (title, headings, covers, foot) */ cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: var(--dr-row-media-gap); }
+.dr-row.is-now, .dr-row:hover { background: var(--dr-hover); }
+.dr-row-cover { position: relative; flex: none; width: 40px; height: 40px; border-radius: 2px; overflow: hidden; background: var(--dr-hover); }
+.dr-row-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dr-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: var(--dr-line-tight); }
+.dr-row-text b { font-weight: var(--dr-weight-medium); overflow: hidden; text-overflow: ellipsis; }
+.dr-row-text span { font-size: var(--dr-font-s); color: var(--dr-text-muted); overflow: hidden; text-overflow: ellipsis; }
+.dr-row-link { align-self: flex-start; display: flex; flex-direction: column; min-width: 0; max-width: 100%; color: inherit; text-decoration: none; } /* one link for both lines; only as wide as the text */
+a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
+.dr-row-actions { flex: none; display: inline-flex; align-items: center; gap: var(--dr-icon-gap); }
+.dr-row-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--dr-scrim); opacity: 0; transition: opacity var(--dr-menu-dur) var(--dr-ease); pointer-events: none; }
+.dr-row-play svg { width: var(--dr-icon-size); height: var(--dr-icon-size); fill: var(--dr-white); display: block; }
+.dr-row:hover .dr-row-play { opacity: 1; }
+.dr-row.is-now .dr-row-play { opacity: 1; background: var(--dr-scrim); }
+.dr-row-play .dr-play-pause { display: none; }
+.is-audible > .dr-row.is-now .dr-row-play .dr-play-start { display: none; }
+.is-audible > .dr-row.is-now .dr-row-play .dr-play-pause { display: block; }
+.dr-row-cover:focus-visible .dr-row-play { opacity: 1; } /* (from the keyboard: the play shows, as it does under the pointer) */
+@media (prefers-reduced-motion: reduce) { .dr-row-play { transition: none; } }
+.dr-row-head { margin: 0; list-style: none; padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-xs); cursor: default; font-size: var(--dr-font-s); letter-spacing: .04em; text-transform: uppercase; color: var(--dr-text-muted); }
+.dr-row-more { display: block; margin: 0; list-style: none; margin-top: var(--dr-space-xs); padding: var(--dr-space-m); border-top: 1px dashed var(--dr-border-bar); text-align: center; cursor: default; font-size: var(--dr-font-s); color: var(--dr-text-muted); }
+
+/* ── Notice: one line over the page, with an action and an X when it can be closed (src/content/notice.js) ── */
+.dr-notice {
+  display: flex; align-items: center; gap: var(--dr-space-xs); max-width: 100%; padding: var(--dr-space-xs) var(--dr-space-s) var(--dr-space-xs) var(--dr-space-l);
+  background: var(--dr-surface-inverse); color: var(--dr-text-inverse); border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu);
+  font: var(--dr-font-m)/var(--dr-line-normal) var(--dr-font-family); opacity: 0; transform: translateY(16px); pointer-events: auto;
+  transition: opacity var(--dr-panel-rise) var(--dr-ease-out), transform var(--dr-panel-rise) var(--dr-ease-out);
+}
+.dr-notice.show { opacity: 1; transform: none; }
+.dr-notice-icon { flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: currentColor; }
+.dr-notice-text strong { font-weight: var(--dr-weight-bold); }
+.dr-notice-text { flex: 1; padding: var(--dr-space-s) 0; }
+.dr-notice-text:not(:last-child) { margin-right: var(--dr-space-xl); }   /* with an action or the X: room between the text and them */
+.dr-notice-text:last-child { padding-right: var(--dr-space-s); }       /* alone: 16px on both sides (8 of the box and 8 here) */
+.dr-notice-action {
+  flex: none; padding: var(--dr-space-xs) var(--dr-space-m); border: 0; border-radius: var(--dr-radius); background: none; color: var(--dr-accent-inverse);
+  font: inherit; font-weight: var(--dr-weight-bold); cursor: pointer;
+}
+.dr-notice-action:hover:not(:disabled) { background: var(--dr-hover-inverse); }
+.dr-notice-action:active:not(:disabled) { background: var(--dr-active-inverse); }
+.dr-notice-action:focus-visible { outline: var(--dr-focus-outline-inverse); outline-offset: var(--dr-focus-offset-tight); }
+.dr-notice-action:disabled { opacity: .6; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .dr-notice { transition: none; } }
+
+/* ── Parts of a window: the head with its X, a lead, a list, rows with a button, a foot ── */
+.dr-window-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dr-space-m); margin-bottom: var(--dr-space-s); }
+.dr-window-head .dr-window-title { padding-top: var(--dr-space-2xs); }
+.dr-window-caption { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-subtitle { margin: var(--dr-space-s) 0 0; font: var(--dr-weight-medium) var(--dr-font-l)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }
+.dr-window-foot { margin: var(--dr-space-l) 0 0; padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-divider); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-foot a { color: var(--dr-link); font-weight: var(--dr-weight-bold); text-decoration: none; }   /* the action of the notice of the same request is bold too */
+.dr-window-foot a:hover { text-decoration: underline; }
+/* rows with a button (Backup & export) */
+.dr-window-lead { margin: 0 var(--dr-space-s) var(--dr-space-m) 0; }
+.dr-window-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dr-space-xl); margin-right: var(--dr-space-s); padding: var(--dr-space-l) 0; border-top: 1px solid var(--dr-divider); }
+.dr-window-row:last-child { padding-bottom: 0; }
+.dr-window-row h3 { margin: 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }
+.dr-window-row p { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-normal); color: var(--dr-text-muted); }
+.dr-window-row strong { font-weight: var(--dr-weight-bold); color: var(--dr-text); }
+.dr-window-row .dr-button { flex: none; width: 76px; padding-inline: 0; }   /* one width for the column of buttons */
+.dr-window-row .dr-window-result { margin-top: var(--dr-space-s); color: var(--dr-text); overflow-wrap: anywhere; }   /* how the action went */
+.dr-window-row .dr-window-result:empty { margin: 0; }
+.dr-window-list { margin: 0; padding: 0 var(--dr-space-xs) 0 var(--dr-space-l); }
+.dr-window-list li { margin: var(--dr-space-s) 0; }
+
+/* ── Tag: the "new list" mark of the tab, with Bandcamp's own values. The id: Bandcamp styles what is inside its tabs ── */
+.dr-new-tag, #grid-tabs li.dr-tab .dr-new-tag {
+  display: inline-flex; vertical-align: middle; padding: var(--dr-space-2xs) 5px; border-radius: 4px;
+  background: var(--dr-tag-bg); color: var(--dr-tag-text); font: var(--dr-weight-bold) var(--dr-font-xs)/var(--dr-line-body) var(--dr-font-family); /* (1.5: Bandcamp's tag is 19px tall, 15 of text and 2+2 of padding) */
+  letter-spacing: .4px; text-transform: uppercase;
+}

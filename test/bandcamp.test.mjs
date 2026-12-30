@@ -365,3 +365,12 @@ describe('typed tags', () => {
     for (const value of ['', 'a b', 'a/b', '<b>', 'x'.repeat(41), 5, null, undefined]) assert.equal(isTagKey(value), false, String(value));
   });
 });
+
+test('every request has a time limit, so one that never answers does not hold the queue', async () => {
+  const limits = [];
+  const fetchFn = async (url, init) => { limits.push(init.signal); return response(200, '{"fan_id":1,"collection_summary":{"url":"https://bandcamp.com/tester"}}'); };
+  await fetchText(fetchFn, 'https://x.bandcamp.com/album/y', FAST);
+  await getFan(fetchFn);
+  assert.equal(limits.length, 2);
+  for (const signal of limits) assert.ok(signal instanceof AbortSignal && !signal.aborted);
+});

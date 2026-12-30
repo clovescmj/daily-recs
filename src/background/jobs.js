@@ -17,9 +17,20 @@ import { pendingWhatsNew } from './icon.js';
 
 let chain = Promise.resolve();
 
+const KEEP_AWAKE_MS = 25_000;
+
+/**
+ * Chrome turns the worker off after 30 seconds without an event or a call to its APIs, and requests do not count: a long read (the radio looking
+ * for more albums) would stop half way. A light call now and then, only while a task runs, keeps it on.
+ */
+async function keepAwake(task) {
+  const timer = setInterval(() => { chrome.runtime.getPlatformInfo(); }, KEEP_AWAKE_MS);
+  try { return await task(); } finally { clearInterval(timer); }
+}
+
 /** Runs `task` after everything queued before it. A failing task doesn't block the ones after it. */
 export function enqueue(task) {
-  const result = chain.then(task);
+  const result = chain.then(() => keepAwake(task));
   chain = result.catch(() => {});
   return result;
 }

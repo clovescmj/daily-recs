@@ -36,7 +36,7 @@ export const labelOf = (state, key) => {
 export function createTagPicker(root, { withButton = false, onGo = () => {}, onChange = () => {} } = {}) {
   // Top to bottom: the field, "+ Add" (when something new was typed), the tags typed by the user, and the "My tags" block (its heading and the genres
   // found in their albums). Only that last block scrolls.
-  root.innerHTML = `<input class="tags-input" type="search" placeholder="Add a tag to your search…" aria-label="Add a tag to your search" autocomplete="off">
+  root.innerHTML = `<input class="dr-field" type="search" placeholder="Add a tag to your search…" aria-label="Add a tag to your search" autocomplete="off">
     <div class="tags-add"></div>
     <ul class="tags-typed"></ul><div class="tags-mine"><div class="dr-menu-head"></div><ul class="tags-list"></ul></div>${withButton ? '<div class="tags-foot"><button type="button" class="dr-button dr-button--primary tags-go">Find music</button><p class="tags-note">This will refresh your list with a new search.</p></div>' : ''}`;
   const $in = (selector) => root.querySelector(selector);
@@ -60,7 +60,7 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
   function render() {
     const state = session.state;
     const { scanned, total } = state ? scanProgress(state) : { scanned: 0, total: 0 };
-    const typed = $in('.tags-input').value.trim();
+    const typed = $in('.dr-field').value.trim();
     const typedKey = typedTagKey(typed);
     const known = state ? selectableTags(state) : [];
     const knownKeys = new Set(known.map((tag) => tag.key));
@@ -88,19 +88,19 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
 
   const add = (key, label) => { selected.add(key); customLabels.set(key, label); };
 
-  $in('.tags-input').addEventListener('input', render);
-  $in('.tags-input').addEventListener('keydown', (event) => {
+  $in('.dr-field').addEventListener('input', render);
+  $in('.dr-field').addEventListener('keydown', (event) => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     // Enter takes the "+ Add" row when there is one, otherwise the first genre of the list that is not ticked yet
     const first = $in('.tags-add-button') || $in('.tags-list input[type=checkbox]:not(:checked)');
-    if (first && selected.size < MAX_PICKED_TAGS) { add(first.value || first.dataset.key, first.dataset.label); $in('.tags-input').value = ''; render(); }
+    if (first && selected.size < MAX_PICKED_TAGS) { add(first.value || first.dataset.key, first.dataset.label); $in('.dr-field').value = ''; render(); }
   });
   $in('.tags-add').addEventListener('click', (event) => {
     const addButton = event.target.closest('.tags-add-button');
     if (!addButton || selected.size >= MAX_PICKED_TAGS) return;
     add(addButton.dataset.key, addButton.dataset.label);
-    $in('.tags-input').value = '';
+    $in('.dr-field').value = '';
     render();
   });
   root.addEventListener('change', (event) => {
@@ -116,7 +116,7 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
   return {
     render,
     getSelected: () => [...selected].sort(),
-    setSelected(keys) { selected = new Set(keys); $in('.tags-input').value = ''; render(); },
-    focus: () => $in('.tags-input').focus({ preventScroll: true }), // (the menu opens under the button that was pressed: the page stays where it is)
+    setSelected(keys) { selected = new Set(keys); $in('.dr-field').value = ''; render(); },
+    focus: () => $in('.dr-field').focus({ preventScroll: true }), // (the menu opens under the button that was pressed: the page stays where it is)
   };
 }

@@ -17,6 +17,9 @@
   .dark { padding: var(--dr-space-s); background: var(--dr-surface-inverse); border-radius: var(--dr-radius); }
   .swatch { width: 120px; height: 40px; border: 1px solid var(--dr-line); border-radius: var(--dr-radius); }
   .still { position: static; width: 300px; }
+  .sample { display: block; width: 100%; aspect-ratio: 1; background: linear-gradient(135deg, var(--dr-gray-300), var(--dr-gray-200)); }
+  .panel { width: 360px; margin: 0 0 var(--dr-space-l); padding: 0; border: 1px solid var(--dr-line); }
+  .fixed { width: 320px; }
 </style>
 </head>
 <body>
@@ -74,12 +77,83 @@
   <h2>Box and window</h2>
   <p><code>.dr-box</code> holds a fact or a state inside the page. <code>.dr-window</code> asks or tells over it, with a <code>.dr-window-title</code>.</p>
   <div class="dr-box" style="margin-bottom: var(--dr-space-l)"><strong>Nothing counted yet</strong></div>
-  <div class="dr-window" style="padding: var(--dr-space-xl)"><h3 class="dr-window-title">Clear all saved data?</h3></div>
+  <div class="dr-window" style="padding: var(--dr-space-xl)">
+    <div class="dr-window-head"><h3 class="dr-window-title">Backup &amp; export</h3></div>
+    <p class="dr-window-caption"><code>.dr-window-caption</code> under the title</p>
+    <p class="dr-window-lead"><code>.dr-window-lead</code>: what the window is for.</p>
+    <h4 class="dr-window-subtitle">.dr-window-subtitle</h4>
+    <ul class="dr-window-list"><li>.dr-window-list</li></ul>
+    <div class="dr-window-row"><div><h3>.dr-window-row</h3><p>What the button does.</p><p class="dr-window-result">.dr-window-result</p></div><button type="button" class="dr-button">Save</button></div>
+    <p class="dr-window-foot">.dr-window-foot <a href="#window">with a link</a></p>
+  </div>
+
+  <h2>Choice of a list</h2>
+  <p><code>.dr-segments</code> joins buttons that are one choice. The chosen one is <code>.is-active</code>.</p>
+  <div class="row"><div class="dr-segments"><button type="button" class="dr-button is-active" aria-pressed="true">Best matches</button><button type="button" class="dr-button" aria-pressed="false">Surprise me</button></div></div>
+
+  <h2>Play and pause of a list</h2>
+  <p><code>.dr-play</code> beside the title of the page; <code>.is-playing</code> shows <code>.dr-play-pause</code> in place of <code>.dr-play-start</code>.</p>
+  <div class="row" data-play></div>
+
+  <h2>Text field</h2>
+  <p><code>.dr-field</code>, always with a label (a visible one, or <code>aria-label</code>).</p>
+  <div class="fixed"><input class="dr-field" type="search" placeholder="Add a tag" aria-label="Add a tag"></div>
+
+  <h2>Card</h2>
+  <p>One song of a list. Cards sit in a <code>.dr-grid</code>. A long name wraps; the actions stay at the foot of the card.</p>
+  <div class="dr-grid" data-cards></div>
+
+  <h2>Card while the list is made</h2>
+  <p><code>.dr-skeleton</code>, with <code>--dr-index</code> for its place in the row.</p>
+  <div class="dr-grid">
+    <div class="dr-skeleton" style="--dr-index:0"><div class="dr-skeleton-cover"></div><div class="dr-skeleton-line is-wide"></div><div class="dr-skeleton-line"></div><div class="dr-skeleton-line is-short"></div></div>
+    <div class="dr-skeleton" style="--dr-index:1"><div class="dr-skeleton-cover"></div><div class="dr-skeleton-line is-wide"></div><div class="dr-skeleton-line"></div><div class="dr-skeleton-line is-short"></div></div>
+  </div>
+
+  <h2>Rows of a panel</h2>
+  <p>One song in the queue or in Liked Songs: <code>.dr-row</code> on one line, cut with "…". <code>.dr-row-head</code> names a part and <code>.dr-row-more</code> ends the list.</p>
+  <ol class="panel is-audible" data-rows></ol>
+
+  <h2>Title of a section</h2>
+  <p><code>.dr-section-title</code> with an icon in front.</p>
+  <h3 class="dr-section-title"><span><svg class="dr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg></span><span>From your collection</span></h3>
+
+  <h2>Nothing to show</h2>
+  <p><code>.dr-empty</code>: what is missing and what to do. The icon (<code>.dr-empty-icon</code>) and the title are optional.</p>
+  <div class="dr-empty"><svg class="dr-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><strong>No liked songs yet</strong><span>Save a song and it shows up here.</span></div>
+
+  <h2>Something is being made</h2>
+  <p><code>.dr-eq</code> (<code>--small</code> with three bars) beside the text, <code>.dr-progress</code> with a value when the total is known, without one when it is not, and <code>--thin</code> at the foot of a box.</p>
+  <div class="row">
+    <span class="dr-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="dr-eq dr-eq--small" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div class="fixed"><progress class="dr-progress" value="40" max="100" aria-label="40 of 100"></progress></div>
+    <div class="fixed"><progress class="dr-progress" aria-label="In progress"></progress></div>
+    <div class="fixed"><progress class="dr-progress dr-progress--thin" aria-label="In progress"></progress></div>
+  </div>
+
+  <h2>Notice</h2>
+  <p><code>.dr-notice</code>, one line over the page: <code>.dr-notice-text</code>, an icon (<code>.dr-notice-icon</code>), an action (<code>.dr-notice-action</code>) and an X. It comes in with <code>.show</code>.</p>
+  <div class="row"><div class="dr-notice show"><svg class="dr-notice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><span class="dr-notice-text">Song saved</span><button type="button" class="dr-notice-action">Undo</button></div></div>
+
+  <h2>Tag</h2>
+  <p><code>.dr-new-tag</code> after the name of the tab, when the list of the day is new.</p>
+  <div class="row"><span class="dr-new-tag">new list</span></div>
 
   <h2>Colours with a meaning</h2>
   <div class="row" id="colours"></div>
 </main>
 <script>
+  const PLAY = '<svg class="dr-play-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="dr-play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg>';
+  const act = (kind, label) => `<a href="#card" class="dr-act dr-act--${kind}" aria-label="${label}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a>`;
+  document.querySelector('[data-play]').innerHTML = `<button type="button" class="dr-play" aria-label="Play">${PLAY}</button><button type="button" class="dr-play is-playing" aria-label="Pause">${PLAY}</button><code>.is-playing</code>`;
+  // [the state, its classes, the name of the song]
+  const CARDS = [['at rest', '', 'A song'], ['playing', 'is-playing is-audible', 'A song'], ['paused', 'is-playing', 'A song'], ['played', 'is-played', 'A song'], ['hidden', 'is-disliked', 'A song'], ['a long name', '', 'A song with a very long name that goes on (extended version, remastered)']];
+  document.querySelector('[data-cards]').innerHTML = CARDS.map(([state, classes, title]) => `<article class="dr-card ${classes}">
+    <div class="dr-card-cover"><span class="sample"></span><button type="button" class="dr-card-play" aria-label="Play"></button><span class="dr-card-played">Played</span><span class="dr-card-hidden"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></span></div>
+    <div class="dr-card-body"><a class="dr-card-title" href="#card">${title}</a><span class="dr-card-line">by <a class="dr-card-artist" href="#card">Artist</a></span><span class="dr-card-line">from <a class="dr-card-album" href="#card">Album</a></span>
+      <div class="dr-card-actions">${act('wish', 'Wishlist')}${act('save', 'Like')}<code>${state}${classes && ` .${classes.replace(' ', ' .')}`}</code></div></div></article>`).join('');
+  const row = (classes, title) => `<li class="dr-row ${classes}"><span class="dr-row-cover"><span class="sample"></span><span class="dr-row-play">${PLAY}</span></span><span class="dr-row-text"><a class="dr-row-link" href="#row"><b>${title}</b><span>Artist · Album</span></a></span><span class="dr-row-actions">${act('save', 'Like')}</span></li>`;
+  document.querySelector('[data-rows]').innerHTML = `<li class="dr-row-head">Now playing</li>${row('is-now', 'The song that plays (.is-now)')}<li class="dr-row-head">Next</li>${row('', 'A song')}${row('', 'A song with a very long name that does not fit on one line')}<li class="dr-row-more">More songs load as you listen</li>`;
   // The names only: the colours are read from tokens.css.
   for (const token of ['text', 'text-muted', 'link', 'accent', 'button-bg', 'success', 'danger', 'wish', 'tag-bg', 'surface-soft', 'surface-inverse', 'line', 'border']) {
     const item = document.createElement('div'); item.className = 'item';

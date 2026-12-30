@@ -328,7 +328,7 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
     await store.save(state);
     await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list' });
   } catch (error) {
-    await store.setStatus({ running: false, error: errorCode(error), scope: 'list' });
+    await store.setStatus({ running: false, error: errorCode(error), scope: 'list', mode });   // (`mode`: what a retry after "slow down" builds)
   }
   return state;
 }

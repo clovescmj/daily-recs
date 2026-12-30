@@ -5,6 +5,7 @@ import { runCommand } from './commands.js';
 import { loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, keepPlayingList, togglePlay } from './player.js';
+import { replaceBrokenCovers } from './cards.js';
 import { needsDiscover } from '../../lib/recommender.js';
 import { listFor, todayKey } from '../../lib/state.js';
 import { render } from './render.js';
@@ -35,8 +36,11 @@ function resolvePending(state, status) {
   session.pending = null;
 }
 
-async function refreshView() {
-  const [state, status] = [await loadState(), (await loadStatus()) || {}];
+/** `progressOnly`: only the progress of a run moved (several times a second): the state, which is large, is not read again. The end of a run always reads it. */
+async function refreshView({ progressOnly = false } = {}) {
+  let status = (await loadStatus()) || {};
+  let state = session.state;
+  if (!progressOnly || !status.running || !state) { state = await loadState(); status = (await loadStatus()) || {}; }
   resolvePending(state, status);
   render(state, status);
   refreshLanding();
@@ -87,7 +91,7 @@ async function startFromLanding(view, keys) {
 }
 
 function onGridClick(event) {
-  const card = event.target.closest('.album-card');
+  const card = event.target.closest('.dr-card');
   if (!card) return;
   const { id } = card.dataset;
   if (event.target.closest('[data-play]')) {
@@ -145,6 +149,7 @@ async function init() {
   $('discover-grid').addEventListener('click', onGridClick);
   $('discover-more').addEventListener('click', loadMoreDiscover);
 
+  replaceBrokenCovers();
   initPlayer();
   listenToHost(runCommand);
   showNewsIfNew();

@@ -3,6 +3,15 @@ import { CARD_COVER, coverUrl } from '../../lib/covers.js';
 import { esc, safeUrl } from './dom.js';
 import { ADD_CIRCLE, BLOCK, CHECK_CIRCLE, HEART, HEART_FILLED, decorativeIcon, dislikeLabel, labelledIcon, saveLabel, wishlistLabel } from './icons.js';
 
+// A cover that is missing or does not load: a transparent pixel, so the grey box of the cover stays and the browser shows no broken image over it
+const NO_COVER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+/** Call once: `error` does not bubble, so it is caught on the way down. */
+export function replaceBrokenCovers(root = document) {
+  root.addEventListener('error', ({ target }) => {
+    if (target.tagName === 'IMG' && target.closest('.dr-card-cover') && target.getAttribute('src') !== NO_COVER) target.src = NO_COVER;
+  }, true);
+}
+
 /** The page of the artist (or label) that published an album: the root of the site of the album. '#' when the address is not a page we can link to. */
 function artistPage(albumUrl) {
   try {
@@ -26,32 +35,33 @@ export function cardHtml(album, { wished = false, saved = false, disliked }) {
   const wishlistText = wishlistLabel(wished);
   const saveText = saveLabel(saved, Boolean(song));
   const dislikeText = dislikeLabel(disliked);
-  return `<article class="album-card${disliked ? ' is-disliked' : ''}" data-id="${album.id}" data-title="${title}" data-album="${albumTitle}">
-    <div class="album-cover">
-      <a href="${url}" target="_blank" rel="noopener" data-open><img src="${esc(safeUrl(coverUrl(album.art, CARD_COVER)))}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
-      <button type="button" class="cover-play" data-play title="Play here" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
-      <span class="played-badge">Played</span>
-      <span class="cover-badge" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
+  return `<article class="dr-card${disliked ? ' is-disliked' : ''}" data-id="${album.id}" data-title="${title}" data-album="${albumTitle}">
+    <div class="dr-card-cover">
+      <a href="${url}" target="_blank" rel="noopener" data-open><img src="${album.art ? esc(safeUrl(coverUrl(album.art, CARD_COVER))) : NO_COVER}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
+      <button type="button" class="dr-card-play" data-play title="Play here" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
+      <span class="dr-card-played">Played</span>
+      <span class="dr-card-hidden" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
     </div>
-    <div class="album-body">
-      <a class="album-title" href="${song ? songUrl : url}" target="_blank" rel="noopener" data-open title="${song ? 'Song on Bandcamp' : 'Album on Bandcamp'}">${title}</a>
-      <span class="album-line">by <a class="album-artist" href="${artistUrl}" target="_blank" rel="noopener" data-open title="Artist on Bandcamp">${esc(album.artist)}</a></span>
-      ${song ? `<span class="album-line">from <a class="album-album" href="${url}" target="_blank" rel="noopener" data-open title="Album on Bandcamp">${albumTitle}</a></span>` : ''}
-      <div class="album-actions">
+    <div class="dr-card-body">
+      <a class="dr-card-title" href="${song ? songUrl : url}" target="_blank" rel="noopener" data-open title="${song ? 'Song on Bandcamp' : 'Album on Bandcamp'}">${title}</a>
+      <span class="dr-card-line">by <a class="dr-card-artist" href="${artistUrl}" target="_blank" rel="noopener" data-open title="Artist on Bandcamp">${esc(album.artist)}</a></span>
+      ${song ? `<span class="dr-card-line">from <a class="dr-card-album" href="${url}" target="_blank" rel="noopener" data-open title="Album on Bandcamp">${albumTitle}</a></span>` : ''}
+      <div class="dr-card-actions">
         <a href="#" class="dr-act dr-act--wish action-wishlist${wished ? ' is-on' : ''}" data-wish title="${wishlistText}" aria-label="${wishlistText}: ${title}">${labelledIcon(wished ? HEART_FILLED : HEART, wishlistText)}</a>
         <a href="#" class="dr-act dr-act--save action-save${saved ? ' is-on' : ''}" data-save title="${saveText}" aria-label="${saveText}: ${title}">${labelledIcon(saved ? CHECK_CIRCLE : ADD_CIRCLE, saveText)}</a>
-        <a href="#" class="dr-act dr-act--dislike action-dislike${disliked ? ' is-on' : ''}" data-dislike title="${dislikeText}" aria-label="${dislikeText}: ${albumTitle}">${labelledIcon(BLOCK, dislikeText)}</a>
+        <a href="#" class="dr-act dr-act--dislike${disliked ? ' is-on' : ''}" data-dislike title="${dislikeText}" aria-label="${dislikeText}: ${albumTitle}">${labelledIcon(BLOCK, dislikeText)}</a>
       </div>
     </div>
   </article>`;
 }
 
-export const findCard = (id) => document.querySelector(`.album-card[data-id="${id}"]`);
-export const visibleCardIds = () => [...document.querySelectorAll('.album-card:not(.is-disliked)')].map((card) => card.dataset.id);
+export const findCard = (id) => document.querySelector(`.dr-card[data-id="${id}"]`);
+export const visibleCardIds = () => [...document.querySelectorAll('.dr-card:not(.is-disliked)')].map((card) => card.dataset.id);
 
 /** Updates the state of one control of a card: its colour, its icon and its label. */
 function paintControl(card, selector, on, path, label, name = card.dataset.title) {
   const link = card.querySelector(selector);
+  if (link.title === label && link.classList.contains('is-on') === on) return;   // (called for every card each time the page is drawn)
   link.classList.toggle('is-on', on);
   link.querySelector('path').setAttribute('d', path);
   link.title = label;
@@ -59,7 +69,7 @@ function paintControl(card, selector, on, path, label, name = card.dataset.title
   link.querySelector('title').textContent = label;
 }
 
-export const paintSave = (card, on) => paintControl(card, '[data-save]', on, on ? CHECK_CIRCLE : ADD_CIRCLE, saveLabel(on, card.querySelector('.album-album') !== null));
+export const paintSave = (card, on) => paintControl(card, '[data-save]', on, on ? CHECK_CIRCLE : ADD_CIRCLE, saveLabel(on, card.querySelector('.dr-card-album') !== null));
 export const paintWish = (card, on) => paintControl(card, '[data-wish]', on, on ? HEART_FILLED : HEART, wishlistLabel(on));
 
 /** Dislike: the album is dimmed (the wishlist is not touched). */

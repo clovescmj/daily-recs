@@ -3,7 +3,7 @@ import { artistKey } from './artist-key.js';
 import { hashSource } from './taste-sync.js';
 import { isBandcampUrl, normalizeTag } from './bandcamp.js';
 import { isKnownGenre } from './genres.js';
-import { GENERIC_GENRES, createSourceWeigher, savedAlbumIds, tagFit } from './taste-profile.js';
+import { GENERIC_GENRES, createSourceWeigher, createTagFit, savedAlbumIds } from './taste-profile.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Ownership lookup: Sets are built once per `owned` snapshot instead of scanning arrays for every candidate.
@@ -49,12 +49,12 @@ export const sourceNet = (state, sourceUrl) => {
  * the fans they have in common, the thermometer, and how close its genre tags are to the user's taste.
  * Dislikes never touch tags: not liking one album says nothing about the genre.
  */
-export function score(candidate, state, weigh = createSourceWeigher(state)) {
+export function score(candidate, state, weigh = createSourceWeigher(state), fitOf = createTagFit(state)) {
   let total = 0;
   for (const [url, fans] of Object.entries(candidate.srcs)) {
     total += weigh(url) * (POINTS_PER_SOURCE + FANS_WEIGHT * Math.log2(1 + fans)) + THERMOMETER_WEIGHT * sourceNet(state, url);
   }
-  const fit = tagFit(state, candidate.tags);
+  const fit = fitOf(candidate.tags);
   if (fit !== null) total += fit > 0 ? TAG_WEIGHT * fit : -TAG_WEIGHT * NO_OVERLAP_PENALTY;
   return total;
 }
@@ -105,10 +105,11 @@ export function isTurnedDown(state, keys = []) {
 /** Candidates that may still be shown, best first: not owned, not seen, not voted on, and from a new artist. */
 export function rankedCandidates(state, exclude = {}) {
   const weigh = createSourceWeigher(state);
+  const fitOf = createTagFit(state);
   const { seen, seenArtist, avoided } = exclusions(state, exclude);
   return Object.values(state.pool)
     .filter((c) => !c.discover && !c.kept && !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned))
-    .map((candidate) => ({ candidate, points: score(candidate, state, weigh) }))
+    .map((candidate) => ({ candidate, points: score(candidate, state, weigh, fitOf) }))
     .sort((a, b) => b.points - a.points)
     .map(({ candidate }) => candidate);
 }
@@ -271,7 +272,8 @@ function closeToTaste(state, share = CLOSE_GENRE_SHARE) {
 export function listGate(state, mode) {
   const close = closeToTaste(state, mode === 'surprise' ? SURPRISE_GENRE_SHARE : CLOSE_GENRE_SHARE);
   if (close) return (candidate) => Boolean(candidate.tags && candidate.tags.length) && close(candidate);
-  if (Object.keys(state.tasteTags || {}).length) return (candidate) => (tagFit(state, candidate.tags) ?? 0) > 0;
+  const fitOf = createTagFit(state);
+  if (Object.keys(state.tasteTags || {}).length) return (candidate) => (fitOf(candidate.tags) ?? 0) > 0;
   return (candidate) => Boolean(candidate.tags && candidate.tags.length);
 }
 
@@ -313,7 +315,8 @@ export function pickBest(state, count, exclude) {
   let ranked = all;
   if (close && all.some((candidate) => candidate.tags && candidate.tags.length)) ranked = all.filter(close);
   else if (!close && Object.keys(state.tasteTags || {}).length) { // no genre of their own: any tag in common, if any album has one
-    const fitting = all.filter((candidate) => (tagFit(state, candidate.tags) ?? 0) > 0);
+    const fitOf = createTagFit(state);
+    const fitting = all.filter((candidate) => (fitOf(candidate.tags) ?? 0) > 0);
     if (fitting.length) ranked = fitting;
   }
   const picks = [];
@@ -342,7 +345,8 @@ export function pickSurprise(state, count, exclude) {
   // Albums whose tags were not read are never taken on trust to fill the list: a short list makes the run read more albums and check
   // their genres (see refresh in recommender.js).
   const hasProfile = Object.keys(state.tasteTags || {}).length > 0;
-  const close = closeToTaste(state, SURPRISE_GENRE_SHARE) || (hasProfile ? (candidate) => (tagFit(state, candidate.tags) ?? 0) > 0 : () => true);
+  const fitOf = createTagFit(state);
+  const close = closeToTaste(state, SURPRISE_GENRE_SHARE) || (hasProfile ? (candidate) => (fitOf(candidate.tags) ?? 0) > 0 : () => true);
   const acceptable = (candidate) => candidateNet(candidate, state) >= 0 && close(candidate);
   // Deeper does not mean any album will do: the better ones there have the better chance (see sampleFromTop). The genres take turns over the
   // whole of it, not only over its top as in "Best matches", so the smaller ones get in, each with its best albums.
@@ -465,11 +469,12 @@ export function pickFocused(state, count, keys, exclude, { allowUnknown = true, 
   // The genre counts wherever it is among the tags (see genresOf); what is only loosely of the genre goes last, by its score.
   // What comes only from albums the user doesn't own (`hop`, see recommender.js) goes after what comes from theirs.
   const weigh = createSourceWeigher(state);
+  const fitOf = createTagFit(state);
   const tieOf = genreTies(state, keys);
   const tagged = shuffle(ranked).map((candidate) => { // ties are broken at random, so lists are not always the same
     const matching = [...new Set((candidate.tags || []).map(normalizeTag))].filter((tag) => wanted.has(tag));
     const tie = matching.length ? tieOf(candidate) : 0;
-    return { candidate, genre: matching[0], matches: matching.length, tie: Math.round(tie * 10), enough: tie >= TIED_ENOUGH, points: score(candidate, state, weigh) };
+    return { candidate, genre: matching[0], matches: matching.length, tie: Math.round(tie * 10), enough: tie >= TIED_ENOUGH, points: score(candidate, state, weigh, fitOf) };
   }).filter(({ matches, enough }) => matches > 0 && (tied === undefined || enough === tied))
     .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.tie - a.tie || b.points - a.points);
   const groups = groupBy(tagged, (entry) => `${Boolean(entry.candidate.hop)}|${entry.matches}`);

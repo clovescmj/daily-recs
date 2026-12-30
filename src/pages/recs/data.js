@@ -46,9 +46,10 @@ export async function markPickedPlayed() {
   if (picked && picked.date === todayKey() && !picked.played) await chrome.storage.local.set({ [PICKED_KEY]: { ...picked, played: true } });
 }
 
-/** Calls `onChange` whenever the stored state or the run status changes. */
+/** Calls `onChange` whenever the stored state or the run status changes; `progressOnly` is true when only the status did. */
 export function watchStorage(onChange) {
   chrome.storage.onChanged.addListener((changes, area) => {
-    if ((area === 'local' && (changes[STATE_KEY] || changes[LIKED_KEY])) || (area === 'session' && changes[STATUS_KEY])) onChange();
+    if (area === 'local' && (changes[STATE_KEY] || changes[LIKED_KEY])) onChange({ progressOnly: false });
+    else if (area === 'session' && changes[STATUS_KEY]) onChange({ progressOnly: true });
   });
 }

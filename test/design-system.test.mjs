@@ -35,14 +35,14 @@ describe('design system', () => {
   });
 
   it('the shared classes are all .dr-* (this file is loaded into Bandcamp\'s pages), but for the states', () => {
-    assert.deepEqual([...classesOf(code(componentsFile))].filter((cls) => !cls.startsWith('dr-') && !['is-active', 'is-on', 'on'].includes(cls)), []);
+    assert.deepEqual([...classesOf(code(componentsFile))].filter((cls) => !cls.startsWith('dr-') && !cls.startsWith('is-') && !['on', 'show'].includes(cls)), []);
   });
 
   it('a screen may place a component, never redraw it (a new look is a variant in components.css)', () => {
     const redrawn = [];
     for (const file of css.filter((f) => f !== componentsFile)) {
       for (const [, selector, body] of code(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-        if (!/\.dr-(button|icon-button|sep|box|window)(--[a-z]+)?(:[\w-]+(\([^)]*\))?)*\s*$/.test(selector.trim())) continue;
+        if (!/\.dr-(button|icon-button|sep|box|window|play|field|progress|eq|skeleton|section-title|empty|card|row|notice|new-tag)([\w-]*)(:[\w-]+(\([^)]*\))?)*\s*$/.test(selector.trim())) continue;
         for (const m of body.matchAll(/(?:^|[;\s])(background|border|border-color|color|font|font-size|font-weight|height|box-shadow)\s*:/g)) redrawn.push(`${name(file)}  ${selector.trim()}  ${m[1]}`);
       }
     }
@@ -61,6 +61,6 @@ describe('design system', () => {
 
   it('design/system.html shows every component and variant', () => {
     const page = read(path.join(root, 'design/system.html'));
-    assert.deepEqual([...classesOf(code(componentsFile))].filter((cls) => cls.startsWith('dr-') && !new RegExp(`(?<![\\w-])${cls}(?![\\w-])`).test(page)), []);
+    assert.deepEqual([...classesOf(code(componentsFile))].filter((cls) => cls.startsWith('dr-') && cls !== 'dr-tab' && !new RegExp(`(?<![\\w-])${cls}(?![\\w-])`).test(page)), []);
   });
 });

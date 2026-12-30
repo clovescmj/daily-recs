@@ -150,7 +150,7 @@ window.DRNotice = (() => {
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', `dr-modal-title-${id}`);
     const head = document.createElement('div');
-    head.className = 'dr-modal-head';
+    head.className = 'dr-window-head';
     const heading = document.createElement('h2');
     heading.className = 'dr-window-title';
     heading.id = `dr-modal-title-${id}`;
@@ -159,13 +159,13 @@ window.DRNotice = (() => {
     titles.appendChild(heading);
     if (caption) {
       const cap = document.createElement('p');
-      cap.className = 'dr-modal-caption';
+      cap.className = 'dr-window-caption';
       cap.textContent = caption;
       titles.appendChild(cap);
     }
     if (subtitle) {
       const sub = document.createElement('p');
-      sub.className = 'dr-modal-subtitle';
+      sub.className = 'dr-window-subtitle';
       sub.textContent = subtitle;
       titles.appendChild(sub);
     }
@@ -200,12 +200,12 @@ window.DRNotice = (() => {
     dialog.appendChild(head);
     if (lead) {
       const intro = document.createElement('p');
-      intro.className = 'dr-modal-lead';
+      intro.className = 'dr-window-lead';
       intro.textContent = lead;
       dialog.appendChild(intro);
     }
     const list = document.createElement('ul');
-    list.className = 'dr-modal-list';
+    list.className = 'dr-window-list';
     for (const text of items) {
       const li = document.createElement('li');
       li.textContent = text;
@@ -220,7 +220,7 @@ window.DRNotice = (() => {
     }
     if (rate && /^https:\/\//.test(rate.url || '')) {   // (a line to rate the extension in the store: only when there is a link)
       const foot = document.createElement('p');
-      foot.className = 'dr-modal-foot';
+      foot.className = 'dr-window-foot';
       foot.append(`${rate.text} `);
       const link = document.createElement('a');
       link.href = rate.url;
@@ -244,7 +244,7 @@ window.DRNotice = (() => {
   /** A row of a modal: what the action does, and its button. The button is read with the title of the row ("Export" alone does not say what). */
   function actionRow({ title, text, strong = '', label, primary = false, onClick }) {
     const row = document.createElement('div');
-    row.className = 'dr-modal-row';
+    row.className = 'dr-window-row';
     const words = document.createElement('div');
     const name = document.createElement('h3');
     name.textContent = title;
@@ -256,7 +256,7 @@ window.DRNotice = (() => {
       about.append(' ', bold);
     }
     const result = document.createElement('p');
-    result.className = 'dr-modal-result';
+    result.className = 'dr-window-result';
     result.setAttribute('role', 'status');
     words.append(name, about, result);
     const button = document.createElement('button');

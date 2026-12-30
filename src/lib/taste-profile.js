@@ -84,19 +84,22 @@ export function addTasteTags(state, tags, weight) {
 /**
  * How close an album's tags are to the user's taste: cosine similarity between the album (tags as 1/0) and the weighted
  * profile, from 0 to 1. Returns null when there is nothing to compare (no tags, or no profile yet).
+ * createTagFit measures the profile once, for when many albums are compared with it; tagFit is for a single one.
  */
-export function tagFit(state, rawTags) {
-  const profile = state.tasteTags;
-  if (!profile || !rawTags || !rawTags.length) return null;
-  const tags = rawTags.map(normalizeTag).filter((tag) => !GENERIC_GENRES.has(tag)); // "electronic" says nothing about which album fits
-  if (!tags.length) return null;
+export function createTagFit(state) {
+  const profile = state.tasteTags || {};
   let norm = 0;
   for (const [tag, weight] of Object.entries(profile)) if (!GENERIC_GENRES.has(tag)) norm += weight * weight;
-  if (!norm) return null;
-  let dot = 0;
-  for (const tag of tags) dot += profile[tag] || 0;
-  return dot / (Math.sqrt(tags.length) * Math.sqrt(norm));
+  return (rawTags) => {
+    if (!norm || !rawTags || !rawTags.length) return null;
+    const tags = rawTags.map(normalizeTag).filter((tag) => !GENERIC_GENRES.has(tag)); // "electronic" says nothing about which album fits
+    if (!tags.length) return null;
+    let dot = 0;
+    for (const tag of tags) dot += profile[tag] || 0;
+    return dot / (Math.sqrt(tags.length) * Math.sqrt(norm));
+  };
 }
+export const tagFit = (state, rawTags) => createTagFit(state)(rawTags);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Which of the user's own albums have which tags (so a list can start from "my metal albums").
