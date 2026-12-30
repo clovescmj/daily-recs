@@ -4,7 +4,7 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.8.0
-- The albums that already played (two seconds or more) have a softer cover with "Played" in its top left corner, in every list of the day and also after a reload. The cover comes back when you point at it.
+- The albums that already played (ten seconds or more, or a shorter song to its end) have a softer cover with "Played" in its top left corner, in every list of the day and also after a reload. The cover comes back when you point at it.
 - Fixed: owning, playing or hiding an album of a label kept out everything else on the label's page. Now it keeps out the artist of that album only. Albums played or hidden before this version still keep out the whole page.
 - Fixed: compilations ("Various Artists") were dropped from every list. They are now recommended like any other album, and one that you play or hide keeps out only itself.
 

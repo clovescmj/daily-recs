@@ -14,7 +14,7 @@ function cleanSong(raw) {
 }
 
 export function createPlaces() {
-  const places = new Map();   // list -> { at: id of the card it goes on from, chosen: ids that started from this list, played: id -> song that went on for two seconds or more }
+  const places = new Map();   // list -> { at: id of the card it goes on from, chosen: ids that started from this list, played: id -> song that went on long enough for the mark "Played" }
   const placeOf = (list) => {
     if (!places.has(list)) places.set(list, { at: null, chosen: new Set(), played: new Map() });
     return places.get(list);
@@ -32,7 +32,7 @@ export function createPlaces() {
     goBack(list, id) {
       if (places.has(list) && places.get(list).chosen.has(id)) places.get(list).at = id;
     },
-    /** A song of the list, { id (of its album), index, title }, went on for two seconds or more. True when it was new, false also when the album is not of this list. */
+    /** A song of the list, { id (of its album), index, title }, went on long enough for the mark "Played" (see earnsPlayedMark). True when it was new, false also when the album is not of this list. */
     markPlayed(list, song) {
       const place = places.get(list);
       if (!place || !place.chosen.has(song.id) || place.played.has(song.id)) return false;

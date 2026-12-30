@@ -1,6 +1,17 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanSource, countFeedback, countListen, emptyListening, hitRate, listeningSummary, listenSource, RATE_AFTER_PLAYED } from '../src/lib/listening.js';
+import { cleanSource, countFeedback, countListen, earnsPlayedMark, emptyListening, hitRate, listeningSummary, listenSource, RATE_AFTER_PLAYED } from '../src/lib/listening.js';
+
+describe('the mark "Played" of a card', () => {
+  test('ten seconds of the song earn it, less do not', () => {
+    for (const seconds of [0, 2, 9.9]) assert.equal(earnsPlayedMark({ seconds, ended: false }), false);
+    for (const seconds of [10, 45]) assert.equal(earnsPlayedMark({ seconds, ended: false }), true);
+  });
+
+  test('a song shorter than that earns it when it ends', () => {
+    assert.equal(earnsPlayedMark({ seconds: 6, ended: true }), true);
+  });
+});
 
 describe('the counts of the About page', () => {
   test('a first count starts the record at that moment', () => {

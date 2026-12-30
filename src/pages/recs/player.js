@@ -9,7 +9,7 @@ import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
-import { isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
+import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
 import { createPlaces, listAlbums, listName, listTitle } from '../../lib/list-places.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
@@ -79,6 +79,12 @@ async function restorePlaces() {
 const playedSent = new Set();
 const skippedSent = new Set();
 let songCounted = false;             // the song that plays now was counted as played (for About): it is counted once, and as heard if it ends
+/** The mark "Played" of the card of the song that plays (it shows once another one plays). */
+function markCardPlayed() {
+  const { current } = player;
+  if (player.waiting || player.context !== 'list' || !earnsPlayedMark({ seconds: audio.currentTime, ended: audio.ended })) return;
+  if (places.markPlayed(player.list, { id: current.id, index: current.index, title: (current.tracks[current.index] || {}).title || '' })) savePlaces();
+}
 /** Tells the service worker, once per album, that one of its songs really played (not just a skip). */
 function countAsPlayed() {
   const { current } = player;
@@ -86,8 +92,6 @@ function countAsPlayed() {
   // For About, a song of the lists counts as played after PLAYED_SECONDS, once (a song played again from Liked Songs is not a new recommendation)
   if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(player.list ? player.list.split('|')[0] : session.view, player.album) }).catch(() => {}); }
   if (audio.currentTime < PLAYED_AFTER_S) return;
-  // the mark "Played" of the cards (before the check below: the album may have played from another list already)
-  if (player.context === 'list' && places.markPlayed(player.list, { id: current.id, index: current.index, title: (current.tracks[current.index] || {}).title || '' })) savePlaces();
   if (playedSent.has(current.id)) return;
   playedSent.add(current.id);
   tell({ type: MSG.MARK_PLAYED, id: current.id });
@@ -785,6 +789,7 @@ export function initPlayer() {
   restored = restorePlaces().then(restorePlayed).then(restoreNowPlaying);
   addEventListener('pagehide', () => { saveNowPlaying(true); writePlayed(); }); // (what is waiting in the 300 ms delay goes out as the page closes)
   audio.addEventListener('ended', () => {
+    markCardPlayed();
     if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)
     noteGoodMoment();
     if (!player.busy) nextTrack();   // (the album the user just chose is still loading: it is the next one)
@@ -795,7 +800,7 @@ export function initPlayer() {
   for (const type of ['play', 'pause', 'timeupdate', 'loadedmetadata', 'volumechange', 'waiting', 'playing', 'canplay', 'progress']) {
     audio.addEventListener(type, () => {
       emit(type !== 'timeupdate' && type !== 'progress');
-      if (type === 'timeupdate') { saveNowPlaying(false); countAsPlayed(); }
+      if (type === 'timeupdate') { saveNowPlaying(false); countAsPlayed(); markCardPlayed(); }
       else if (type === 'pause') saveNowPlaying(true);
     });
   }

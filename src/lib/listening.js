@@ -14,6 +14,9 @@ export const PLAYED_AFTER_S = 2;    // a song that went on this long keeps its a
 export const isQuickSkip = ({ id, nextId = null, context, waiting, seconds, failed }) => !waiting && !failed && context === 'list'
   && /^\d+$/.test(String(id)) && String(nextId) !== String(id) && seconds > 0 && seconds < PLAYED_AFTER_S;
 
+/** True when the song went on long enough for its card to say "Played" (a shorter song: when it ends). Only the mark: what stays out of the next days' lists goes by PLAYED_AFTER_S. */
+export const earnsPlayedMark = ({ seconds, ended }) => ended || seconds >= PLAYED_SECONDS;
+
 export const LISTEN_KINDS = Object.freeze(['played', 'heard', 'liked', 'unliked']);   // what the page reports (hides come with the feedback)
 
 /** How each report changes the count. A song liked from the lists counts once, however it got there (the + or the heart). */
