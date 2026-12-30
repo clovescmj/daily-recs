@@ -139,11 +139,11 @@ export async function runScan(tuning) {
 }
 
 /**
- * More albums for the end of a list, never shown as progress: it happens in the background. Resolves with the ids, or null when nothing came because
- * Bandcamp asked to slow down: that is not the end of the list.
+ * More albums for the end of a list, never shown as progress: it happens in the background. Resolves with { ids, slowDown }: `slowDown` when Bandcamp
+ * asked for it and the batch is short, with albums or with none. That is not the end of the list.
  */
 export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async () => {
-  if (await isCoolingDown()) return null;
+  if (await isCoolingDown()) return { ids: [], slowDown: true };
   let slowDown = false;
   const fetchFn = async (...args) => {
     const response = await fetch(...args);
@@ -158,7 +158,7 @@ export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async ()
     return id ? [id] : [];
   };
   const ids = await extend();
-  return slowDown && !ids.length ? null : ids;
+  return { ids, slowDown: slowDown && ids.length < count };
 });
 
 /** The song of some cards that do not have one (a list made by an older version): their pages are read, at a polite pace. */

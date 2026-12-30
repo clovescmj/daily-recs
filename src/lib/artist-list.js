@@ -263,6 +263,10 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
         if (!left.length) throw error;
         stopped = error;   // (what is left of the other day is a list too)
       }
+    } else if (before && !wanted.label) {   // (the page of a small label was once taken for an artist's: the list becomes one of a label)
+      const page = await fetchPage(fetchFn, new URL('/music', wanted.url).href, httpOptions(pacing)).catch(() => null);
+      const albums = page ? parseCatalog(page) : [];
+      if (isLabelPage(wanted, albums)) { wanted.label = true; catalog.push(...catalogOf(wanted, albums, allowed)); }
     }
 
     if (wanted.label && !stopped) {

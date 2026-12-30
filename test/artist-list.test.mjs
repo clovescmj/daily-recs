@@ -151,7 +151,7 @@ describe('the list of the next day', () => {
     const seen = next.ids.map((id) => first.ids.includes(id));
     assert.ok(seen.includes(false) && seen.includes(true));
     assert.ok(seen.lastIndexOf(false) < seen.indexOf(true));
-    assert.ok(!fake.calls.slice(calls).some(({ url }) => url.startsWith(NOVA.url)), 'the search goes on, it does not start again');
+    assert.deepEqual(fake.calls.slice(calls).map(({ url }) => url).filter((url) => url.startsWith(NOVA.url)), [`${NOVA.url}music`], 'the search goes on, it does not start again: only their page is looked at, for whose it is');
   });
 
   test('looks at the artist again once everything was found', async () => {
@@ -310,7 +310,7 @@ describe('the list of a label', () => {
   const outside = (n) => ({ id: `${900 + n}`, artistId: `${950 + n}`, title: `Out ${n}`, artist: `Outsider ${n}`, url: `https://out${n}.bandcamp.com/album/o` });
   const further = (n, step) => ({ id: `${2000 + step * 100 + n}`, artistId: `${3000 + step * 100 + n}`, title: `Far ${step}.${n}`, artist: `Outsider ${step}.${n}`, url: `https://far${step}x${n}.bandcamp.com/album/f` });
   /** A label with `count` artists; each album links to one from outside, whose tags are `tagsOf(n)`, and that one to another, `steps` times. */
-  function label({ count = 30, steps = 0, tagsOf = () => ['shoegaze'], items = Array.from({ length: count }, (_, n) => mate(n)) } = {}) {
+  function label({ count = 30, steps = 0, tagsOf = () => ['shoegaze'], items = Array.from({ length: count }, (_, n) => mate(n)), onPage = 0 } = {}) {
     const extra = {};
     items.forEach((item, n) => {
       extra[new URL(item.page_url, LABEL.url).href] = { tags: ['shoegaze'], by: item.artist, recs: [outside(n)] };
@@ -319,7 +319,11 @@ describe('the list of a label', () => {
       for (let step = 1; step <= steps; step += 1) extra[further(n, step).url] = { tags: tagsOf(n), by: further(n, step).artist, recs: [back, ...(step < steps ? [further(n, step + 1)] : [])] };
     });
     const it = setup({ related: 0, extra });
-    const text = `<ol data-client-items="${JSON.stringify(items).replace(/"/g, '&quot;')}"></ol>`;
+    // As on Bandcamp: the first albums are in the page itself, each attribute on a line, and only the others in the data (a small label has none there).
+    const first = items.slice(0, onPage).map((item) => `<li data-item-id="album-${item.id}"\n    data-band-id="${item.band_id}"\n    class="music-grid-item square">
+      <a href="${item.page_url}"><div class="art"><img src="https://f4.bcbits.com/img/a${item.art_id}_2.jpg"></div><p class="title">\n ${item.title}\n <br><span class="artist-override">\n ${item.artist}\n </span></p></a>\n</li>`).join('');
+    const others = items.slice(onPage);
+    const text = `<ol id="music-grid"${others.length ? ` data-client-items="${JSON.stringify(others).replace(/"/g, '&quot;')}"` : ''}>${first}</ol>`;
     const fetch = async (url, options) => (url === `${LABEL.url}music` ? { ok: true, status: 200, url, headers: { get: () => null }, text: async () => text } : it.fake.fetch(url, options));
     const get = async () => (await it.store.load()).artistLists[LABEL.id];
     const make = async (extraOptions) => { await refreshArtist({ ...it.common, fetch, artist: LABEL, ...extraOptions }); return get(); };
@@ -344,6 +348,35 @@ describe('the list of a label', () => {
     const names = await artists((await make()).ids);
     assert.ok(names.filter((name) => name.startsWith('Outsider')).length >= 6, 'not a list of the label alone');
     assert.deepEqual(names.slice(0, 4).map((name) => name.split(' ')[0]), ['Mate', 'Outsider', 'Mate', 'Outsider']);
+  });
+
+  test('a small label, whose albums are all in the page itself', async () => {
+    const { make, artists } = label({ count: 5, steps: 2, onPage: 5 });
+    const list = await make();
+    assert.equal(list.artist.label, true);
+    const names = await artists(list.ids);
+    assert.equal(names.filter((name) => name.startsWith('Mate')).length, 5);
+    assert.ok(names.filter((name) => name.startsWith('Outsider')).length >= 6);
+  });
+
+  test('the newest albums of a big one are in the page itself: they count too', async () => {
+    const { make, growAll, artists } = label({ count: 30, onPage: 16 });
+    await make();
+    assert.equal((await artists((await growAll()).ids)).filter((name) => name.startsWith('Mate')).length, 30);
+  });
+
+  test('a label that was taken for an artist is a label the next day', async () => {
+    const { make, store, artists } = label({ count: 5, steps: 3, onPage: 5 });
+    await make();
+    const state = await store.load();
+    const list = state.artistLists[LABEL.id];
+    delete list.artist.label;
+    delete list.search.catalog;
+    list.ids = list.ids.filter((id) => state.pool[id].artistId !== LABEL.id);
+    await store.save(state);
+    const next = await make({ now: on(1) });
+    assert.equal(next.artist.label, true);
+    assert.ok((await artists(next.ids)).some((name) => name.startsWith('Mate')));
   });
 
   test('it grows until every artist of the label is there, once', async () => {

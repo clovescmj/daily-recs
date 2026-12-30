@@ -554,8 +554,8 @@ async function loadMoreAlbums(name) {
     ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
     slow = Boolean(reply && reply.slowDown);
     if (slow) waitForBandcamp(name);
-    else if (ids.length) await waitForAlbums(name, ids);
-    else pause();
+    if (ids.length) await waitForAlbums(name, ids);
+    else if (!slow) pause();
     if (isSearchView(view) && !ids.length) answered = listEnded(name, await loadState());   // (one that did not get to the end may have more later)
   } catch {
     pause();
@@ -564,7 +564,7 @@ async function loadMoreAlbums(name) {
   }
   if (shown && more.key === name) {
     const came = ids.length || Math.max(0, more.found);   // (the answer may get lost after albums came: they are on the page)
-    setMoreStatus(!onPage() ? 'off' : came ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', came);
+    setMoreStatus(!onPage() ? 'off' : slow ? 'slow' : came ? 'added' : answered ? 'end' : 'off', came);   // (cut short: more important than how many came)
   }
   if (!onPage() || sourceList().name !== name) maintainRadio();   // the list on the page, or the one that plays, had to wait for this one
   return ids;

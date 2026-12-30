@@ -37,9 +37,9 @@ export function createMessageHandler({ extensionId, extensionUrl, runInPage, job
       case MSG.OPEN_WHATS_NEW: await openPage('src/pages/about/whats-new.html'); break;
       case MSG.APPLY_UPDATE: setTimeout(() => reload(), 150); break;   // (after the answer is sent)
       case MSG.EXTEND_LIST: {
-        const ids = await jobs.runExtend(message);
-        if (!ids) return { ok: false, slowDown: true, error: 'cooling down' };   // (not the end of the list: Bandcamp asked to slow down)
-        return message.count > 1 ? { ok: true, ids } : { ok: true, id: ids[0] || null };
+        const { ids, slowDown } = await jobs.runExtend(message);
+        if (slowDown && !ids.length) return { ok: false, slowDown, error: 'cooling down' };   // (not the end of the list: Bandcamp asked to slow down)
+        return message.count > 1 ? { ok: true, ids, slowDown } : { ok: true, id: ids[0] || null };
       }
       case MSG.COLOR_SCHEME: await setScheme(message.dark); break;
       case MSG.MARK_PLAYED: await jobs.runMarkPlayed(message.id); break;

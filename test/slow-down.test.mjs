@@ -30,15 +30,27 @@ const slow = async () => ({ ok: false, status: 429, headers: { get: () => '0.001
 
 test('says so when nothing came because Bandcamp asked to slow down, and the search goes on later', { timeout: 60_000 }, async () => {
   globalThis.fetch = slow;
-  assert.equal(await runExtend({ view: 'artist', artist: NOVA, count: 50 }), null);
+  assert.deepEqual(await runExtend({ view: 'artist', artist: NOVA, count: 50 }), { ids: [], slowDown: true });
   assert.notEqual(local[STATE_KEY].artistLists[NOVA.id].done, true);
   globalThis.fetch = fake.fetch;
-  assert.ok((await runExtend({ view: 'artist', artist: NOVA, count: 5 })).length);
+  const later = await runExtend({ view: 'artist', artist: NOVA, count: 5 });
+  assert.ok(later.ids.length);
+  assert.equal(later.slowDown, false);
 });
 
-test('the page is told it is not the end', async () => {
-  const handle = createMessageHandler({ extensionId: 'x', extensionUrl: 'chrome-extension://x/', jobs: { runExtend: async () => null } });
-  const reply = await handle({ type: MSG.EXTEND_LIST, view: 'artist', artist: NOVA, count: 50 }, { id: 'x', url: 'chrome-extension://x/recs.html' });
-  assert.equal(reply.ok, false);
-  assert.equal(reply.slowDown, true);
+test('says so too when only a part of the albums came before that', { timeout: 60_000 }, async () => {
+  let pages = 0;
+  globalThis.fetch = async (...args) => { pages += 1; return pages > 12 ? slow() : fake.fetch(...args); };
+  const { ids, slowDown } = await runExtend({ view: 'artist', artist: NOVA, count: 50 });
+  assert.ok(ids.length > 0 && ids.length < 50, `${ids.length} albums`);
+  assert.equal(slowDown, true);
+});
+
+test('the page is told it is not the end, with some albums or with none', async () => {
+  const ask = (answer) => createMessageHandler({ extensionId: 'x', extensionUrl: 'chrome-extension://x/', jobs: { runExtend: async () => answer } })(
+    { type: MSG.EXTEND_LIST, view: 'artist', artist: NOVA, count: 50 }, { id: 'x', url: 'chrome-extension://x/recs.html' });
+  const none = await ask({ ids: [], slowDown: true });
+  assert.equal(none.ok, false);
+  assert.equal(none.slowDown, true);
+  assert.deepEqual(await ask({ ids: ['1', '2'], slowDown: true }), { ok: true, ids: ['1', '2'], slowDown: true });
 });

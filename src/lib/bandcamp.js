@@ -334,7 +334,7 @@ export function parseCatalog({ url, text }) {
     return { id: toNumericId(raw.id), title: toLabel(raw.title), artist: toLabel(raw.artist), artistId: toNumericId(raw.artistId), url: address, art: cover ? `https://f4.bcbits.com/img/a${cover}_2.jpg` : '' };
   };
   const plainText = (html = '') => decodeHtmlEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
-  const albums = [...text.matchAll(/<li data-item-id="album-(\d+)" data-band-id="(\d+)"[\s\S]*?<\/li>/g)].map(([item, id, artistId]) => {
+  const albums = [...text.matchAll(/<li\s+data-item-id="album-(\d+)"\s+data-band-id="(\d+)"[\s\S]*?<\/li>/g)].map(([item, id, artistId]) => {
     const [, title = '', artist = ''] = item.match(/<p class="title">([\s\S]*?)(?:<span class="artist-override">([\s\S]*?)<\/span>|<\/p>)/) || [];
     return entry({ id, artistId, url: decodeHtmlEntities((item.match(/href="([^"]+)"/) || [])[1] || ''), art: (item.match(/\/img\/a(\d+)_/) || [])[1], title: plainText(title), artist: plainText(artist) });
   });
