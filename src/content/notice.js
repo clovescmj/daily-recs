@@ -133,36 +133,37 @@ window.DRNotice = (() => {
     el.classList.add('show');
   }
 
+  /** An element with a class and a text (text only: what comes from a page or a file is never markup). */
+  function element(tag, className, text = '') {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text) el.textContent = text;
+    return el;
+  }
+
   /**
-   * A modal window over the page (what's new after an update): the title (with a caption), a name and its text, a button (it closes the window), a list (with a subtitle) and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
-   * `actions` is a list of rows with a button: { id, title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
-   * DRNotice.modal({ id, title, caption, name, lead, go: { label, onClick }, subtitle, items, actions, rate: { text, label, url, onClick }, onClose })
+   * A modal window over the page: a head (title, caption and the X), a body made of sections and, at the end, a foot. It closes with the X, Escape
+   * or a click on the veil, and then calls onClose once. Only one at a time (the same id replaces it).
+   * DRNotice.modal({ id, title, caption, sections: [section], foot: { text, label, url, onClick }, onClose })
+   * A section has any of, in this order: { title, main, text, items, action: { label, onClick }, rows }. `main` is the one the window is about (a larger
+   * title); `items` is a list; `action` is a button that closes the window; `rows` are { id, title, text, strong, label, primary, onClick }, each
+   * with its button (`strong` goes after the text, in bold).
    * Returns say(id, text), which writes how the action of a row went, under its text.
    */
-  function modal({ id, title, caption = '', name = '', lead = '', go = null, subtitle = '', items = [], actions = [], rate = null, onClose = () => {} }) {
+  function modal({ id, title, caption = '', sections = [], foot = null, onClose = () => {} }) {
     document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
-    const veil = document.createElement('div');
-    veil.className = 'dr-modal';
+    const veil = element('div', 'dr-modal');
     veil.dataset.modal = id;
-    const dialog = document.createElement('section');
-    dialog.className = 'dr-window dr-modal-box';
+    const dialog = element('section', 'dr-window');
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', `dr-modal-title-${id}`);
-    const head = document.createElement('div');
-    head.className = 'dr-window-head';
-    const heading = document.createElement('h2');
-    heading.className = 'dr-window-title';
+    const head = element('div', 'dr-window-head');
+    const heading = element('h2', 'dr-window-title', title);
     heading.id = `dr-modal-title-${id}`;
-    heading.textContent = title;
-    const titles = document.createElement('div');
+    const titles = element('div');
     titles.appendChild(heading);
-    if (caption) {
-      const cap = document.createElement('p');
-      cap.className = 'dr-window-caption';
-      cap.textContent = caption;
-      titles.appendChild(cap);
-    }
+    if (caption) titles.appendChild(element('p', 'dr-window-caption', caption));
     head.appendChild(titles);
     let closed = false;
     const previousFocus = document.activeElement;
@@ -192,58 +193,21 @@ window.DRNotice = (() => {
     const x = closeButton(close);
     head.appendChild(x);
     dialog.appendChild(head);
-    if (name) {
-      const what = document.createElement('h3');
-      what.className = 'dr-window-name';
-      what.textContent = name;
-      dialog.appendChild(what);
-    }
-    if (lead) {
-      const intro = document.createElement('p');
-      intro.className = 'dr-window-lead';
-      intro.textContent = lead;
-      dialog.appendChild(intro);
-    }
-    if (go) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'dr-button dr-button--primary';
-      button.textContent = go.label;
-      button.addEventListener('click', () => { close(); go.onClick(); });
-      dialog.appendChild(button);
-    }
-    if (subtitle && items.length) {
-      const sub = document.createElement('h3');
-      sub.className = 'dr-window-subtitle';
-      sub.textContent = subtitle;
-      dialog.appendChild(sub);
-    }
-    const list = document.createElement('ul');
-    list.className = 'dr-window-list';
-    for (const text of items) {
-      const li = document.createElement('li');
-      li.textContent = text;
-      list.appendChild(li);
-    }
-    if (items.length) dialog.appendChild(list);
+    const body = element('div', 'dr-window-body');
     const results = new Map();   // id of the row -> where its result is written
-    for (const action of actions) {
-      const { row, result } = actionRow(action);
-      results.set(action.id, result);
-      dialog.appendChild(row);
-    }
-    if (rate && /^https:\/\//.test(rate.url || '')) {   // (a line to rate the extension in the store: only when there is a link)
-      const foot = document.createElement('p');
-      foot.className = 'dr-window-foot';
-      foot.append(`${rate.text} `);
-      const link = document.createElement('a');
-      link.href = rate.url;
+    for (const section of sections) body.appendChild(windowSection(section, { close, results }));
+    dialog.appendChild(body);
+    if (foot && /^https:\/\//.test(foot.url || '')) {   // (a line with a link: only when there is one)
+      const line = element('p', '', `${foot.text} `);
+      const link = element('a', '', foot.label);
+      link.href = foot.url;
       link.target = '_blank';
       link.rel = 'noopener';
-      link.textContent = rate.label;
-      if (rate.onClick) link.addEventListener('click', rate.onClick);   // (the link opens the store by itself; this tells the page it was answered)
-      foot.appendChild(link);
-      dialog.appendChild(foot);
+      if (foot.onClick) link.addEventListener('click', foot.onClick);   // (the link opens the page by itself; this tells that it was pressed)
+      line.appendChild(link);
+      const end = element('div', 'dr-window-foot');
+      end.appendChild(line);
+      dialog.appendChild(end);
     }
     veil.appendChild(dialog);
     veil.addEventListener('mousedown', (event) => { if (event.target === veil) close(); });
@@ -253,6 +217,30 @@ window.DRNotice = (() => {
     veil.classList.add('show');
     x.focus();
     return (action, text) => { if (results.has(action)) results.get(action).textContent = text; };
+  }
+
+  /** A section of the body of a modal (see modal). */
+  function windowSection({ title = '', main = false, text = '', items = [], action = null, rows = [] }, { close, results }) {
+    const section = element('div', 'dr-window-section');
+    if (title) section.appendChild(element('h3', main ? 'dr-window-section-title dr-window-section-title--main' : 'dr-window-section-title', title));
+    if (text) section.appendChild(element('p', 'dr-window-text', text));
+    if (items.length) {
+      const list = element('ul', 'dr-window-list');
+      for (const item of items) list.appendChild(element('li', '', item));
+      section.appendChild(list);
+    }
+    if (action) {
+      const button = element('button', 'dr-button dr-button--primary', action.label);
+      button.type = 'button';
+      button.addEventListener('click', () => { close(); action.onClick(); });
+      section.appendChild(button);
+    }
+    for (const each of rows) {
+      const { row, result } = actionRow(each);
+      results.set(each.id, result);
+      section.appendChild(row);
+    }
+    return section;
   }
 
   /** A row of a modal: what the action does, and its button. The button is read with the title of the row ("Export" alone does not say what). */

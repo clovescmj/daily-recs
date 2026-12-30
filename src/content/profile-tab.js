@@ -203,12 +203,14 @@
     sayBackup = DRNotice.modal({
       id: 'backup',
       title: 'Backup & export',
-      lead: 'Take what you have here to another browser, or keep a copy.',
-      actions: [
-        { id: 'export', title: 'Export backup', text: 'One file with your Liked Songs, what you played, skipped or hid, your genres and your numbers.', label: 'Export', primary: true, onClick: () => sendCommand('exportBackup') },
-        { id: 'import', title: 'Import backup', text: 'Adds what is missing here.', strong: 'Nothing you have is overwritten.', label: 'Import', onClick: () => picker.click() },
-        { id: 'csv', title: 'Export songs as CSV', text: "Just the list of songs, for a spreadsheet. It can't be imported.", label: 'Export', onClick: () => sendCommand('exportLiked') },
-      ],
+      sections: [{
+        text: 'Take what you have here to another browser, or keep a copy.',
+        rows: [
+          { id: 'export', title: 'Export backup', text: 'One file with your Liked Songs, what you played, skipped or hid, your genres and your numbers.', label: 'Export', primary: true, onClick: () => sendCommand('exportBackup') },
+          { id: 'import', title: 'Import backup', text: 'Adds what is missing here.', strong: 'Nothing you have is overwritten.', label: 'Import', onClick: () => picker.click() },
+          { id: 'csv', title: 'Export songs as CSV', text: "Just the list of songs, for a spreadsheet. It can't be imported.", label: 'Export', onClick: () => sendCommand('exportLiked') },
+        ],
+      }],
       onClose: () => { sayBackup = () => {}; },
     });
   }
@@ -336,12 +338,14 @@
       id: 'news',
       title: "What's new",
       caption: `Version ${version}`,
-      name,
-      lead: text,
-      go: canTry ? { label: action.label.slice(0, 40), onClick: () => { state.frame.focus(); sendCommand('openMenu', action.open); } } : null,
-      subtitle: 'Improvements',
-      items,
-      rate: chrome.runtime && chrome.runtime.id
+      sections: [
+        {
+          title: name, main: true, text,
+          action: canTry ? { label: action.label.slice(0, 40), onClick: () => { state.frame.focus(); sendCommand('openMenu', action.open); } } : null,
+        },
+        ...(items.length ? [{ title: 'Improvements', items }] : []),
+      ],
+      foot: chrome.runtime && chrome.runtime.id
         ? { text: REVIEW_TEXT, label: REVIEW_ACTION, url: reviewUrl(), onClick: () => sendCommand('reviewAnswer', 'accepted') }
         : null,
       onClose: markSeen,

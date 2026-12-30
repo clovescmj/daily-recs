@@ -48,7 +48,8 @@
 .dr-box { box-sizing: border-box; padding: var(--dr-space-m) var(--dr-space-l); background: var(--dr-surface-soft); border: 1px solid var(--dr-line); border-radius: var(--dr-radius); }
 
 /* ── Window: the white box over a veil (What's new, Backup & export, Clear all saved data) ── */
-.dr-window { box-sizing: border-box; width: 440px; max-width: 100%; background: var(--dr-surface); color: var(--dr-text); border: 0; border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu); }
+.dr-window { box-sizing: border-box; padding: 0; display: flex; flex-direction: column; width: 440px; max-width: 100%; max-height: calc(100vh - 2 * var(--dr-space-l)); overflow: hidden; font: var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); background: var(--dr-surface); color: var(--dr-text); border: 0; border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu); }
+dialog.dr-window:not([open]) { display: none; }
 .dr-window-title { margin: 0; font: var(--dr-weight-medium) var(--dr-font-title)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }
 
 /* ── Menu: a floating box with an optional header and rows. Opens and closes with a short fade and slide; closed, it takes no room and
@@ -270,18 +271,27 @@ a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
 .dr-notice-action:disabled { opacity: .6; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .dr-notice { transition: none; } }
 
-/* ── Parts of a window: the head with its X, a lead, a list, rows with a button, a foot ── */
-.dr-window-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dr-space-m); margin-bottom: var(--dr-space-s); }
+/* ── Parts of a window, from top to bottom: the head (title, caption and X), the body (one or more sections) and, when there is something to say or do at the end, the foot.
+   The body is what scrolls when the window is taller than the screen: the head and the foot stay in sight. ── */
+.dr-window-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dr-space-m); padding: var(--dr-space-l) var(--dr-space-l) var(--dr-space-s) var(--dr-space-xl); }
 .dr-window-head .dr-window-title { padding-top: var(--dr-space-2xs); }
-.dr-window-caption { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
-.dr-window-name { margin: var(--dr-space-l) 0 var(--dr-space-xs); font: var(--dr-weight-bold) var(--dr-font-l)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }   /* what the window is about, over its text */
-.dr-window-subtitle { margin: var(--dr-space-l) 0 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }   /* the name of the list under it */
-.dr-window-foot { margin: var(--dr-space-l) 0 0; padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-divider); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-caption { margin: 0 0 var(--dr-space-s); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--dr-space-xl) var(--dr-space-xl); }
+.dr-window-body:not(:last-child) { padding-bottom: var(--dr-space-l); }   /* (the line of the foot comes right after it) */
+.dr-window-section > :first-child { margin-top: 0; }
+.dr-window-section > :last-child { margin-bottom: 0; }
+.dr-window-section + .dr-window-section { margin-top: var(--dr-space-l); }
+.dr-window-section-title { margin: 0 0 var(--dr-space-xs); font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }
+.dr-window-section-title--main { font-size: var(--dr-font-l); line-height: var(--dr-line-tight); }   /* the section the window is about */
+.dr-window-text { margin: 0; text-wrap: pretty; }   /* (no word alone on the last line) */
+.dr-window-text + * { margin-top: var(--dr-space-m); }
+.dr-window-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--dr-space-s); padding: var(--dr-space-m) var(--dr-space-xl); border-top: 1px solid var(--dr-divider); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-foot--actions { justify-content: flex-end; }   /* its buttons, at the right; the answer to the window is the last one */
+.dr-window-foot .is-apart { margin-right: auto; }   /* a button that is not one of the answers, on the left */
+.dr-window-foot p { margin: 0; }
 .dr-window-foot a { color: var(--dr-link); font-weight: var(--dr-weight-bold); text-decoration: none; }   /* the action of the notice of the same request is bold too */
 .dr-window-foot a:hover { text-decoration: underline; }
-/* rows with a button (Backup & export) */
-.dr-window-lead { margin: 0 var(--dr-space-s) var(--dr-space-m) 0; text-wrap: pretty; }   /* (no word alone on the last line) */
-.dr-window-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dr-space-xl); margin-right: var(--dr-space-s); padding: var(--dr-space-l) 0; border-top: 1px solid var(--dr-divider); }
+.dr-window-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dr-space-xl); padding: var(--dr-space-l) 0; border-top: 1px solid var(--dr-divider); }
 .dr-window-row:last-child { padding-bottom: 0; }
 .dr-window-row h3 { margin: 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }
 .dr-window-row p { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-normal); color: var(--dr-text-muted); }
@@ -291,6 +301,7 @@ a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
 .dr-window-row .dr-window-result:empty { margin: 0; }
 .dr-window-list { margin: 0; padding: 0 var(--dr-space-xs) 0 var(--dr-space-l); }
 .dr-window-list li { margin: var(--dr-space-s) 0; }
+.dr-window-list li:last-child { margin-bottom: 0; }
 
 /* ── Tag: the "new list" mark of the tab, with Bandcamp's own values. The id: Bandcamp styles what is inside its tabs ── */
 .dr-new-tag, #grid-tabs li.dr-tab .dr-new-tag {

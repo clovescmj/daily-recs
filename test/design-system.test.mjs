@@ -63,4 +63,14 @@ describe('design system', () => {
     const page = read(path.join(root, 'design/system.html'));
     assert.deepEqual([...classesOf(code(componentsFile))].filter((cls) => cls.startsWith('dr-') && cls !== 'dr-tab' && !new RegExp(`(?<![\\w-])${cls}(?![\\w-])`).test(page)), []);
   });
+
+  it('every window has its parts: a head, then a body with sections, then maybe a foot', () => {
+    const pages = [...all.filter((f) => f.endsWith('.html')), path.join(root, 'design/system.html')].map(read).join('\n');
+    const windows = pages.split(/class="dr-window(?=[ "])/).slice(1);
+    assert.ok(windows.length >= 3);
+    for (const html of windows) {
+      const parts = [...html.matchAll(/class="dr-window-(head|body|section|foot)(?=[ "])/g)].map((m) => m[1]).join(' ');
+      assert.match(parts, /^head body( section)+( foot)?$/);
+    }
+  });
 });

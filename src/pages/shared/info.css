@@ -41,8 +41,5 @@ body.info .page { max-width: 680px; }
 .sync-label, .sync-when { font-size: var(--dr-font-m); color: var(--dr-text-muted); }
 
 /* A window that asks before something that can't be undone. */
-.dialog { max-width: calc(100vw - 2 * var(--dr-space-l)); padding: var(--dr-space-xl); }
-.dialog::backdrop { background: var(--dr-scrim); }
-.dialog-status { min-height: 1lh; color: var(--dr-text-muted); overflow-wrap: anywhere; }
-.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--dr-space-s); }
-.dialog-actions > :first-child { margin-right: auto; }   /* the backup, on the left: apart from the answer */
+dialog::backdrop { background: var(--dr-scrim); }
+.dialog-status { margin: var(--dr-space-s) 0 0; min-height: 1lh; color: var(--dr-text-muted); overflow-wrap: anywhere; }

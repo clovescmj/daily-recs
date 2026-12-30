@@ -22,16 +22,12 @@ body.dr-player-on { padding-bottom: var(--dr-bar-room); }
 }
 body.dr-panel-open #dr-notices { left: calc((100vw - var(--dr-panel-w)) / 2); }
 @media (prefers-reduced-motion: reduce) { #dr-notices { transition: none; } }
-/* The modal of what's new (DRNotice.modal): a veil over the page and a white box with the X at the top right. */
+/* The modal of what's new (DRNotice.modal): a veil over the page, with a .dr-window in the centre. */
 .dr-modal {
   position: fixed; inset: 0; z-index: var(--dr-z-modal); display: flex; align-items: center; justify-content: center; padding: var(--dr-space-l);
   background: var(--dr-scrim); opacity: 0; transition: opacity var(--dr-panel-rise) var(--dr-ease);
 }
 .dr-modal.show { opacity: 1; }
-.dr-modal-box {
-  max-height: calc(100vh - 32px); overflow-y: auto; padding: var(--dr-space-l) var(--dr-space-l) var(--dr-space-xl) var(--dr-space-xl);
-  font: var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family);
-}
 @media (prefers-reduced-motion: reduce) { .dr-modal { transition: none; } }
 /* Opened straight on the daily recs tab (#dailyrecs): Bandcamp's own collection stays out of sight until the panel is there (see early.js). The tab bar stays. */
 html.dr-pending #grids { visibility: hidden; }

@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## Unreleased
+- The windows (What's new, Backup & export, Clear all saved data) share the same head, body and foot. On a short screen only the middle scrolls: the title, the X and the buttons at the end stay in sight.
+
 ## 1.8.0
 - New list: **Artist**. Search for any artist on Bandcamp (with photo, city and genre, so you pick the right one) and get "Artists related to {artist}": albums linked to theirs, and to each other, that also share their genres, one for each artist. It does not depend on your collection. Like the other lists it is new every day, without what you already played: the search goes on from where it stopped the day before (the last ten artists are remembered). It grows while you listen. When there are few related albums, or the list ends, a second section, "More in this style", brings albums of Bandcamp's discover page with the artist's styles.
 - Tags lists stay closer to the genre: albums that only carry the tag among many of other genres are left out, and come in, at the end, only while the list has fewer than 20. The ones most tied to the genre come first.

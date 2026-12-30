@@ -77,15 +77,21 @@
   <h2>Box and window</h2>
   <p><code>.dr-box</code> holds a fact or a state inside the page. <code>.dr-window</code> asks or tells over it, with a <code>.dr-window-title</code>.</p>
   <div class="dr-box" style="margin-bottom: var(--dr-space-l)"><strong>Nothing counted yet</strong></div>
-  <div class="dr-window" style="padding: var(--dr-space-xl)">
-    <div class="dr-window-head"><h3 class="dr-window-title">Backup &amp; export</h3></div>
-    <p class="dr-window-caption"><code>.dr-window-caption</code> under the title</p>
-    <h4 class="dr-window-name">.dr-window-name, what it is about</h4>
-    <p class="dr-window-lead"><code>.dr-window-lead</code>: what the window is for.</p>
-    <h4 class="dr-window-subtitle">.dr-window-subtitle, the name of the list</h4>
-    <ul class="dr-window-list"><li>.dr-window-list</li></ul>
-    <div class="dr-window-row"><div><h3>.dr-window-row</h3><p>What the button does.</p><p class="dr-window-result">.dr-window-result</p></div><button type="button" class="dr-button">Save</button></div>
-    <p class="dr-window-foot">.dr-window-foot <a href="#window">with a link</a></p>
+  <h3>Window, or modal</h3>
+  <p>Three parts, always in this order: the head, the body and the foot. The foot is optional. The body holds sections, and is what scrolls when the window is taller than the screen. On Bandcamp's pages, <code>DRNotice.modal({ title, caption, sections, foot })</code> builds it; on ours it is a <code>&lt;dialog&gt;</code>.</p>
+  <div class="dr-window" style="margin-bottom: var(--dr-space-l)">
+    <div class="dr-window-head"><div><h3 class="dr-window-title">.dr-window-head</h3><p class="dr-window-caption">.dr-window-caption, under the .dr-window-title</p></div><button type="button" class="dr-icon-button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.75 18.667l-1.417 -1.417 5.25 -5.25 -5.25 -5.25 1.417 -1.417 5.25 5.25 5.25 -5.25 1.417 1.417 -5.25 5.25 5.25 5.25 -1.417 1.417 -5.25 -5.25 -5.25 5.25Z"/></svg></button></div>
+    <div class="dr-window-body">
+      <div class="dr-window-section"><h4 class="dr-window-section-title dr-window-section-title--main">.dr-window-section-title--main</h4><p class="dr-window-text"><code>.dr-window-text</code>: the section the window is about, with its action.</p><button type="button" class="dr-button dr-button--primary">Action</button></div>
+      <div class="dr-window-section"><h4 class="dr-window-section-title">.dr-window-section-title</h4><ul class="dr-window-list"><li>.dr-window-list</li><li>Another line</li></ul></div>
+    </div>
+    <div class="dr-window-foot"><p>.dr-window-foot <a href="#window">with a link</a></p></div>
+  </div>
+  <div class="dr-window">
+    <div class="dr-window-head"><h3 class="dr-window-title">Rows and answers</h3></div>
+    <div class="dr-window-body"><div class="dr-window-section"><p class="dr-window-text">A section whose rows have a button each.</p>
+      <div class="dr-window-row"><div><h3>.dr-window-row</h3><p>What the button does.</p><p class="dr-window-result">.dr-window-result</p></div><button type="button" class="dr-button">Save</button></div></div></div>
+    <div class="dr-window-foot dr-window-foot--actions"><button type="button" class="dr-button is-apart">.is-apart</button><button type="button" class="dr-button">Cancel</button><button type="button" class="dr-button dr-button--danger">.dr-window-foot--actions</button></div>
   </div>
 
   <h2>Choice of a list</h2>
