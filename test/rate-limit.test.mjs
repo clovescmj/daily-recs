@@ -78,6 +78,76 @@ describe('rate limit retry', () => {
   });
 });
 
+describe('Bandcamp asks to slow down while the genres of the albums are read', () => {
+  const tuning = { delayMs: 0, stagePauseMs: 0, retryDelayMs: 1, pageDelayMs: 0 };
+  const start = async (options) => {
+    const { refresh } = await import('../src/lib/recommender.js');
+    const { createFakeBandcamp } = await import('./helpers/fake-bandcamp.js');
+    const { createMemoryStore } = await import('./helpers/memory-store.js');
+    const bandcamp = createFakeBandcamp(options); const store = createMemoryStore();
+    return { bandcamp, store, run: (extra) => refresh({ fetch: bandcamp.fetch, store, tuning, ...extra }) };
+  };
+  const listOf = (state, mode) => (mode === 'surprise' ? state.surprise : state.today);
+
+  for (const mode of ['best', 'surprise']) {
+    test(`${mode}: no short list is made; the next try makes the whole one and keeps the pages already read`, async () => {
+      const { bandcamp, store, run } = await start();
+      let pages = 0;
+      const slow = async (url, options) => (/\/\/cand\d+/.test(String(url)) && ++pages > 10
+        ? { ok: false, status: 429, headers: { get: () => null }, text: async () => '' } : bandcamp.fetch(url, options));
+      await run({ mode, fetch: slow });
+      assert.equal(store.getStatus().error, 'rate_limited');
+      assert.equal(store.getStatus().mode, mode);
+      const waiting = await store.load();
+      assert.ok(!listOf(waiting, mode));
+      assert.ok(Object.keys(waiting.tagCache).length >= 10);
+      await run({ mode });
+      assert.equal(store.getStatus().error, undefined);
+      assert.equal(listOf(await store.load(), mode).ids.length, 50);
+    });
+
+    test(`${mode}: the last try makes the list with what it could read`, async () => {
+      const { bandcamp, store, run } = await start();
+      bandcamp.failures.push({ match: /\/\/cand\d+/, status: 429 });
+      await run({ mode, waits: false });
+      assert.equal(store.getStatus().error, undefined);
+      assert.ok(listOf(await store.load(), mode).ids.length > 0);
+    });
+  }
+
+  test('pages that only fail do not make the list wait', async () => {
+    const { bandcamp, store, run } = await start();
+    bandcamp.failures.push({ match: /\/\/cand\d+/, status: 503 });
+    await run({ mode: 'best' });
+    assert.equal(store.getStatus().error, undefined);
+    assert.ok((await store.load()).today.ids.length > 0);
+  });
+
+  test('the retries wait, and the third one is the last: its list comes out even if Bandcamp still asks to slow down', async (t) => {
+    const { runRefresh } = await import('../src/background/jobs.js');
+    const { createFakeBandcamp } = await import('./helpers/fake-bandcamp.js');
+    const { STATE_KEY } = await import('../src/lib/storage-keys.js');
+    const bandcamp = createFakeBandcamp();
+    bandcamp.failures.push({ match: /\/\/cand\d+/, status: 429 });
+    const [realFetch, realTimeout, realLocal] = [globalThis.fetch, globalThis.setTimeout, globalThis.chrome.storage.local];
+    t.after(() => { globalThis.fetch = realFetch; globalThis.setTimeout = realTimeout; globalThis.chrome.storage.local = realLocal; });
+    globalThis.fetch = bandcamp.fetch;
+    globalThis.setTimeout = (fn, _ms, ...args) => realTimeout(fn, 0, ...args);   // (the polite pauses, without the wait)
+    for (const [attempt, made] of [[0, false], [2, false], [3, true]]) {
+      const local = {};
+      globalThis.chrome.storage.local = {
+        get: async (keys) => structuredClone(Object.fromEntries([keys].flat().filter((key) => key in local).map((key) => [key, local[key]]))),
+        set: async (values) => { Object.assign(local, structuredClone(values)); },
+      };
+      for (const key of Object.keys(session)) delete session[key];
+      if (attempt) session.retryAttempt = attempt;
+      await runRefresh({ mode: 'best' });
+      assert.equal(Boolean(local[STATE_KEY].today), made, `after ${attempt} retries`);
+      assert.equal(Boolean(session.status.retryAt), !made);
+    }
+  });
+});
+
 test('a task keeps the worker awake while it runs, and only then', async (t) => {
   const { enqueue } = await import('../src/background/jobs.js');
   let calls = 0;

@@ -85,6 +85,9 @@ export async function planRetry() {
   await chrome.alarms.create(RETRY_ALARM, { when: retryAt });
 }
 
+/** True when no other try comes after this one: better a shorter list than none. */
+const isLastTry = async () => ((await chrome.storage.session.get(ATTEMPT_KEY))[ATTEMPT_KEY] || 0) >= MAX_RETRY_ATTEMPTS;
+
 /** The retry alarm went off: repeat what was rate limited. */
 export async function retryAfterRateLimit() {
   const status = await loadStatus();
@@ -104,7 +107,7 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
     if (await isCoolingDown()) return;
     await syncNow();
     if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force, playedMeanwhile: waitingPlayed, opened: openedTags((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY]) });
-    else await refresh({ fetch: (...args) => fetch(...args), store, force, mode });
+    else await refresh({ fetch: (...args) => fetch(...args), store, force, mode, waits: !(await isLastTry()) });
     await planRetry();
   }).finally(() => inFlight.delete(key));
   inFlight.set(key, job);

@@ -17,6 +17,7 @@ a small adjustment raises the patch number.
 - Fixed: Escape on the page moved the focus to the Tags button even with its menu closed.
 - Fixed: with "reduce motion" on, the Liked Songs icon and the cover of an added song still moved.
 - Fixed: when Bandcamp asked to slow down while Surprise me was being made, the automatic retry made Best matches instead.
+- When Bandcamp asks to slow down while Best matches or Surprise me is being made, the list now waits and is tried again by itself (after 5, 10 and 15 minutes) instead of coming out shorter. The last try makes the list with what it could read.
 - Fixed: a request to Bandcamp that never answered held everything behind it, hearts and hidden albums too. Each one now has 20 seconds, and is then tried again.
 - Fixed: Chrome could stop a long search for more albums half way.
 - Fixed: choosing another album while an expired song was being loaded again could mix up the two.

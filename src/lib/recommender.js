@@ -185,7 +185,7 @@ function rememberTags(state, candidate) {
  * Reads the genre tags of the best-ranked candidates so the final order can take the user's taste into account. `exclude` is what
  * the list being built cannot take (see rankedCandidates): those do not use up the `limit`, or a long list would leave the next one
  * with nothing checked.
- * Tags are optional: a page that fails to load just keeps its score without them (but see `strict` in readTagsOf).
+ * Tags are optional: a page that fails to load just keeps its score without them (but see `strict` and `waits` in readTagsOf).
  */
 async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, exclude) {
   applyCachedTags(state);
@@ -197,8 +197,9 @@ async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, excl
 }
 
 /**
- * Reads the page of each candidate of `queue`: its genre tags and the song its card shows. Returns how many there were. With `pacing.strict`
- * (a refresh, which has a list to lose) it throws when Bandcamp asks to slow down or keeps failing, instead of going on without them.
+ * Reads the page of each candidate of `queue`: its genre tags and the song its card shows. Returns how many there were. With `pacing.waits`
+ * it throws when Bandcamp asks to slow down, so that the run is tried again later, instead of going on without them; with `pacing.strict` (a
+ * refresh, which has a list to lose) also when Bandcamp keeps failing.
  */
 async function readTagsOf(fetchFn, state, queue, onProgress, pacing) {
   const total = queue.length;
@@ -217,14 +218,14 @@ async function readTagsOf(fetchFn, state, queue, onProgress, pacing) {
       } catch (error) {
         consecutiveFailures++;
         lastError = error;
-        if (pacing.strict && error instanceof RateLimitedError) queue.length = 0;
+        if (pacing.waits && error instanceof RateLimitedError) queue.length = 0;
       }
       onProgress(++done, total);
       await politePause(pacing.delayMs);
     }
   }
   await Promise.all(Array.from({ length: SAMPLE_CONCURRENCY }, worker));
-  if (pacing.strict && lastError instanceof RateLimitedError) throw lastError;
+  if (pacing.waits && lastError instanceof RateLimitedError) throw lastError;
   if (pacing.strict && consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) throw new Error("Bandcamp isn't responding right now. Try again in a few minutes.");
   return total;
 }
@@ -251,14 +252,22 @@ async function readWithProgress(fetchFn, state, sources, report, extra, pacing, 
 // A full run (new day, or "Surprise me")
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** The pages read before Bandcamp asked to slow down are not read again by the next try. Nothing else of a run that stopped half way is kept. */
+async function keepTagsRead(store, { tagCache }) {
+  const saved = await store.load();
+  if (saved) await store.save({ ...saved, tagCache });
+}
+
 /**
  * Builds a list for today. Two lists can exist side by side: `state.today` (best matches, built first) and
  * `state.surprise` (deeper in the ranking, built only when asked). Without `force` this is a no-op when the list for
  * `mode` already exists. What another list showed today only completes the list (see freshFirst).
  * mode: 'best' (top matches) or 'surprise'.
+ * `waits`: when Bandcamp asks to slow down, no list is made and the status says so (the run is tried again later); false on the last try, which
+ * makes the list with what it could read.
  */
-export async function refresh({ fetch: fetchFn, store, force = false, mode = 'best', sampleCount = SAMPLES_PER_RUN, now = new Date(), tuning }) {
-  const pacing = withDefaults(tuning);
+export async function refresh({ fetch: fetchFn, store, force = false, mode = 'best', waits = true, sampleCount = SAMPLES_PER_RUN, now = new Date(), tuning }) {
+  const pacing = { ...withDefaults(tuning), waits };
   const state = migrateState((await store.load()) || emptyState());
   const today = todayKey(now);
   rollShownOver(state, today);
@@ -328,6 +337,7 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
     await store.save(state);
     await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list' });
   } catch (error) {
+    if (error instanceof RateLimitedError) await keepTagsRead(store, state);
     await store.setStatus({ running: false, error: errorCode(error), scope: 'list', mode });   // (`mode`: what a retry after "slow down" builds)
   }
   return state;
@@ -445,7 +455,7 @@ async function readDiscover(fetchFn, state, keys, pacing, options = {}) {
         if (page.cursor) next.push({ tag, slice: page.slice, cursor: page.cursor });
         answered++;
       } catch (error) {
-        if (pacing.strict && error instanceof RateLimitedError) throw error;
+        if (pacing.waits && error instanceof RateLimitedError) throw error;
         if (error instanceof RateLimitedError) return { found, next, failed: !answered };
       }
       await politePause(pacing.delayMs);
@@ -582,7 +592,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
   const onlyDiscover = Boolean(reopened && state.owned && needsDiscover(current));
   if (reopened && !onlyDiscover) return state;
   const refreshing = Boolean(force && current);
-  pacing.strict = refreshing;
+  pacing.strict = pacing.waits = refreshing;
   if (refreshing) markShown(state, [...current.ids, ...(current.discover || [])].filter((id) => state.pool[id]));   // (what it showed only completes the new one)
 
   const report = createReporter(store, { mode: 'tags', scope: 'list', tagLabels: labels, tags: keys });
