@@ -48,8 +48,8 @@ New music on Bandcamp every day, picked for your taste, from artists who aren't 
 ## Graphics (you need to make these with the extension running)
 - Icon 128×128: already in the package (`icons/icon-128.png`).
 - Screenshots, 1280×800 (at least 1, up to 5). Done, in this order. Each one has the logo and a headline on the dark background; the first shows the page in a browser frame, the others show the feature alone. Made from a real profile (`store/images/source-profile-1280x800.png`) by `node tools/store-shots/build.mjs` (local, not in git):
-  1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, from what fans of your albums also own").
-  2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me and Tags ("Three ways to dig").
+  1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, for your taste"). The bar of the lists is drawn over the capture, which is of an older version.
+  2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me, Artist and Tags ("Start where you want").
   3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its Backup & export link ("Keep the songs you love").
   4. `store/images/screenshot-4-queue-1280x800.png`: the recommendations queue ("Always know what's next").
   5. `store/images/screenshot-5-wishlist-1280x800.png`: the heart adds to the Bandcamp wishlist ("Straight to your wishlist").
@@ -80,9 +80,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 ## Before submitting
 - [x] The code is on GitHub (so the privacy policy URL exists).
 - [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
-- [ ] For 1.7.0: paste the new description, and replace screenshots 2 (modes) and 3 (liked).
-- [ ] For 1.8.0: screenshot 2 ("Three ways to dig") does not show the Artist list.
-- [ ] For 1.7.2: replace screenshots 2 (modes) and 5 (wishlist): generic genres and numbers.
+- [ ] For 1.8.0: paste the new summary and description, and replace the 5 screenshots (all have new texts).
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).
 - [ ] Re-read the Bandcamp terms about automated access.
