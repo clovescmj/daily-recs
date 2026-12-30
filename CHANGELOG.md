@@ -3,7 +3,7 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
-## Unreleased
+## 1.8.1
 - The Artist and Tags buttons keep what you chose during the day. From another list, a click goes back to that artist or those tags, ready or still being made; on the list itself, the click opens the menu to choose others.
 - The button of a list shows what the list is doing: a spinner, with the name blinking, while it is being made (also when you went to another one), and a small wave while it plays, still when the song is paused. The loading banner has the same spinner.
 - Looking at another list no longer changes what plays next: the music goes on in the list where you pressed play, until you press play in another one. The top of the queue says which list it is from.

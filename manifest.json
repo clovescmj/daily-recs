@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Daily Recs for Bandcamp",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "New music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.",
   "minimum_chrome_version": "109",
   "icons": {
