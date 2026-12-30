@@ -6,7 +6,7 @@
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-header {
   display: flex; justify-content: space-between; align-items: center; gap: var(--dr-space-l); flex-wrap: wrap;
-  margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line); /* (the space over the line is the gap to .loading, which has no height while nothing loads) */
+  padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
 .page-heading { display: flex; align-items: center; min-height: 41px; gap: var(--dr-space-m); } /* as tall as the play button, which comes with the list: nothing moves when it does */
 .page-eyebrow { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
@@ -51,10 +51,10 @@
 .artist-message:empty { padding: 0 0 var(--dr-space-xs); }
 
 /* Until the page knows what to show (the opening screen or a list), it stays blank: no flash of the wrong state. main.js lifts it. */
-.is-booting .page-header, .is-booting .dr-grid, .is-booting .dr-section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
+.is-booting .page-header, .is-booting .loading, .is-booting .dr-grid, .is-booting .dr-section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
 
 /* ── Opening screen ──────────────────────────────────────────────────────────────────────────────────────────────── */
-.is-landing .page-header, .is-landing .dr-grid, .is-landing .dr-section-title, .is-landing .discover { display: none; }
+.is-landing .page-header, .is-landing .loading, .is-landing .dr-grid, .is-landing .dr-section-title, .is-landing .discover { display: none; }
 .landing { text-align: center; padding: var(--dr-space-2xl) 0 var(--dr-space-xl); min-height: 380px; transition: opacity var(--dr-dur-base) var(--dr-ease); } /* min-height: room for the menus (landing.js measures it): no jump when it opens */
 .landing.is-leaving { opacity: 0; pointer-events: none; }  /* "Start digging": it fades out, then the list fades in (is-revealing) */
 .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
@@ -76,12 +76,12 @@
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
-/* While a list is being built, one line at the foot of the header: an equalizer, what is going on (and how far it is, when that is known), and a thin bar */
+/* While a list is being built, a low banner over the albums, one line with square corners: an equalizer, what is going on (and how far it is, when that is known), and a thin bar at its foot */
 .loading {
-  position: relative; flex: 1 0 100%; display: flex; align-items: center; gap: var(--dr-space-s); height: 0; min-width: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s);
+  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--dr-space-s); height: 0; padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); font-size: var(--dr-font-s); line-height: var(--dr-line-s);
   overflow: hidden; visibility: hidden; opacity: 0; transition: height var(--dr-dur-base) var(--dr-ease), margin-bottom var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); /* it opens and closes, so what is under it slides */
 }
-.loading.is-on { height: 34px; margin-bottom: var(--dr-space-l); visibility: visible; opacity: 1; } /* (the margin keeps it inside the header, over its line) */
+.loading.is-on { height: 40px; margin-bottom: var(--dr-space-l); visibility: visible; opacity: 1; }
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
 .loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
