@@ -379,6 +379,20 @@ describe('the list of a label', () => {
     assert.ok((await artists(next.ids)).some((name) => name.startsWith('Mate')));
   });
 
+  test('also when the list it had as an artist came to its end', async () => {
+    const { make, store, artists } = label({ count: 5, steps: 3, onPage: 5 });
+    await make();
+    const state = await store.load();
+    const list = state.artistLists[LABEL.id];
+    delete list.artist.label;
+    list.ids = list.ids.filter((id) => state.pool[id].artistId !== LABEL.id);
+    Object.assign(list, { done: true, search: { ...list.search, catalog: undefined, unread: [], sources: [], waiting: [] } });
+    await store.save(state);
+    const next = await make({ now: on(1) });
+    assert.equal(next.artist.label, true);
+    assert.equal((await artists(next.ids)).filter((name) => name.startsWith('Mate')).length, 5);
+  });
+
   test('it grows until every artist of the label is there, once', async () => {
     const { make, growAll, artists } = label({ items: [...Array.from({ length: 30 }, (_, n) => mate(n)), mate(30, 'Mate 0'), mate(31, 'Various Artists'), mate(32, 'Tape House')] });
     await make();
