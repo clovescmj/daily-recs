@@ -3,6 +3,9 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## Unreleased
+- Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.
+
 ## 1.8.2
 - The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.
 - Tags lists were made again, and they go much further. They start from your albums with the tag and from Bandcamp Discover at the same time, and follow what all of those albums point at, in one list: the section "From Bandcamp Discover" and its button are gone. An album still has to be really of the genre, and the ones that only touch it no longer complete a short list. Your taste orders the list and leaves nothing out. It keeps growing while you listen, up to 300 albums a day, and says so when there is nothing left.

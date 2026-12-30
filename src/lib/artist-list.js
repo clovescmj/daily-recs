@@ -26,6 +26,7 @@ const OTHER_ALBUMS = 3;          // other albums read of each related artist...
 const OTHER_OWN_ALBUMS = 10;     // ...and of the artist
 const LABEL_NAMES = 3;           // a page whose albums are mostly by others, this many at least, is of a label
 const LABEL_FIRST = 12;          // albums of a label read for a new list...
+const LABEL_OUTSIDE = 6;         // ...and the albums from outside it needs to have, or it would open with the label alone
 const LABEL_BATCH = 8;           // ...and each time it grows
 const MAX_CATALOG = 200;         // albums of a label kept to be read
 
@@ -143,6 +144,8 @@ async function readMates(fetchFn, label, catalog, pacing, size) {
 /** One of each in turn, the first of `a` first; when one ends, the rest of the other. */
 const alternate = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
 const homeOf = (artist) => (artist.label ? artist.id : '');
+/** The albums of a label's artists and the ones from outside, in turns. What the list may not show leaves first, or it would take the turn of another. */
+const inTurns = (mates, albums, ...rules) => alternate(onePerArtist(mates, ...rules), onePerArtist(albums, ...rules));
 
 /** Reads the next batch of `related`. Returns { got: the albums that got in, stopped: the error that cut it short, or null }. */
 async function readBatch(fetchFn, related, pacing, onRead = () => {}, size = BATCH_SIZE) {
@@ -271,10 +274,13 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
 
     const size = counts(left) >= FIRST_ENOUGH ? NEXT_DAY_READS : BATCH_SIZE;
     const got = [];
-    const counted = () => counts([...mates, ...got, ...left]);
+    // (of a label, only the albums from outside count here: its own would be enough by themselves)
+    const inside = wanted.label ? [...mates, ...left.filter((album) => album.artistId === wanted.id)] : [];
+    const counted = () => counts([...inside, ...got, ...left]) - counts(inside);
+    const enough = wanted.label ? LABEL_OUTSIDE : FIRST_ENOUGH;
     let done = 0;
     for (let batch = 0; !stopped && canGoOn(related); batch++) {
-      if (batch >= (before ? 1 : FIRST_BATCHES) && counted() >= FIRST_ENOUGH) break;
+      if (batch >= (before ? 1 : FIRST_BATCHES) && counted() >= enough) break;
       if (batch >= FIRST_MAX_BATCHES && counted()) break;
       if (batch >= FIRST_LAST_BATCH) break;
       const total = done + Math.min(size, related.toRead().length) + (batch || before ? 0 : BATCH_SIZE);
@@ -283,7 +289,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
       stopped = result.stopped;
     }
     const over = !stopped && !canGoOn(related) && !catalog.length;
-    const albums = onePerArtist([...alternate(mates, related.order(got)), ...left, ...(over ? related.order(related.nearly()) : [])], [], allowed, homeOf(wanted));
+    const albums = onePerArtist([...inTurns(mates, related.order(got), [], allowed, homeOf(wanted)), ...left, ...(over ? related.order(related.nearly()) : [])], [], allowed, homeOf(wanted));
     if (stopped && !albums.length) throw stopped;   // (with something to show, the list is made and goes on from there later)
 
     const list = { date: today, made: now.getTime(), artist: wanted, ids: addRelated(state, albums), ...(over ? { done: true } : {}) };
@@ -322,7 +328,8 @@ export async function extendArtist({ fetch: fetchFn, store, id, count = 1, now =
   const catalog = [...(list.search.catalog || [])];
   const keep = () => { list.search = { ...related.dump(), ...(list.artist.label ? { catalog } : {}) }; return store.save(state); };
   const add = (albums, mates = []) => {
-    const ids = addRelated(state, onePerArtist(alternate(mates, related.order(albums)), listed(state, list), mayShow(state, { ids: list.ids }), homeOf(list.artist)));
+    const rules = [listed(state, list), mayShow(state, { ids: list.ids }), homeOf(list.artist)];
+    const ids = addRelated(state, onePerArtist(inTurns(mates, related.order(albums), ...rules), ...rules));
     list.ids.push(...ids);
     added.push(...ids);
     markShown(state, ids);

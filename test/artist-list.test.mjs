@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { extendArtist, refreshArtist } from '../src/lib/artist-list.js';
 import { refresh } from '../src/lib/recommender.js';
 import { createRelated } from '../src/lib/related.js';
-import { hiddenIn, isFinished, listFor, markPlayed, todayKey } from '../src/lib/state.js';
+import { emptyState, hiddenIn, isFinished, listFor, markPlayed, todayKey } from '../src/lib/state.js';
 import { NOVA, createFakeArtist } from './helpers/fake-artist.js';
 import { createMemoryStore } from './helpers/memory-store.js';
 
@@ -308,12 +308,15 @@ describe('the list of a label', () => {
   const LABEL = { id: '88', name: 'Tape House', url: 'https://tapehouse.bandcamp.com/' };
   const mate = (n, artist = `Mate ${n}`) => ({ type: 'album', id: 500 + n, band_id: 88, art_id: 7, title: `Tape ${n}`, artist, page_url: `/album/tape-${n}` });
   const outside = (n) => ({ id: `${900 + n}`, artistId: `${950 + n}`, title: `Out ${n}`, artist: `Outsider ${n}`, url: `https://out${n}.bandcamp.com/album/o` });
-  /** A label with `count` artists; each album links to one from outside, whose tags are `tagsOf(n)`. */
-  function label({ count = 30, tagsOf = () => ['shoegaze'], items = Array.from({ length: count }, (_, n) => mate(n)) } = {}) {
+  const further = (n, step) => ({ id: `${2000 + step * 100 + n}`, artistId: `${3000 + step * 100 + n}`, title: `Far ${step}.${n}`, artist: `Outsider ${step}.${n}`, url: `https://far${step}x${n}.bandcamp.com/album/f` });
+  /** A label with `count` artists; each album links to one from outside, whose tags are `tagsOf(n)`, and that one to another, `steps` times. */
+  function label({ count = 30, steps = 0, tagsOf = () => ['shoegaze'], items = Array.from({ length: count }, (_, n) => mate(n)) } = {}) {
     const extra = {};
     items.forEach((item, n) => {
       extra[new URL(item.page_url, LABEL.url).href] = { tags: ['shoegaze'], by: item.artist, recs: [outside(n)] };
-      extra[outside(n).url] = { tags: tagsOf(n), by: outside(n).artist, recs: [{ ...outside(n), id: '1', artistId: LABEL.id, artist: 'x' }] };
+      const back = { ...outside(n), id: '1', artistId: LABEL.id, artist: 'x' };
+      extra[outside(n).url] = { tags: tagsOf(n), by: outside(n).artist, recs: [back, ...(steps ? [further(n, 1)] : [])] };
+      for (let step = 1; step <= steps; step += 1) extra[further(n, step).url] = { tags: tagsOf(n), by: further(n, step).artist, recs: [back, ...(step < steps ? [further(n, step + 1)] : [])] };
     });
     const it = setup({ related: 0, extra });
     const text = `<ol data-client-items="${JSON.stringify(items).replace(/"/g, '&quot;')}"></ol>`;
@@ -332,6 +335,15 @@ describe('the list of a label', () => {
     const names = await artists(list.ids);
     assert.deepEqual(names.slice(0, 6).map((name) => name.split(' ')[0]), ['Mate', 'Outsider', 'Mate', 'Outsider', 'Mate', 'Outsider']);
     assert.ok(names.includes('Mate 0') && names.some((name) => /^Mate 2\d$/.test(name)), 'from the whole catalog, not only the newest');
+  });
+
+  test('when the closest ones from outside are known already, it goes on until there are others', async () => {
+    const { store, make, artists } = label({ steps: 2 });
+    const known = Array.from({ length: 30 }, (_, n) => [outside(n).id, further(n, 1).id]).flat();
+    await store.save({ ...emptyState(), dismissed: known });
+    const names = await artists((await make()).ids);
+    assert.ok(names.filter((name) => name.startsWith('Outsider')).length >= 6, 'not a list of the label alone');
+    assert.deepEqual(names.slice(0, 4).map((name) => name.split(' ')[0]), ['Mate', 'Outsider', 'Mate', 'Outsider']);
   });
 
   test('it grows until every artist of the label is there, once', async () => {
