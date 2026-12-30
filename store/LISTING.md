@@ -17,7 +17,7 @@ New music on Bandcamp every day, picked for your taste, from artists who aren't 
 
 > New music on Bandcamp every day, from artists who aren't in your collection yet.
 >
-> Daily Recs adds a "daily recs" tab to your Bandcamp profile, with new songs picked for your taste. You can also start from any artist or genre you like.
+> Daily Recs adds a "daily recs" tab to your Bandcamp profile, with new songs picked for your taste. You can also start from any artist, label or genre you like.
 >
 > PICK WHERE TO START
 > • Best matches: the closest to what you own.
@@ -58,7 +58,7 @@ New music on Bandcamp every day, picked for your taste, from artists who aren't 
 ## Privacy practices tab
 
 **Single purpose:**
-Show a daily list of new music recommendations (one song per album) on the user's own Bandcamp profile, based on their collection and wishlist, or on a genre or an artist they choose.
+Show a daily list of new music recommendations (one song per album) on the user's own Bandcamp profile, based on their collection and wishlist, or on a genre, an artist or a label they choose.
 
 **Permission justifications**
 - `storage`: keeps the library snapshot, the recommendations and the user's taste on this computer, and syncs the albums the user hides (with a score per source of recommendations) through the user's Google account.
@@ -80,7 +80,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 ## Before submitting
 - [x] The code is on GitHub (so the privacy policy URL exists).
 - [x] The 5 screenshots and the promo tiles are in `store/images/` (replace the old screenshots in the dashboard with these 5).
-- [ ] For 1.8.1: the summary, the description and the 5 screenshots are the ones of 1.8.0. Only the justification of the host access changed (paste it again).
+- [ ] For 1.8.2: paste again the description, the single purpose and the justification of the host access, and replace screenshot 2. The summary and the other images are the ones of 1.8.0.
 - [ ] Upload `dist/daily-recs-<version>.zip` (run `npm run package`; the version is the one in `manifest.json`).
 - [ ] Choose visibility: Public, or Unlisted (only people with the link).
 - [ ] Re-read the Bandcamp terms about automated access.
