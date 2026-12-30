@@ -103,7 +103,7 @@ function noteSkip(nextId = null) {
   if (playedSent.has(id) || skippedSent.has(id)) return;
   if (!isQuickSkip({ id, nextId, context: player.context, waiting: player.waiting, seconds: audio.currentTime, failed: Boolean(audio.error) })) return;
   skippedSent.add(id);
-  send({ type: MSG.MARK_SKIPPED, id }).catch(() => {});
+  tell({ type: MSG.MARK_PLAYED, id });   // (a quick "no" keeps out the album and its artist, like a song that played)
 }
 const NOW_KEY = 'nowPlaying';       // the song that plays and where it is, in chrome.storage.local too
 let lastNowSave = 0;

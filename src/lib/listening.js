@@ -8,7 +8,7 @@ export const PLAYED_SECONDS = 10;   // a song that went on this long counts as p
 export const PLAYED_AFTER_S = 2;    // a song that went on this long keeps its album and artist out of the next days' lists (two seconds are often enough to know)
 
 /**
- * True when the user leaves a song of the lists before PLAYED_AFTER_S: a quick "no", so its album is not shown again. `nextId` is the album
+ * True when the user leaves a song of the lists before PLAYED_AFTER_S: a quick "no", so its album and artist are not shown again. `nextId` is the album
  * chosen instead (null: the next button). A song that never started or could not be played says nothing.
  */
 export const isQuickSkip = ({ id, nextId = null, context, waiting, seconds, failed }) => !waiting && !failed && context === 'list'

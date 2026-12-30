@@ -17,11 +17,11 @@ export const emptyState = () => ({
   pool: {},              // albumId -> candidate { id, title, artist, artistId, url, art, fans, via, srcs }
   sampled: {},           // source url -> timestamp of the last time its recommendations were read
   shown: [],             // album ids played or skipped at once on previous days (they never repeat; albums that were shown but not played may come back)
-  shownArtists: [],      // artists played on previous days (see artistKey; they don't come back with another album)
+  shownArtists: [],      // artists played or skipped at once on previous days (see artistKey; they don't come back with another album)
   shownToday: [],        // ...and shown today: another list of the same day takes them only when it has no new ones left
   shownArtistsToday: [],
   playedToday: [],       // the albums of the day that were played (a song went on for two seconds) or skipped before that: only these are kept out of the next days
-  playedArtistsToday: [], // the artists of the ones played (not of the ones skipped)
+  playedArtistsToday: [], // the artists of those albums
   shownDate: '',         // the day shownToday and playedToday refer to
   liked: [],             // derived from `votes` (albums the user gave a thumbs up)
   tagCache: {},          // albumId -> { t: "tag|tag", at: ms }: the genre tags of candidates already read (they don't change, so they are not read twice)
@@ -175,22 +175,15 @@ export function rollShownOver(state, today) {
   state.tagLists = Object.fromEntries(Object.entries(state.tagLists || {}).filter(([, list]) => list.date === today)); // old lists go
 }
 
-/** A song of this album went on for two seconds or more: from tomorrow on the album (and its artist) is not shown again. Returns true when it was new. */
+/** A song of this album played, or the user skipped it at once (a quick "no"): from tomorrow on the album (and its artist) is not shown again. Returns true when it was new. */
 export function markPlayed(state, id) {
   const album = state.pool[id];
   if (!album) return false;
   const albums = new Set(state.playedToday || []);
   const artists = new Set(state.playedArtistsToday || []);
   const artist = artistKey(album);
-  if (albums.has(id) && (!artist || artists.has(artist))) return false;   // (an album skipped before is there without its artist)
+  if (albums.has(id) && (!artist || artists.has(artist))) return false;   // (before 1.8.0 a skipped album was kept without its artist)
   state.playedToday = [...albums.add(id)];
   if (artist) state.playedArtistsToday = [...artists.add(artist)];
-  return true;
-}
-
-/** A song of this album was skipped at once: from tomorrow on the album is not shown again, but its artist may come with another one. Returns true when it was new. */
-export function markSkipped(state, id) {
-  if (!state.pool[id] || (state.playedToday || []).includes(id)) return false;
-  state.playedToday = [...(state.playedToday || []), id];
   return true;
 }

@@ -6,7 +6,7 @@ import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
 import { addLiked } from '../lib/liked.js';
-import { dequeueWishlistOp, emptyState, markPlayed, markSkipped, migrateState, queueWishlistOp } from '../lib/state.js';
+import { dequeueWishlistOp, emptyState, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
 import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
 import { tagFit } from '../lib/taste-profile.js';
@@ -210,7 +210,3 @@ export const runMarkPlayed = (id) => enqueue(async () => {
   if (state && markPlayed(state, id)) await store.save(state);
 });
 
-export const runMarkSkipped = (id) => enqueue(async () => {
-  const state = await store.load();
-  if (state && markSkipped(state, id)) await store.save(state);
-});

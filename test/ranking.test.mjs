@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyState, markPlayed, markSkipped, migrateState, rollShownOver } from '../src/lib/state.js';
+import { emptyState, markPlayed, migrateState, rollShownOver } from '../src/lib/state.js';
 import { hashSource } from '../src/lib/taste-sync.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import {
@@ -168,27 +168,14 @@ test('markShown remembers albums and their artists for today; tomorrow only the 
   assert.deepEqual(pickBest(state, 2), ['4'], 'the played one stays out on the next day; the one only shown comes back');
 });
 
-test('an album skipped at once stays out from then on, but its artist may come back with another album', () => {
+test('an album skipped before 1.8.0 was kept without its artist: skipping or playing it again keeps the artist out too', () => {
   const state = stateWith([candidate('3', '6', { s: 1 }), candidate('5', '6', { s: 1 }), candidate('4', '7', { s: 1 })]);
-  markShown(state, ['3']);
-  assert.equal(markSkipped(state, '3'), true);
-  assert.equal(markSkipped(state, '3'), false, 'the second time changes nothing');
-  assert.equal(markSkipped(state, '999'), false, 'an album the pool does not know is ignored');
-  assert.deepEqual(pickBest(state, 3).sort(), ['4', '5'], 'nor in another list of today');
-  rollShownOver(state, '2026-10-09');
-  assert.deepEqual(state.shown, ['3']);
-  assert.deepEqual(state.shownArtists, []);
-  assert.deepEqual(pickBest(state, 3).sort(), ['4', '5']);
-});
-
-test('an album skipped at once and then played counts as played: the artist stays out too', () => {
-  const state = stateWith([candidate('3', '6', { s: 1 })]);
-  markSkipped(state, '3');
+  state.playedToday = ['3'];
   assert.equal(markPlayed(state, '3'), true);
   assert.equal(markPlayed(state, '3'), false);
-  assert.equal(markSkipped(state, '3'), false);
   assert.deepEqual(state.playedToday, ['3']);
-  assert.deepEqual(state.playedArtistsToday, ['6:a6']);
+  rollShownOver(state, '2026-10-09');
+  assert.deepEqual(pickBest(state, 3), ['4']);
 });
 
 describe('a page with several artists (a label)', () => {

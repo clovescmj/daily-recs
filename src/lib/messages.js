@@ -10,8 +10,7 @@ export const MSG = Object.freeze({
   WISHLIST_OP: 'wishlist-op',        // content script -> runs Bandcamp's own wishlist function inside the profile tab
   WISHLIST_QUEUE: 'wishlist-queue',  // remember an operation for later (a failure)
   WISHLIST_DONE: 'wishlist-done',
-  MARK_PLAYED: 'mark-played',        // a song of this album played for two seconds or more (the album and its artist are kept out of the next days' lists)
-  MARK_SKIPPED: 'mark-skipped',      // a song of this album was skipped at once (the album is kept out too, but not its artist)
+  MARK_PLAYED: 'mark-played',        // a song of this album played, or was skipped at once (the album and its artist are kept out of the next days' lists)
   EXTEND_LIST: 'extend-list',        // more albums at the end of a list: one when the user hides one, 50 at a time for the radio
   MORE_DISCOVER: 'more-discover',    // "Load more albums" under the discovery section of a genre list
   COLOR_SCHEME: 'color-scheme',      // { dark } reported by a page, to pick the toolbar icon that suits the theme
@@ -107,7 +106,6 @@ export function parseMessage(raw) {
       return LISTEN_KINDS.includes(raw.kind) ? { type: raw.type, kind: raw.kind, ...cleanSource(raw) } : null;
     case MSG.WISHLIST_DONE:
     case MSG.MARK_PLAYED:
-    case MSG.MARK_SKIPPED:
       return id ? { type: raw.type, id } : null;
     default:
       return null;
