@@ -2,8 +2,7 @@
 // thumb down says "don't show music like this". Wishlist changes are made by Bandcamp's own function, run inside the profile tab.
 import { listenSource } from '../../lib/listening.js';
 import { MSG } from '../../lib/messages.js';
-import { NEWEST } from '../../lib/list-places.js';
-import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
+import { findCard, paintDislike, paintWish } from './cards.js';
 import { askedFor, loadState, send, tell, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
@@ -115,12 +114,9 @@ export async function saveAlbumSong(id) {
 }
 
 export async function dislikeAlbum(id) {
-  const ids = visibleCardIds();
   const wasPlaying = currentId() === id;
   const from = listOfAlbum(id);
-  // The next card; when the list that plays is not the one on the page, or new albums may come above the card (Newest), what would play next anyway.
-  const nextCard = ids[ids.indexOf(id) + 1];
-  const next = !wasPlaying ? null : !ids.includes(id) || playsElsewhere() || session.sort === NEWEST ? whatIsNext() : nextCard ? { id: nextCard, index: null, context: 'list' } : null;
+  const next = wasPlaying ? whatIsNext() : null;   // (as the queue shows it)
   session.dislikedThisVisit.add(id);
   const card = findCard(id);
   if (card) paintDislike(card, true);

@@ -18,9 +18,9 @@ function cleanSong(raw) {
 }
 
 export function createPlaces() {
-  const places = new Map();   // list -> { at: id of the card it goes on from, ended: its song played to the end, chosen: ids that started from this list, known: the ids it had last time, early: ids that came above that card and play before the next one, aside: id that played that way -> the card the list was at, played: id -> song that went on long enough for the mark "Played" }
+  const places = new Map();   // list -> { at: id of the card it goes on from, ended: its song played to the end, chosen: ids that started from this list, known: the ids it had last time, early: ids that came above that card and play before the next one, aside: id that played that way -> the card the list was at, passed: ids that played before the order changed, which the list does not play again, own: it moved on this page (what storage has is older), played: id -> song that went on long enough for the mark "Played" }
   const placeOf = (list) => {
-    if (!places.has(list)) places.set(list, { at: null, ended: false, chosen: new Set(), known: null, early: new Set(), aside: new Map(), played: new Map() });
+    if (!places.has(list)) places.set(list, { at: null, ended: false, chosen: new Set(), known: null, early: new Set(), aside: new Map(), passed: new Set(), own: false, played: new Map() });
     return places.get(list);
   };
   return {
@@ -33,6 +33,8 @@ export function createPlaces() {
     /** A card of the list plays: the list goes on from it. */
     move(list, id) {
       const place = placeOf(list);
+      place.own = true;
+      if (place.chosen.has(id)) place.passed.clear();   // (one that already played is asked for: the list plays again from it, with all that comes after)
       place.at = id;
       place.ended = false;
       place.chosen.add(id);
@@ -54,8 +56,17 @@ export function createPlaces() {
     isEarly: (list, id) => places.has(list) && places.get(list).early.has(id),
     /** An album that came above is asked for: it is not offered again, even when it does not load. */
     takeEarly(list, id) { if (places.has(list)) places.get(list).early.delete(id); },
-    /** Another order: what is above and what is below is no longer the same. */
-    forgetEarly() { for (const place of places.values()) place.early.clear(); },
+    /** The lists are in another order: where each one was says nothing now. They go on from their top, without what already played. */
+    startOver() {
+      for (const place of places.values()) {
+        place.passed = new Set(place.chosen);
+        Object.assign(place, { at: null, ended: false, own: true });
+        place.early.clear();
+        place.aside.clear();
+      }
+    },
+    /** The albums of the list that played before its order changed. */
+    passed: (list) => (places.has(list) ? places.get(list).passed : new Set()),
     /** The song of an album of the list plays without moving the place of the list, which goes on from the card it was at. */
     playAside(list, id) {
       const place = placeOf(list);
@@ -67,7 +78,8 @@ export function createPlaces() {
     goBack(list, id) {
       const place = places.get(list);
       if (!place || !place.chosen.has(id)) return;
-      Object.assign(place, place.aside.has(id) ? { at: place.aside.get(id), ended: true } : { at: id, ended: false });   // (one that played aside: the list goes on from the card it was at then)
+      if (place.passed.has(id)) Object.assign(place, { at: null, ended: false });   // (it played in the other order: after it comes the top of this one)
+      else Object.assign(place, place.aside.has(id) ? { at: place.aside.get(id), ended: true } : { at: id, ended: false });   // (one that played aside: the list goes on from the card it was at then)
     },
     /** A song of the list, { id (of its album), index, title }, went on long enough for the mark "Played" (see earnsPlayedMark). True when it was new, false also when the album is not of this list. */
     markPlayed(list, song) {
@@ -84,7 +96,8 @@ export function createPlaces() {
       for (const [list, saved] of Object.entries(raw)) {
         if (!isObject(saved) || !keep(list)) continue;
         const place = placeOf(list);
-        if (place.at === null && isId(saved.at)) { place.at = String(saved.at); place.ended = saved.ended === true; }
+        if (!place.own && place.at === null) for (const id of (Array.isArray(saved.passed) ? saved.passed : []).filter(isId)) { place.passed.add(String(id)); place.chosen.add(String(id)); }
+        if (!place.own && place.at === null && isId(saved.at)) { place.at = String(saved.at); place.ended = saved.ended === true; }
         if (place.at !== null) place.chosen.add(place.at);
         for (const song of (Array.isArray(saved.played) ? saved.played : []).map(cleanSong)) {
           if (!song) continue;
@@ -93,8 +106,8 @@ export function createPlaces() {
         }
       }
     },
-    /** What goes to storage: the lists `keep(name)` accepts, { name: { at, ended, played: [songs] } }. */
-    dump: (keep) => Object.fromEntries([...places].filter(([list]) => keep(list)).map(([list, { at, ended, played }]) => [list, { at, ended, played: [...played.values()] }])),
+    /** What goes to storage: the lists `keep(name)` accepts, { name: { at, ended, played: [songs], passed: [ids] } } (`passed` only when there are any). */
+    dump: (keep) => Object.fromEntries([...places].filter(([list]) => keep(list)).map(([list, { at, ended, played, passed }]) => [list, { at, ended, played: [...played.values()], ...(passed.size ? { passed: [...passed] } : {}) }])),
   };
 }
 
@@ -104,10 +117,13 @@ export function createPlaces() {
  */
 export const isSongOf = ({ id, list, context }, screen) => !id || (context === 'list' && (!list || list === screen));
 
+/** What a list still plays after the card `at` (null: from its top), without the ones in `passed` (see startOver). */
+export const comingAfter = (ids, order, at, passed) => ids.slice(cursorIn(ids, order, at) + 1).filter((id) => !passed.has(id));
+
 /** The card a list starts from when play is pressed: the one it stopped at, the next one when its song had ended, or the first (also when all of it played). */
-export function startingCard(ids, at, ended, order = ids) {
-  const index = cursorIn(ids, order, at);
-  return ids[ended || ids[index] !== at ? index + 1 : index] || ids[0];
+export function startingCard(ids, at, ended, order = ids, passed = new Set()) {
+  if (!ended && ids.includes(at)) return at;
+  return comingAfter(ids, order, at, passed)[0] || ids[0];
 }
 
 /** Where the card `at` is in `ids`; when it was hidden, where the closest one before it is (`order`: the list with the hidden ones too). -1: at the start. */

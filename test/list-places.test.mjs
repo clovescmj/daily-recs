@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listRef, listLabel, createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf, sortIds, NEWEST, RELEVANCE } from '../src/lib/list-places.js';
+import { comingAfter, listRef, listLabel, createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf, sortIds, NEWEST, RELEVANCE } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -214,9 +214,49 @@ test('nothing is kept apart in the order of relevance, before anything played, o
   assert.equal(places.isEarly('best', 'a'), false);
   places.arrived('best', ['b', 'a', 'new', '1'], true);
   assert.equal(places.isEarly('best', 'b'), true);
-  places.forgetEarly();
+  places.startOver();
   assert.equal(places.isEarly('best', 'b'), false);
+  places.move('best', '1');
   places.arrived('best', ['c', 'b', 'a', 'new', '1'], true);
   places.move('best', 'a');
   assert.equal(places.isEarly('best', 'c'), false);
+});
+
+test('another order: the list goes on from its top, without what already played', () => {
+  const places = createPlaces();
+  for (const id of ['1', '2', '3']) places.move(best, id);
+  places.startOver();
+  const newest = ['5', '2', '6', '1', '3', '4'];
+  const ahead = () => comingAfter(newest, newest, places.at(best), places.passed(best));
+  assert.deepEqual(ahead(), ['5', '6', '4']);
+  assert.equal(startingCard(newest, places.at(best), places.ended(best), newest, places.passed(best)), '5');
+  places.move(best, '5');
+  assert.deepEqual(ahead(), ['6', '4']);
+  places.goBack(best, '3');
+  assert.deepEqual(ahead(), ['5', '6', '4'], 'back to one of before: after it comes the top');
+  places.move(best, '6');
+  places.startOver();
+  assert.deepEqual(comingAfter(['1', '2', '3', '4', '5', '6'], ['1', '2', '3', '4', '5', '6'], places.at(best), places.passed(best)), ['4'], 'and the same on the way back');
+});
+
+test('after another order, a card that already played makes the list play again from it', () => {
+  const places = createPlaces();
+  places.move(best, '1'); places.move(best, '2');
+  places.startOver();
+  places.move(best, '2');
+  assert.deepEqual(comingAfter(['2', '1', '3'], ['2', '1', '3'], '2', places.passed(best)), ['1', '3']);
+  assert.equal(startingCard(['1', '2'], null, false, ['1', '2'], new Set(['1', '2'])), '1', 'all of it played: from the top');
+});
+
+test('another order is kept after a reload, and what storage had before does not undo it', () => {
+  const places = createPlaces();
+  places.move(best, '1'); places.move(best, '2');
+  const older = places.dump(() => true);
+  places.startOver();
+  places.load(older, () => true);
+  assert.equal(places.at(best), null);
+  const after = createPlaces();
+  after.load(JSON.parse(JSON.stringify(places.dump(() => true))), () => true);
+  assert.equal(after.at(best), null);
+  assert.deepEqual([...after.passed(best)], ['1', '2']);
 });

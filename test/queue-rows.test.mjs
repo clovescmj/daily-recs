@@ -43,6 +43,12 @@ describe('the queue of the list', () => {
     assert.equal(played, 2);
   });
 
+  test('after another order: from the top, without what played before', () => {
+    const { rows, played } = playbackQueue({ order: ['c', 'a', 'b', 'd'], cursorId: null, passed: new Set(['a', 'b']), current: { id: 'b', index: 2, title: 'B song' }, history: [], songOf });
+    assert.deepEqual(labels(rows), ['b2n', 'c0n', 'd?']);
+    assert.equal(played, 2, 'a and b still count');
+  });
+
   test('nothing plays yet: the whole list, from the top', () => {
     const { rows } = playbackQueue({ order: ['a', 'b'], cursorId: null, current: { id: null, index: 0 }, history: [], songOf });
     assert.deepEqual(labels(rows), ['a0n', 'b2n']);

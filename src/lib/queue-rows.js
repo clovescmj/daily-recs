@@ -26,6 +26,7 @@ function playedSongs(history, current) {
  * The queue. `context` is 'list' (the cards) or 'liked' (a song was played from Liked Songs).
  *  - `order`: ids of the cards, in the order of the page; `cursorId`: the card where the list goes on from;
  *  - `early`: ids that came above that card, which play before the list goes on (see list-places.js);
+ *  - `passed`: ids that are not played again, since they played before the order of the list changed;
  *  - `current`: { id, index, title } of the song that plays (id null when nothing does);
  *  - `songOf(id)`: { i, title } of the song a card is for, or null when it is not known;
  *  - `liked`: the Liked Songs, in the order of their list: { id, i, title }.
@@ -33,22 +34,22 @@ function playedSongs(history, current) {
  * whose song is not known is { id, i: -1, placeholder: true, sec: 'next' } (the page names it by its album).
  * Returns { rows, more, total, played }: `more` is true when cards are left out of the rows; `played` is how far the list has gone.
  */
-export function playbackQueue({ context = 'list', order, cursorId, early = [], current, history, songOf, liked = [] }) {
+export function playbackQueue({ context = 'list', order, cursorId, early = [], passed = new Set(), current, history, songOf, liked = [] }) {
   const rows = [];
   for (const h of playedSongs(history, current)) rows.push({ id: h.id, i: h.index, title: h.title || `Track ${h.index + 1}`, track: true, sec: 'played' });
   if (current.id) rows.push({ id: current.id, i: current.index, title: current.title || `Track ${current.index + 1}`, track: true, sec: 'now' });
 
-  const cursor = order.indexOf(cursorId);
+  const ahead = order.slice(order.indexOf(cursorId) + 1).filter((id) => !passed.has(id));
   let next = [];
   if (context === 'liked') {
     const at = liked.findIndex((song) => song.id === current.id && song.i === current.index);
     next = liked.slice(at + 1).map((song) => ({ id: song.id, i: song.i, title: song.title || `Track ${song.i + 1}`, track: true, sec: 'next', liked: true }));
   } else {
-    next = [...early, ...order.slice(cursor + 1)].filter((id) => id !== current.id).map((id) => {
+    next = [...early, ...ahead].filter((id) => id !== current.id).map((id) => {
       const song = songOf(id);
       return song && song.title ? { id, i: song.i, title: song.title, track: true, sec: 'next' } : { id, i: -1, placeholder: true, sec: 'next' };
     });
   }
   rows.push(...next.slice(0, QUEUE_MAX_NEXT));
-  return { rows, more: next.length > QUEUE_MAX_NEXT, total: context === 'liked' ? liked.length : order.length, played: Math.max(0, cursor + 1) };
+  return { rows, more: next.length > QUEUE_MAX_NEXT, total: context === 'liked' ? liked.length : order.length, played: order.length - ahead.length };
 }
