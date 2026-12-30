@@ -12,7 +12,7 @@ export const MSG = Object.freeze({
   WISHLIST_DONE: 'wishlist-done',
   MARK_PLAYED: 'mark-played',        // a song of this album played, or was skipped at once (the album and its artist are kept out of the next days' lists)
   EXTEND_LIST: 'extend-list',        // more albums at the end of a list: one when the user hides one, 50 at a time for the radio
-  MORE_DISCOVER: 'more-discover',    // "Load more albums" under the last section of a genre list, or of an artist's
+  MORE_DISCOVER: 'more-discover',    // "Load more albums" under the last section of a genre list
   COLOR_SCHEME: 'color-scheme',      // { dark } reported by a page, to pick the toolbar icon that suits the theme
   OPEN_MAIN: 'open-main',            // open the daily recs tab (asks to sign in first when needed)
   OPEN_WHATS_NEW: 'open-whats-new',  // the profile tab asks to open the What's new page
@@ -72,7 +72,7 @@ export function parseMessage(raw) {
         tags: cleanTags(raw.tags), ...cleanArtistOf(raw),
       };
     case MSG.MORE_DISCOVER:
-      return { type: raw.type, tags: cleanTags(raw.tags), ...cleanArtistOf(raw) };
+      return { type: raw.type, tags: cleanTags(raw.tags) };
     case MSG.COLOR_SCHEME:
       return { type: raw.type, dark: raw.dark === true };
     case MSG.OPEN_MAIN:

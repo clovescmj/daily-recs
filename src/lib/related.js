@@ -2,9 +2,10 @@
 //
 // It starts from the "you may also like" of the artist's own albums and follows that of each album that gets in. A link alone is never enough
 // (a few very popular albums are linked to everything): the genres must agree too, and the narrower the artist is, the more they must.
+// When the links end, it looks at the other albums of the artists that got in (`sources`), and at last at the albums that almost did (`nearly`).
 
 import { GENERIC_GENRES } from './taste-profile.js';
-import { genreSpellings, isKnownGenre } from './genres.js';
+import { isKnownGenre } from './genres.js';
 
 /** Bandcamp's own top genres: they say as little as the generic ones ("metal" is on every kind of metal). */
 const TOP_GENRES = new Set(['metal', 'punk', 'acoustic', 'blues', 'country', 'funk', 'latin', 'reggae', 'soul', 'r&b', 'hiphoprap', 'devotional', 'kids', 'spokenword', 'comedy']);
@@ -23,12 +24,13 @@ function genreInside(tag) {
 const isStyle = (tag) => isKnownGenre(tag) || genreInside(tag) !== '';
 
 export const BATCH_SIZE = 20;            // pages read at a time
-export const MIN_RELATED = 20;           // the same minimum as Tags: with this many related albums there is no "More in this style"
+export const SOURCE_BATCH = 8;           // artists whose other albums are read at a time
 const GROWING_BATCHES = 2;               // the reference genres grow after each of the first batches...
 const SHARED_BY = 0.3;                   // ...with those that this share of the related albums carry...
 const SHARED_MIN = 4;                    // ...and at least this many
 const MAX_UNREAD = 200;                  // kept with a list: the albums not read yet, the most linked first...
-const MAX_WAITING = 100;                 // ...and the ones read that did not get in: a new link may let them
+const MAX_WAITING = 100;                 // ...the ones read that did not get in: a new link may let them...
+const MAX_SOURCES = 200;                 // ...and the artists whose other albums were not read yet, the closest first
 
 /** A name without case and accents, to tell if two are the same. */
 export const plainName = (name) => String(name || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
@@ -60,6 +62,7 @@ export function createRelated(artist, saved = {}) {
   const restore = (entry) => ({ ...entry, by: new Set(entry.by) });
   const linked = new Map((saved.unread || []).map((entry) => [entry.id, restore(entry)]));   // albums not read yet: { ...album, by: artists that point at it, direct: how many albums of the artist do }
   const waiting = new Map((saved.waiting || []).map((entry) => [entry.id, restore(entry)]));
+  const sources = new Map((saved.sources || []).map((source) => [source.id, source]));   // artists whose other albums were not read yet: { id, name, url (an album of theirs), points }
   let batches = saved.batches || 0;
   let genres = null;                                                 // what the artist's genres are (see readGenres): worked out when needed
 
@@ -101,8 +104,8 @@ export function createRelated(artist, saved = {}) {
     return { parents, broad, narrowed, kinds: [...narrowed.values()].flat() };
   }
 
-  /** Whether an album that was read gets in; sets its `points`. */
-  function fits(album) {
+  /** Whether an album that was read gets in; sets its `points`. `loosely`: one precise genre and one link are enough (see nearly). */
+  function fits(album, loosely = false) {
     genres ||= readGenres();
     const { parents, broad, narrowed, kinds } = genres;
     const exact = (tag) => isPrecise(tag) && !parents.has(tag);
@@ -124,10 +127,10 @@ export function createRelated(artist, saved = {}) {
       const styles = tags.filter((tag) => exact(tag) && isStyle(tag));
       const same = styles.filter(isKind).length;
       const share = styles.length ? same / styles.length : 0;
-      if (same > 0) return share >= 1 / 2 || same >= 2 ? near >= 1 : share >= 1 / 6 && near >= 2;
+      if (same > 0) return share >= 1 / 2 || same >= 2 || loosely ? near >= 1 : share >= 1 / 6 && near >= 2;
       if ([...narrowed.keys()].some((genre) => tags.some((tag) => tag !== genre && exact(tag) && tag.endsWith(genre)))) return false;   // another kind of it
     }
-    return (precise > 0 && near >= 2) || (precise >= 2 && near >= 1) || (wide > 0 && near >= 2);
+    return (precise > 0 && near >= (loosely ? 1 : 2)) || (precise >= 2 && near >= 1) || (wide > 0 && near >= 2);
   }
 
   /** The albums to read next, the most linked first. */
@@ -151,6 +154,7 @@ export function createRelated(artist, saved = {}) {
         if (members.has(album.artistId) || !fits(album)) continue;
         waiting.delete(album.id);
         members.set(album.artistId, album.tags);
+        addSource(album);
         for (const rec of album.recs) link(rec, album.artistId);
         got.push(album);
         again = true;
@@ -160,6 +164,24 @@ export function createRelated(artist, saved = {}) {
     if (batches <= GROWING_BATCHES) {
       for (const [tag, count] of countTags()) if (count >= Math.max(SHARED_MIN, members.size * SHARED_BY) && !EMPTY_GENRES.has(tag)) reference.add(tag);
     }
+    return got;
+  }
+
+  /** An artist whose other albums may lead to new ones: { artistId, artist, url, points }. */
+  function addSource({ artistId, artist: name, url, points = 0 }) {
+    sources.set(artistId, { id: artistId, name, url, points });
+  }
+  /** The artists to look at next when there is nothing else to read, the closest first. */
+  const nextSources = () => [...sources.values()].sort((a, b) => b.points - a.points);
+  const sourceRead = (id) => sources.delete(id);
+
+  /**
+   * The last ones: read, linked to who is on the list and with a precise genre in common, but short of a link. They are not followed and
+   * count for nobody else, so the list does not drift away from the artist. Each one is given once.
+   */
+  function nearly() {
+    const got = [...waiting.values()].filter((album) => !members.has(album.artistId) && fits(album, true));
+    for (const { id } of got) waiting.delete(id);
     return got;
   }
 
@@ -194,28 +216,19 @@ export function createRelated(artist, saved = {}) {
     return albums.map((album) => ({ album, points: total(album) })).sort((a, b) => b.points - a.points).map(({ album }) => album);
   }
 
-  /** The genres that describe the list: the artist's, and those that at least 8% (and 3) of the related albums share, without the empty ones. */
-  function profile() {
-    const tags = new Set(own.flatMap(labelsToKeys));
-    for (const [tag, count] of countTags()) if (count >= Math.max(3, members.size * 0.08)) tags.add(tag);
-    for (const tag of EMPTY_GENRES) tags.delete(tag);
-    return tags;
-  }
-
   /** What is kept with the list. */
   function dump() {
     const plain = (entry) => ({ ...entry, by: [...entry.by] });
     return {
       own, reference: [...reference], members: Object.fromEntries([...members].map(([id, tags]) => [id, tags.join('|')])), read: [...read], batches,
       unread: toRead().slice(0, MAX_UNREAD).map(plain),
+      sources: nextSources().slice(0, MAX_SOURCES),
       waiting: [...waiting.values()].filter((album) => !members.has(album.artistId)).sort((a, b) => b.points - a.points).slice(0, MAX_WAITING).map(plain),
     };
   }
 
   return {
-    setOwn, link, toRead, take, settle, order, profile, dump,
-    /** The tags to ask Bandcamp's discover page for (see stylePairs). */
-    styles: () => stylePairs(own, [...members.values(), ...[...waiting.values()].map((album) => album.tags)]),
+    setOwn, link, toRead, take, settle, order, addSource, nextSources, sourceRead, nearly, dump,
   };
 }
 
@@ -231,54 +244,3 @@ export function onePerArtist(albums, listed, usable = () => true) {
     return true;
   });
 }
-
-const MAX_STYLES = 5;
-const ENOUGH_TAGS = 3;        // genres in common with the list that an album of "More in this style" needs...
-const SMALL_PROFILE = 6;      // ...or two, when the list is described by fewer than this, or when they are half of its own
-
-/** How many genres an album shares with the list's `profile`, or 0 when they are not enough for "More in this style". */
-export function styleMatches(profile, tags) {
-  const own = new Set(tags);
-  const shared = [...own].filter((tag) => profile.has(tag)).length;
-  const needed = profile.size < SMALL_PROFILE || shared >= own.size / 2 ? 2 : ENOUGH_TAGS;
-  return shared >= needed ? shared : 0;
-}
-
-/**
- * What to ask Bandcamp's discover page for "More in this style", as lists of one or two readable tags. Two together are best (only albums with
- * both come), the ones the artist uses most and few related albums have; then subgenres alone, which are precise already. An artist with broad
- * tags only gets the subgenres that the related albums share. `own`: [[{ key, label }]], one per album; `near`: [[key]], one per related album.
- */
-export function stylePairs(own, near, max = MAX_STYLES) {
-  const labels = new Map();
-  for (const album of own) for (const { key, label } of album) if (!labels.has(key)) labels.set(key, label);
-  const name = (key) => genreSpellings(key)[0] || labels.get(key) || key;
-  const carrying = (key) => near.filter((tags) => tags.includes(key)).length;
-  const used = (...keys) => own.filter((album) => keys.every((key) => album.some((tag) => tag.key === key))).length;
-  const rare = (key) => Math.log((near.length + 1) / (carrying(key) + 1));   // a tag that every related album has says little
-  const best = (list) => list.sort((a, b) => b.weight - a.weight).map(({ tags }) => tags);
-
-  const good = [...labels.keys()].filter((key) => isPrecise(key) && isStyle(key));
-  const pairs = [];
-  good.forEach((a, i) => good.slice(i + 1).forEach((b) => {
-    if (a.includes(b) || b.includes(a)) return;   // ("house" adds nothing to "deep house")
-    const share = used(a, b) / own.length;
-    if (share && carrying(a) + carrying(b)) pairs.push({ tags: [name(a), name(b)], weight: share * (1 + rare(a) + rare(b)) });
-  }));
-  const alone = good.filter((key) => genreInside(key) && isPrecise(genreInside(key)) && carrying(key))
-    .map((key) => ({ tags: [name(key)], weight: (used(key) / own.length) * (1 + rare(key)) }));
-  const precise = [...best(pairs).slice(0, max), ...best(alone)].slice(0, max);
-  if (precise.length) return precise;
-
-  const byUse = (keys) => keys.sort((a, b) => used(b) - used(a));
-  const known = [...labels.keys()].filter(isKnownGenre);
-  const broad = byUse(known.filter((key) => !EMPTY_GENRES.has(key)));
-  const shared = [...new Set(near.flat())].filter((key) => isPrecise(key) && isKnownGenre(key) && carrying(key) >= Math.max(3, near.length * 0.12))
-    .sort((a, b) => carrying(b) - carrying(a)).slice(0, 3);
-  if (shared.length) return shared.map((key) => (broad[0] && !key.includes(broad[0]) ? [name(key), name(broad[0])] : [name(key)]));
-  const last = (broad.length ? broad : byUse(known)).slice(0, 2);
-  return last.length ? [last.map(name)] : [];
-}
-
-/** How the discover page spells a tag: "R&B" is "r-and-b". */
-export const discoverSlug = (label) => label.toLowerCase().replace(/&/g, ' and ').replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');

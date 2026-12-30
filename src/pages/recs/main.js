@@ -6,7 +6,6 @@ import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, w
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, toggleList } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
-import { STYLE_COUNT, lacksStyle } from '../../lib/artist-list.js';
 import { needsDiscover } from '../../lib/recommender.js';
 import { knowsMore, listFor } from '../../lib/state.js';
 import { render } from './render.js';
@@ -79,8 +78,7 @@ async function chooseView(view, keys = [], artist = null) {
     session.pending = null;
     await refreshView();
     if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
-    if (artist && knowsMore(artist, list)) await tell(refreshMessage({ view, keys, artist })); // their photo and details, for the menu
-    if (artist && lacksStyle(list)) await tell({ type: MSG.EXTEND_LIST, view, artist, count: STYLE_COUNT }); // the same for "More in this style"
+    if (artist && (knowsMore(artist, list) || !list.ids.length)) await tell(refreshMessage({ view, keys, artist })); // their photo and details, for the menu
     return;
   }
   session.pending = pending;
@@ -120,7 +118,7 @@ async function loadMoreDiscover() {
   button.disabled = true;
   button.textContent = 'Loading…';
   try {
-    const reply = await send({ type: MSG.MORE_DISCOVER, ...askedFor({ keys: session.tagKeys, artist: session.artist }) });
+    const reply = await send({ type: MSG.MORE_DISCOVER, tags: session.tagKeys });
     if (!reply || !reply.ok || !(reply.ids || []).length) toast('No more albums found for now.');
   } catch {
     toast("Couldn't load more albums. Try again.");

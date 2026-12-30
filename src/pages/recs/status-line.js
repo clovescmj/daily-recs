@@ -35,7 +35,6 @@ export function progressParts(status) {
     case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
     case PHASE.ARTIST: return { title: `Reading ${artist}`, detail: '' };
     case PHASE.RELATED: return { title: 'Finding related artists', detail: albums };
-    case PHASE.STYLE: return { title: 'Looking for more in this style', detail: '' };
     case PHASE.PICKING: return { title: `Picking ${DAILY_COUNT} for you`, detail: '' };
     default: return { title: 'Working', detail: '' };
   }

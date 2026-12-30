@@ -24,6 +24,10 @@ export function createFakeArtist({ related = 30, ownTags = ['shoegaze', 'dream p
   async function fetch(url, options = {}) {
     const broken = fake.failures.some(({ match }) => match.test(String(url)));
     if (!broken && url === `${NOVA.url}music`) { fake.calls.push({ url }); return answer([`${NOVA.url}album/one`, `${NOVA.url}album/two`, ...music].map((link) => `<a href="${link}">x</a>`).join(''), url); }
+    if (!broken && String(url).endsWith('/music')) { // the page of a related artist links to every album of theirs
+      const links = Object.keys(pages).filter((page) => new URL(page).host === new URL(url).host);
+      if (links.length) { fake.calls.push({ url }); return answer(links.map((link) => `<a href="${link}">x</a>`).join(''), url); }
+    }
     if (!broken && String(url).includes('autocomplete_elastic')) { fake.calls.push({ url, body: options.body, credentials: options.credentials }); return answer({ auto: { results: found } }, url); }
     if (!broken && pages[url]) { fake.calls.push({ url }); return answer(html(pages[url]), url); }
     return fake.fetch(url, options);

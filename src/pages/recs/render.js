@@ -94,20 +94,13 @@ function paintCards(grid, ids, state, known) {
   return key;
 }
 
-/** The section of albums from Bandcamp's discover page (genre lists that came out short, and artists with few related ones). It is not shown when the list has none to ask for. */
+/** The section of albums from Bandcamp's discover page (genre lists that came out short). It is not shown when the list has none to ask for. */
 function renderDiscover(state, list) {
-  const artist = list && list.artist;
-  const wanted = Boolean(list && list.discover && (!artist || list.discover.length || list.discoverFailed));
-  $('collection-title').hidden = !wanted || Boolean(artist);
+  const wanted = Boolean(list && list.tags && list.discover);
+  $('collection-title').hidden = !wanted;
   $('discover').hidden = !wanted;
   if (!wanted) { discoverKey = ''; $('discover-grid').innerHTML = ''; return; }
   const ids = visibleAlbumIds(state, list, list.discover);
-  const title = artist ? 'More in this style' : 'From Bandcamp Discover';
-  const styles = artist ? (list.styles || []).slice(0, MAX_NOTED_STYLES) : [];
-  $('discover-title').textContent = title;
-  $('discover-grid').setAttribute('aria-label', title);
-  $('discover-note').hidden = !styles.length;
-  $('discover-note').textContent = `Albums on Bandcamp tagged ${styles.join(', ')}`;
   if (!$('collection-icon').firstChild) { $('collection-icon').innerHTML = COLLECTION_SECTION_ICON; $('discover-icon').innerHTML = DISCOVER_SECTION_ICON; }
   $('discover-more').hidden = list.discoverDone === true || Boolean(list.discoverFailed) || !list.discover.length;   // (nothing more to load, or nothing to start from)
   if (!ids.length) {
@@ -117,8 +110,6 @@ function renderDiscover(state, list) {
   }
   discoverKey = paintCards($('discover-grid'), ids, state, discoverKey);
 }
-
-const MAX_NOTED_STYLES = 3;   // pairs of tags the section of an artist names
 
 function renderGrid(state, status) {
   const list = currentList(state);

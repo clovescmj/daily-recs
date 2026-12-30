@@ -8,13 +8,13 @@ import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
+import { isFinished } from '../../lib/state.js';
 import { esc } from './dom.js';
 import { renderViewSwitch, titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, SPINNER, textIcon } from './icons.js';
 import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, startingCard } from '../../lib/list-places.js';
-import { lacksStyle } from '../../lib/artist-list.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -505,7 +505,6 @@ export const toggleMute = () => { audio.muted = !audio.muted; };
 
 const RADIO_BATCH = 50;                       // albums asked for at a time
 const RADIO_LOW = 20;                         // when this few albums are left to play, the next batch is asked for (a batch takes a few minutes)
-const STYLE_LOW = 5;                          // ...in "More in this style", which grows by 20 at a time and only near its end
 const RADIO_MAX = 300;                        // a list never grows past this many albums in a day
 const RADIO_RETRY_MS = 10 * 60 * 1000;        // after a batch that brought nothing, nothing is asked for again for a while
 let radioBusy = false;
@@ -534,8 +533,8 @@ function setMoreStatus(kind, n = 0) {
   clearTimeout(more.timer);
   more.kind = kind;
   more.found = kind === 'finding' ? n : -1;
-  const growing = kind === 'finding' && (endedArtistList() ? 'discover-grid' : 'album-grid');
-  for (const id of ['album-grid', 'discover-grid']) { const grid = document.getElementById(id); if (grid) grid.classList.toggle('is-growing', id === growing); }   // a placeholder at the end of the grid, where the albums will come
+  const grid = document.getElementById('album-grid');
+  if (grid) grid.classList.toggle('is-growing', kind === 'finding');   // a placeholder at the end of the grid, where the albums will come
   if (!line) return;
   line.hidden = kind === 'off';
   line.classList.toggle('is-end', kind === 'end');
@@ -543,7 +542,7 @@ function setMoreStatus(kind, n = 0) {
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's everything we found related to ${esc((session.artist || {}).name || 'this artist')}. Try another artist or another list.</span>`;
+  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more artists related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
@@ -556,23 +555,21 @@ function syncMoreStatus() {
   if (found !== more.found) setMoreStatus('finding', found);
 }
 
-/** A Tags list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. In a list of an artist it goes on through the section. */
+/** A Tags list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. */
 const radioOff = (name = listOnScreen()) => {
   const { view, list } = listRef(session.state, name);
-  return view !== 'artist' && Boolean(list && list.discover);
+  return view === 'tags' && Boolean(list && list.discover);
 };
 
-/** The list called `name` when it is of an artist and everything related was found, or null: what can still come is of its section "More in this style", unless that one ended too. */
-const endedArtistList = (name = listOnScreen(), state = session.state) => { const { view, list } = listRef(state, name); return view === 'artist' && list && list.done ? list : null; };
-const hasMoreStyle = (list) => Boolean(list.discover && list.discover.length && !list.discoverDone);
+/** True when the list called `name` is of an artist and everything related was found: nothing more can come today. */
+const artistEnded = (name, state = session.state) => { const { view, list } = listRef(state, name); return view === 'artist' && isFinished(list); };
 
 /** Asks for the next batch of the list called `name` in the background. Resolves with the ids that were added (none when nothing more fits). Only the list on the page has the line that says so. */
 async function loadMoreAlbums(name) {
   const onPage = () => name === listOnScreen();
   if (radioBusy || radioOff(name) || (onPage() && session.pending)) return [];
   const { view, keys, artist } = listRef(session.state, name);
-  const ended = endedArtistList(name);
-  if (ended && !hasMoreStyle(ended)) { if (onPage()) { more.key = name; setMoreStatus('end'); } return []; }
+  if (artistEnded(name)) { if (onPage()) { more.key = name; setMoreStatus('end'); } return []; }
   radioBusy = true;
   const shown = onPage();
   if (shown) { Object.assign(more, { key: name, base: visibleCardIds().length }); setMoreStatus('finding'); }
@@ -581,11 +578,11 @@ async function loadMoreAlbums(name) {
   let ids = [];
   let answered = false;
   try {
-    const reply = await send(ended ? { type: MSG.MORE_DISCOVER, ...asked } : { type: MSG.EXTEND_LIST, view, ...asked, count: RADIO_BATCH });
+    const reply = await send({ type: MSG.EXTEND_LIST, view, ...asked, count: RADIO_BATCH });
     answered = Boolean(reply && reply.ok);
     ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
     if (ids.length) await waitForAlbums(name, ids); else pause();
-    if (artist && !ids.length) { const list = endedArtistList(name, await loadState()); answered = Boolean(list && !hasMoreStyle(list)); }   // (Bandcamp may have asked to slow down: that is not the end)
+    if (artist && !ids.length) answered = artistEnded(name, await loadState());   // (Bandcamp may have asked to slow down: that is not the end)
   } catch {
     pause();
   } finally {
@@ -614,16 +611,14 @@ export function maintainRadio() {
 function keepAhead(source) {
   const { name, ids, onScreen } = source;
   if (radioBusy || radioOff(name)) return;
-  const ended = endedArtistList(name);
-  if (ended && !hasMoreStyle(ended)) {   // (nothing to ask for: the line under the list says so, unless main.js is looking for more, see lacksStyle)
-    if (onScreen && more.kind === 'off' && ids.length && !lacksStyle(ended)) { more.key = name; setMoreStatus('end'); }
+  if (artistEnded(name)) {   // (nothing to ask for: the line under the list says so)
+    if (onScreen && more.kind === 'off' && ids.length) { more.key = name; setMoreStatus('end'); }
     return;
   }
-  if (onScreen && more.kind === 'end' && ended) setMoreStatus('off');   // (the section came after)
   if (Date.now() < (radioPaused.get(name) || 0)) return;
   if (!ids.length || ids.length >= RADIO_MAX) return;
-  const first = !ended && !radioPrimed.has(name) && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
-  if (!first && cardsLeft(source) > (ended ? STYLE_LOW : RADIO_LOW)) return;
+  const first = !radioPrimed.has(name) && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
+  if (!first && cardsLeft(source) > RADIO_LOW) return;
   radioPrimed.add(name);
   loadMoreAlbums(name);
 }

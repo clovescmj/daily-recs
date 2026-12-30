@@ -2,7 +2,7 @@
 // The service worker can be terminated at any time, so nothing here is kept only in memory in a way that matters:
 // the queue and the in-flight map are just coordination for the current worker instance.
 import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
-import { extendArtist, moreStyle, refreshArtist } from '../lib/artist-list.js';
+import { extendArtist, refreshArtist } from '../lib/artist-list.js';
 import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
@@ -150,11 +150,10 @@ export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async ()
   return id ? [id] : [];
 });
 
-/** More albums for the last section of a genre list, or of an artist's ("Load more albums"). Resolves with the ids that were added. */
-export const runMoreDiscover = ({ tags, artist }) => enqueue(async () => {
+/** More albums for the last section of a genre list ("Load more albums"). Resolves with the ids that were added. */
+export const runMoreDiscover = ({ tags }) => enqueue(async () => {
   if (await isCoolingDown()) return [];
-  const fetchFn = (...args) => fetch(...args);
-  return artist ? moreStyle({ fetch: fetchFn, store, id: artist.id }) : moreDiscover({ fetch: fetchFn, store, tags });
+  return moreDiscover({ fetch: (...args) => fetch(...args), store, tags });
 });
 
 /** The song of some cards that do not have one (a list made by an older version): their pages are read, at a polite pace. */

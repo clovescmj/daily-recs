@@ -41,7 +41,6 @@ test('messages carry a clean artist, and a list of an artist without one is refu
   const dirty = { ...NOVA, junk: 1 };
   assert.deepEqual(parseMessage({ type: MSG.REFRESH, mode: 'artist', artist: dirty }).artist, NOVA);
   assert.deepEqual(parseMessage({ type: MSG.EXTEND_LIST, view: 'artist', artist: dirty, count: 50 }).artist, NOVA);
-  assert.deepEqual(parseMessage({ type: MSG.MORE_DISCOVER, artist: dirty }).artist, NOVA);
   assert.equal(parseMessage({ type: MSG.REFRESH, mode: 'artist' }), null);
   assert.equal(parseMessage({ type: MSG.EXTEND_LIST, view: 'artist', artist: { ...NOVA, url: 'https://evil.example/' } }), null);
   assert.equal(cleanArtist({ ...NOVA, id: '7;1' }), null);

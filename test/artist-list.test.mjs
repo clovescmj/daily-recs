@@ -1,10 +1,10 @@
-// The list "Related to {artist}": which albums get in, how it grows, and "More in this style" when few are related.
+// The list "Related to {artist}": which albums get in, how it grows, and where it looks when the links end.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { extendArtist, lacksStyle, moreStyle, refreshArtist } from '../src/lib/artist-list.js';
+import { extendArtist, refreshArtist } from '../src/lib/artist-list.js';
 import { refresh } from '../src/lib/recommender.js';
-import { createRelated, discoverSlug, stylePairs, styleMatches } from '../src/lib/related.js';
-import { hiddenIn, listFor, markPlayed, todayKey } from '../src/lib/state.js';
+import { createRelated } from '../src/lib/related.js';
+import { hiddenIn, isFinished, listFor, markPlayed, todayKey } from '../src/lib/state.js';
 import { NOVA, createFakeArtist } from './helpers/fake-artist.js';
 import { createMemoryStore } from './helpers/memory-store.js';
 
@@ -21,6 +21,12 @@ function setup(options) {
     make: async (extra) => (await refreshArtist({ ...common, artist: NOVA, ...extra })).artistLists[NOVA.id],
     grow: (extra) => extendArtist({ ...common, id: NOVA.id, count: 50, ...extra }),
     list: async () => (await store.load()).artistLists[NOVA.id],
+    /** Grows the list until everything was found. Returns the ids that came. */
+    async growAll() {
+      const added = [];
+      for (let i = 0; i < 30 && !(await this.list()).done; i++) added.push(...await this.grow());
+      return added;
+    },
   };
 }
 const edit = async (store, change) => { const state = await store.load(); change(state); await store.save(state); };
@@ -98,17 +104,18 @@ describe('the list', () => {
   });
 
   test('grows from where it stopped, until everything was found', async () => {
-    const { store, make, grow, list } = setup({ related: 90 });
+    const it = setup({ related: 90 });
+    const { store, make, list } = it;
     const first = await make();
-    let added = [];
-    for (let i = 0; i < 6; i++) added = added.concat(await grow());
+    const added = await it.growAll();
     const full = await list();
     assert.deepEqual(full.ids, [...first.ids, ...added]);
     assert.ok(full.ids.length > 80);
     assert.equal(new Set(full.ids).size, full.ids.length);
     assert.equal(full.done, true);
-    assert.equal(full.discover, undefined, '20 or more: no section');
-    assert.equal(lacksStyle(full), false);
+    assert.equal(isFinished(full), true);
+    assert.equal(full.discover, undefined, 'no section of its own');
+    assert.deepEqual(await it.grow(), [], 'and nothing else is asked for');
     assert.ok(Object.keys((await store.load()).pool).length >= full.ids.length);
   });
 
@@ -148,9 +155,10 @@ describe('the list of the next day', () => {
   });
 
   test('looks at the artist again once everything was found', async () => {
-    const { fake, make, grow, list } = setup({ related: 22 });
+    const it = setup({ related: 22 });
+    const { fake, make, list } = it;
     await make();
-    await grow();
+    await it.growAll();
     const before = await list();
     assert.equal(before.done, true);
     const fresh = { id: '4242', artistId: '4343', title: 'Fresh', artist: 'Newcomer', url: 'https://fresh.bandcamp.com/album/fresh' };
@@ -162,9 +170,10 @@ describe('the list of the next day', () => {
   });
 
   test('is made with what was left when Bandcamp asks to slow down', async () => {
-    const { fake, store, make, grow } = setup({ related: 22 });
+    const it = setup({ related: 22 });
+    const { fake, store, make } = it;
     await make();
-    await grow();
+    await it.growAll();
     fake.failures.push({ match: /nova\.bandcamp\.com/, status: 429 });
     const next = await make({ now: on(1) });
     assert.ok(next.ids.length >= 20);
@@ -173,7 +182,7 @@ describe('the list of the next day', () => {
   });
 
   test('says so when everything was heard, and is not made', async () => {
-    const { store, make } = setup({ related: 6, discover: () => [] });
+    const { store, make } = setup({ related: 6 });
     const first = await make();
     await edit(store, (state) => first.ids.forEach((id) => markPlayed(state, id)));
     await make({ now: on(1) });
@@ -183,10 +192,9 @@ describe('the list of the next day', () => {
   });
 
   test('a list of another day does not grow', async () => {
-    const { make, grow, common } = setup({ related: 90 });
+    const { make, grow } = setup({ related: 90 });
     await make();
     assert.deepEqual(await grow({ now: on(1) }), []);
-    assert.deepEqual(await moreStyle({ ...common, id: NOVA.id, now: on(1) }), []);
   });
 
   test('the ten latest artists are remembered', async () => {
@@ -200,67 +208,99 @@ describe('the list of the next day', () => {
   });
 });
 
-describe('More in this style', () => {
-  const found = (count) => Array.from({ length: count }, (_, n) => ({ id: 30000 + n, artistId: 40000 + n, title: `Found ${n}`, artist: `Finder ${n}`, url: `https://found${n}.bandcamp.com/album/found-${n}` }));
-  const styled = { related: 6, discover: () => found(90), discoverPageTags: (n) => (n % 3 === 0 ? ['gospel', 'choir', 'organ', 'live', 'tape', 'shoegaze'] : ['shoegaze', 'dreampop']) };
+describe('when the links end', () => {
+  const page = (id, artist = `Artist ${id}`) => ({ id: `5${id}`, artistId: `8${id}`, title: `Album ${id}`, artist, url: `https://z${id}.bandcamp.com/album/a${id}` });
+  const both = ['shoegaze', 'dream pop'];
 
-  test('comes with the list when few are related, 20 at a time, only with genres in common', async () => {
-    const { fake, store, common, make, list } = setup(styled);
-    const made = await make();
-    assert.equal(made.done, true);
-    assert.equal(made.discover.length, 20);
-    assert.ok(made.styles.length > 0);
-    assert.ok((await titles(store, made.discover)).every((title) => Number(title.split(' ')[1]) % 3 !== 0), 'one genre in common of many is not enough');
-    assert.ok(JSON.parse(fake.calls.find(({ url }) => url.includes('discover_web')).body).tag_norm_names.length >= 1);
-    const more = await moreStyle({ ...common, id: NOVA.id });
-    assert.ok(more.length > 0);
-    assert.deepEqual((await list()).discover, [...made.discover, ...more]);
-    for (let i = 0; i < 6; i++) await moreStyle({ ...common, id: NOVA.id });
-    const end = await list();
-    assert.equal(end.discoverDone, true);
-    assert.equal(new Set(end.discover).size, end.discover.length);
+  test('it goes on through the other albums of the related artists', async () => {
+    const [far, further] = [page('1'), page('2')];
+    const it = setup({
+      related: 3,
+      extra: {
+        'https://rel0.bandcamp.com/album/another': { tags: both, recs: [far], by: 'Neighbour 0' },
+        [far.url]: { tags: both, recs: [], by: far.artist },
+        'https://z1.bandcamp.com/album/another-too': { tags: both, recs: [further], by: far.artist },
+        [further.url]: { tags: both, recs: [], by: further.artist },
+      },
+    });
+    const { store, make, list } = it;
+    await make();
+    await it.growAll();
+    const { ids, done } = await list();
+    assert.equal(done, true);
+    assert.ok(ids.includes(far.id), 'found through another album of who is on the list');
+    assert.ok(ids.includes(further.id), 'and from there on');
+    const shown = await titles(store, ids);
+    assert.ok(!shown.includes('another'), 'the other album itself is not shown');
+    assert.equal(new Set(ids).size, ids.length);
   });
 
-  test('of the next day has what did not play, and more when little is left', async () => {
-    const { store, make } = setup(styled);
-    const made = await make();
-    const played = made.discover.slice(0, 17);
-    await edit(store, (state) => played.forEach((id) => markPlayed(state, id)));
-    const next = await make({ now: on(1) });
-    assert.ok(!next.discover.some((id) => played.includes(id)));
-    assert.deepEqual(next.discover.slice(0, 3), made.discover.slice(17));
-    assert.ok(next.discover.length > 3);
+  test('it also reads the albums of the artist that were left out at first', async () => {
+    const last = page('3');
+    const extra = Object.fromEntries(['three', 'four', 'five', 'six', 'seven', 'eight'].map((name) => [`${NOVA.url}album/${name}`, { tags: both, recs: name === 'eight' ? [last] : [], by: 'Nova' }]));
+    const it = setup({ related: 3, music: Object.keys(extra), extra: { ...extra, [last.url]: { tags: both, recs: [], by: last.artist } } });
+    await it.make();
+    await it.growAll();
+    assert.ok((await it.list()).ids.includes(last.id));
   });
 
-  test('is tried again when the discover page does not answer', async () => {
-    const { fake, make, grow, list } = setup(styled);
-    fake.failures.push({ match: /discover_web/, status: 500 });
-    const made = await make();
-    assert.equal(made.discoverFailed, true);
-    assert.equal(lacksStyle(made), true);
-    fake.failures.length = 0;
-    assert.equal((await grow()).length, 20);
-    assert.equal((await list()).discoverFailed, undefined);
+  test('on the page of a label, the albums of other artists are not followed', async () => {
+    const stranger = page('4');
+    const it = setup({ related: 3, extra: { 'https://rel0.bandcamp.com/album/mate': { tags: both, recs: [stranger], by: 'Label mate' }, [stranger.url]: { tags: both, recs: [], by: stranger.artist } } });
+    await it.make();
+    await it.growAll();
+    assert.ok(!(await it.list()).ids.includes(stranger.id));
   });
 
-  test('what it needs in common', () => {
-    const profile = new Set(['a', 'b', 'c', 'd', 'e', 'f']);
-    assert.equal(styleMatches(profile, ['a', 'b', 'c', 'x', 'y', 'z', 'w']), 3);
-    assert.equal(styleMatches(profile, ['a', 'b', 'x', 'y', 'z']), 0);
-    assert.equal(styleMatches(profile, ['a', 'b']), 2, 'half of its own');
-    assert.equal(styleMatches(new Set(['a', 'b']), ['a', 'b', 'x', 'y', 'z']), 2, 'a list with few genres');
+  test('the ones that almost got in come last, and only with a precise genre in common', async () => {
+    const [close, none, broad] = [page('5'), page('6'), page('7')];
+    const it = setup({
+      related: 3,
+      extra: {
+        'https://rel0.bandcamp.com/album/another': { tags: both, recs: [close, none, broad], by: 'Neighbour 0' },
+        [close.url]: { tags: ['shoegaze', 'folk', 'jazz'], recs: [], by: close.artist },
+        [none.url]: { tags: ['gospel'], recs: [], by: none.artist },
+        [broad.url]: { tags: ['electronic', 'rock'], recs: [], by: broad.artist },
+      },
+    });
+    await it.make();
+    await it.growAll();
+    const { ids } = await it.list();
+    assert.equal(ids.at(-1), close.id);
+    assert.ok(!ids.includes(none.id) && !ids.includes(broad.id));
   });
 
-  test('which tags it asks for', () => {
-    const tag = (label) => ({ key: label.replace(/[^a-z]/g, ''), label });
-    const own = [['deep house', 'house', 'dub techno', 'berlin', 'electronic', 'nova records'].map(tag)];
-    const near = [['deephouse'], ['dubtechno'], ['house']];
-    const pairs = stylePairs(own, near);
-    assert.ok(pairs.length);
-    assert.ok(!pairs.flat().some((name) => ['berlin', 'electronic', 'nova records'].includes(name)), 'no place, name or empty genre');
-    assert.ok(!pairs.some((pair) => pair.includes('house') && pair.includes('deep house')), 'one inside the other');
-    assert.deepEqual(stylePairs([[tag('berlin'), tag('someone')]], []), []);
-    assert.equal(discoverSlug('R&B'), 'r-and-b');
+  test('a page that Bandcamp refuses for now is read later', async () => {
+    const far = page('8');
+    const it = setup({ related: 3, extra: { 'https://rel0.bandcamp.com/album/another': { tags: both, recs: [far], by: 'Neighbour 0' }, [far.url]: { tags: both, recs: [], by: far.artist } } });
+    it.fake.failures.push({ match: /rel0\.bandcamp\.com\/music/, status: 429 });
+    await it.make();
+    await it.grow();
+    assert.equal((await it.list()).done, undefined, 'it is not over');
+    it.fake.failures.length = 0;
+    await it.growAll();
+    assert.ok((await it.list()).ids.includes(far.id));
+  });
+
+  test('a list that an older version ended goes on, without its old section', async () => {
+    const far = page('9');
+    const it = setup({ related: 3, extra: { 'https://rel0.bandcamp.com/album/another': { tags: both, recs: [far], by: 'Neighbour 0' }, [far.url]: { tags: both, recs: [], by: far.artist } } });
+    await it.make();
+    await it.growAll();
+    await edit(it.store, (state) => {
+      const list = state.artistLists[NOVA.id];
+      delete list.search.sources;
+      list.search.read = list.search.read.filter((id) => id !== far.id);
+      list.ids = list.ids.filter((id) => id !== far.id);
+      delete list.search.members[far.artistId];
+      Object.assign(list, { done: true, discover: ['1'], styles: ['shoegaze'], discoverDone: true });
+    });
+    assert.equal(isFinished(await it.list()), false);
+    for (let i = 0; i < 5; i++) await it.grow();
+    const after = await it.list();
+    assert.ok(after.ids.includes(far.id));
+    assert.equal(after.discover, undefined);
+    assert.equal(isFinished(after), true);
   });
 });
 
@@ -276,4 +316,16 @@ test('an artist of one kind of a genre asks for that kind', () => {
   related.take('15', { tags: ['metal'], recs: [], song: null });
   related.take('16', { tags: ['rawblackmetal'], recs: [], song: null });
   assert.deepEqual(related.settle().map(({ id }) => id).sort(), ['15', '16'], 'only "metal" may be, another kind of metal is not');
+});
+
+test('another kind of the genre does not get in at the end either', () => {
+  const labels = (...tags) => tags.map((key) => ({ key, label: key }));
+  const rec = (id) => ({ id: `1${id}`, artistId: id, title: id, artist: `Artist ${id}`, url: `https://a${id}.bandcamp.com/album/x`, fans: 0 });
+  const related = createRelated(NOVA);
+  related.setOwn([{ labels: labels('metal', 'blackmetal', 'atmospheric'), recs: [rec('1')] }]);
+  related.take('11', { tags: ['blackmetal'], recs: [rec('4'), rec('5')], song: null });
+  related.settle();
+  related.take('14', { tags: ['deathmetal', 'atmospheric'], recs: [], song: null });
+  assert.deepEqual(related.settle(), []);
+  assert.deepEqual(related.nearly(), []);
 });

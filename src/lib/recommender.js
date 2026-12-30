@@ -43,7 +43,6 @@ export const PHASE = Object.freeze({
   PICKING: 'picking',
   ARTIST: 'artist',       // reading the albums of the artist the user chose
   RELATED: 'related',     // following the albums that Bandcamp pairs with theirs
-  STYLE: 'style',         // few of them: looking for more in the same style on the discover page
 });
 
 /** Pacing knobs. Tests pass smaller values; production uses these defaults. */

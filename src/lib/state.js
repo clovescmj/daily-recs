@@ -43,7 +43,7 @@ export const emptyState = () => ({
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
   tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres (discover: albums of Bandcamp's discover page, added when the user's own were few)
-  artistLists: {},       // artist id -> { date, made (ms), ids, artist: { id, name, url, photo?, place?, genre? }, search (see related.js), done?: true, styles?, discover?, discoverMore?, discoverDone?, discoverFailed? }: lists of related artists. One of another day is not shown: the next one starts from what it found
+  artistLists: {},       // artist id -> { date, made (ms), ids, artist: { id, name, url, photo?, place?, genre? }, search (see related.js), done?: true }: lists of related artists. One of another day is not shown: the next one starts from what it found
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
   wishQueue: [],         // wishlist operations waiting for the profile tab: [{ op, id, bandId }]
@@ -146,6 +146,9 @@ export function forgetOldLists(state, today) {
 /** Whether what is known of an artist now (`artist`) has a photo, a place or a genre that their list does not have. */
 export const knowsMore = (artist, list) => ['photo', 'place', 'genre'].some((detail) => artist[detail] && artist[detail] !== list.artist[detail]);
 
+/** True when everything related to the artist of `list` was found. One that an older version ended still has where to look (see artist-list.js). */
+export const isFinished = (list) => Boolean(list && list.done && list.search && list.search.sources);
+
 /** The artists that have a list of `today`, the latest first. */
 export const artistsOfToday = (state, today = todayKey()) => Object.values(searchLists(state || {}, 'artist'))
   .filter((list) => list.date === today).sort((a, b) => (b.made || 0) - (a.made || 0)).map((list) => list.artist);
@@ -191,7 +194,7 @@ export function hiddenIn(state, id, list) {
 export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => [...list.ids, ...(list.discover || [])]);
 
 /** ...and on the Artist lists, those of other days too: what did not play from them comes back in the next one. */
-export const idsOfArtistLists = (state) => Object.values(searchLists(state, 'artist')).flatMap((list) => [...list.ids, ...(list.discover || [])]);
+export const idsOfArtistLists = (state) => Object.values(searchLists(state, 'artist')).flatMap((list) => list.ids);
 
 /**
  * What was played on earlier days never comes back (nor do the artists); what was only shown, and not played, may come back.

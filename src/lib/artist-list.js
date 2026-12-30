@@ -2,11 +2,11 @@
 // Pure ES module like recommender.js: `store` and `fetch` come from outside.
 
 import {
-  RateLimitedError, HttpError, albumArtist, cleanArtist, featuredSong, fetchDiscoverPage, fetchPage, fetchText, isBandcampUrl, parseMusicLinks, parseRecommendations, parseTagLabels, parseTags, searchAlbums,
+  RateLimitedError, HttpError, albumArtist, cleanArtist, featuredSong, fetchPage, fetchText, parseMusicLinks, parseRecommendations, parseTagLabels, parseTags, searchAlbums,
 } from './bandcamp.js';
-import { BATCH_SIZE, MIN_RELATED, createRelated, discoverSlug, isBy, onePerArtist, plainName, sharesPreciseGenre, styleMatches } from './related.js';
+import { BATCH_SIZE, SOURCE_BATCH, createRelated, isBy, onePerArtist, plainName, sharesPreciseGenre } from './related.js';
 import { PHASE, createReporter, errorCode, httpOptions, politePause, updateLibrary, withDefaults } from './recommender.js';
-import { emptyState, forgetOldLists, knowsMore, listFor, migrateState, rollShownOver, todayKey } from './state.js';
+import { emptyState, forgetOldLists, isFinished, knowsMore, listFor, migrateState, rollShownOver, todayKey } from './state.js';
 import { markShown, mayShow } from './ranking.js';
 
 const READERS = 2;
@@ -21,11 +21,9 @@ const FIRST_MAX_BATCHES = 3;     // ...up to this many, or, with none at all yet
 const FIRST_LAST_BATCH = 6;      // ...this many
 const NEXT_DAY_READS = 10;       // pages read before the list of the next day shows, when enough was left from the one before
 const GROW_BATCHES = 4;          // batches read each time a list grows
-const STYLE_FEW = 5;             // fewer albums than this left in that section on a new day: more are looked for
-export const STYLE_COUNT = 20;   // albums of "More in this style" added at a time
-const STYLE_ROUNDS = 4;          // reads of candidates for them: not all have enough genres in common
-const STYLE_QUEUE_MAX = 60;      // albums of the discover page kept for each pair of tags
-const STYLE_READ_MAX = 400;      // ids remembered as read and refused
+const GROW_EMPTY_BATCHES = 10;   // ...or up to this many while nothing came: far from the artist many are read for each one that gets in
+const OTHER_ALBUMS = 3;          // other albums read of each related artist...
+const OTHER_OWN_ALBUMS = 10;     // ...and of the artist
 
 /** Runs `read` on each item, READERS at a time and at a polite pace. Returns the error that stopped it (Bandcamp asked to slow down, or keeps failing), or null. */
 async function readEach(items, pacing, read) {
@@ -50,6 +48,10 @@ async function readEach(items, pacing, read) {
   return stopped;
 }
 
+const titleOf = (url) => url.split('/').pop().replace(/-\d+$/, '');
+/** One address for each album: the same one is on two pages at times. `titles`: the ones seen so far. */
+const firstOfTitle = (urls, titles) => urls.filter((url) => !titles.has(titleOf(url)) && titles.add(titleOf(url)));
+
 /**
  * The albums of the artist, OWN_ALBUMS at most, as [{ labels, recs }]: those of their page, and those the search finds under the same name on other
  * pages (labels, a second page). One on another page counts only when that page says it is theirs, since the page of an artist also links to albums of
@@ -66,8 +68,6 @@ async function readOwnAlbums(fetchFn, artist, pacing) {
     if (accepts(labels)) own.push({ labels, recs: parseRecommendations(html) });
   };
   const titles = new Set();   // (the same album on two pages counts once)
-  const titleOf = (url) => url.split('/').pop().replace(/-\d+$/, '');
-  const firstOfTitle = (urls) => urls.filter((url) => !titles.has(titleOf(url)) && titles.add(titleOf(url)));
   const orSlowDown = (error) => { if (error instanceof RateLimitedError) throw error; return []; };
 
   const onPage = await fetchPage(fetchFn, new URL('/music', artist.url).href, options).then(parseMusicLinks).catch(orSlowDown);
@@ -76,13 +76,13 @@ async function readOwnAlbums(fetchFn, artist, pacing) {
     .filter((album) => plainName(album.name) === plainName(artist.name) && !onPage.includes(album.url)).map((album) => album.url);
   await politePause(pacing.delayMs);
   const isHome = (url) => new URL(url).host === home;
-  const mine = firstOfTitle([...onPage.filter(isHome), ...onPage.filter((url) => !isHome(url))]);
+  const mine = firstOfTitle([...onPage.filter(isHome), ...onPage.filter((url) => !isHome(url))], titles);
   let stopped = await readEach(mine.slice(0, OWN_PAGE_ALBUMS), pacing, read());
   if (!stopped && own.length < OWN_ENOUGH) stopped = await readEach(mine.slice(OWN_PAGE_ALBUMS, OWN_PAGE_ALBUMS + OWN_PAGE_MORE), pacing, read());
   const theirs = own.map(({ labels }) => labels);
   if (!stopped && own.length < OWN_ALBUMS) {
     // Nothing to compare with: only when their own page gave no album at all are the others taken by the name alone.
-    stopped = await readEach(firstOfTitle(elsewhere).slice(0, OWN_ALBUMS - own.length), pacing, read((labels) => !theirs.length || sharesPreciseGenre(theirs, labels)));
+    stopped = await readEach(firstOfTitle(elsewhere, titles).slice(0, OWN_ALBUMS - own.length), pacing, read((labels) => !theirs.length || sharesPreciseGenre(theirs, labels)));
   }
   if (stopped && !own.length) throw stopped;
   return own;
@@ -104,97 +104,57 @@ async function readBatch(fetchFn, related, pacing, onRead = () => {}, size = BAT
   return { got: related.settle(), stopped };
 }
 
-const listed = (state, list) => [...list.ids, ...(list.discover || [])].map((id) => state.pool[id]).filter(Boolean);
+/**
+ * The links ended: the other albums of the closest artists of the list (and those of the artist that were left out) are read, only for what they
+ * link to. Each one is of who it should be: the page of a label has albums of others. Returns the same as readBatch.
+ */
+async function readSources(fetchFn, artist, related, pacing) {
+  const options = httpOptions(pacing);
+  const stopped = await readEach(related.nextSources().slice(0, SOURCE_BATCH), pacing, async (source) => {
+    try {
+      const own = source.id === artist.id;
+      const links = parseMusicLinks(await fetchPage(fetchFn, new URL('/music', source.url).href, options));
+      const albums = firstOfTitle(links, new Set([titleOf(source.url)])).slice(own ? OWN_PAGE_ALBUMS : 0);
+      for (const url of albums.slice(0, own ? OTHER_OWN_ALBUMS : OTHER_ALBUMS)) {
+        await politePause(pacing.delayMs);
+        const html = await fetchText(fetchFn, url, options);
+        if (isBy(source, { artistId: '', artist: albumArtist(html) })) for (const rec of parseRecommendations(html)) related.link(rec, source.id);
+      }
+    } catch (error) {
+      if (!(error instanceof RateLimitedError)) related.sourceRead(source.id);
+      throw error;
+    }
+    related.sourceRead(source.id);
+  });
+  return { got: related.settle(), stopped };
+}
+
+/** Whether there is still something to read. */
+const canGoOn = (related) => related.toRead().length > 0 || related.nextSources().length > 0;
+
+/** One step of the search: the links first, then the other albums of who is on the list. */
+const readNext = (fetchFn, artist, related, pacing, onRead, size) => (related.toRead().length
+  ? readBatch(fetchFn, related, pacing, onRead, size) : readSources(fetchFn, artist, related, pacing));
+
+/** The search of a list goes on. One made before the other albums of the artists were read has none of them noted: they come from its albums. */
+function resume(state, artist, saved, ids) {
+  const related = createRelated(artist, saved);
+  if (saved && !saved.sources) {
+    related.addSource(ownSource(artist));
+    for (const id of ids) if (state.pool[id]) related.addSource(state.pool[id]);
+  }
+  return related;
+}
+const ownSource = (artist) => ({ artistId: artist.id, artist: artist.name, url: artist.url, points: 1000 });   // (before any other)
+
+const listed = (state, list) => list.ids.map((id) => state.pool[id]).filter(Boolean);
 
 /** Puts albums in the pool, marked as of this list only (`related`: the other lists do not take them), and returns their ids. */
-function addToPool(state, albums, extra) {
+function addRelated(state, albums) {
   for (const { id, title, artist, artistId, url, art, fans, tags, song } of albums) {
-    state.pool[id] ||= { id, title, artist, artistId, url, art, fans, srcs: {}, tags, song: song || null, ...extra };
+    state.pool[id] ||= { id, title, artist, artistId, url, art, fans, srcs: {}, tags, song: song || null, related: true };
   }
   return albums.map((album) => album.id);
-}
-const addRelated = (state, albums) => addToPool(state, albums, { related: true });
-
-// ---------------------------------------------------------------------------------------------------------------------
-// "More in this style": the discover page, for an artist with few related albums
-// ---------------------------------------------------------------------------------------------------------------------
-
-/** True when the related albums ended and were too few, and the section is missing (it was never made, or the discover page did not answer). */
-export const lacksStyle = (list) => Boolean(list.done && list.ids.length < MIN_RELATED && (list.discover === undefined || list.discoverFailed));
-
-/**
- * Adds up to STYLE_COUNT albums to the section of `list`. The pairs of tags take turns, and the page of each album is read first: it must share
- * enough genres with the list (see styleMatches). Returns their ids; `list.discoverDone` when there is nothing more, `list.discoverFailed` when the
- * discover page did not answer.
- */
-async function addStyle(fetchFn, state, list, related, pacing) {
-  const allowed = mayShow(state);
-  const profile = related.profile();
-  if (!list.discoverMore) {
-    const styles = related.styles();
-    list.styles = styles.map((tags) => tags.join(' + '));
-    list.discoverMore = { styles: styles.map((tags) => ({ tags: tags.map(discoverSlug), cursor: '*', queue: [] })), read: [] };
-  }
-  const { styles } = list.discoverMore;
-  const read = new Set(list.discoverMore.read);
-  const found = [];
-  const titles = new Set(listed(state, list).map((album) => album.title.toLowerCase()));
-  let answered = !styles.length;
-  let stopped = null;
-
-  /** The next albums worth reading, one of each pair in turn. */
-  async function candidates(count) {
-    const picks = [];
-    const taken = [...listed(state, list), ...found];
-    const usable = (album) => !read.has(album.id) && isBandcampUrl(album.url) && !isBy(list.artist, album) && !titles.has(album.title.toLowerCase()) && allowed(album);
-    for (let any = true; any && picks.length < count && !stopped;) {
-      any = false;
-      for (const style of styles) {
-        if (!style.queue.length && style.cursor && !stopped) {
-          try {
-            const page = await fetchDiscoverPage(fetchFn, style.tags, { ...httpOptions(pacing), slice: 'top', cursor: style.cursor });
-            style.queue = page.albums.slice(0, STYLE_QUEUE_MAX);
-            style.cursor = page.cursor === style.cursor ? null : page.cursor;
-            answered = true;
-          } catch (error) {
-            stopped = error;
-            break;
-          }
-          await politePause(pacing.delayMs);
-        }
-        while (style.queue.length && picks.length < count) {
-          any = true;
-          const album = style.queue.shift();
-          if (!onePerArtist([album], [...taken, ...picks], usable).length) continue;
-          read.add(album.id);
-          titles.add(album.title.toLowerCase());
-          picks.push(album);
-          break;
-        }
-        any ||= Boolean(style.cursor);
-      }
-    }
-    return picks;
-  }
-
-  for (let round = 0; round < STYLE_ROUNDS && found.length < STYLE_COUNT && !stopped; round++) {
-    const next = await candidates(Math.max(STYLE_COUNT / 2, STYLE_COUNT - found.length));
-    if (!next.length) break;
-    const slow = await readEach(next, pacing, async (album) => {
-      const html = await fetchText(fetchFn, album.url, httpOptions(pacing));
-      const tags = parseTags(html);
-      const matches = styleMatches(profile, tags);
-      if (matches) found.push({ ...album, tags, song: featuredSong(html, album.url), matches });
-    });
-    stopped ||= slow;
-  }
-  const ids = addToPool(state, found.sort((a, b) => b.matches - a.matches), { discover: true });
-  list.discover = [...(list.discover || []), ...ids];
-  list.discoverMore.read = [...read].slice(-STYLE_READ_MAX);
-  if (!answered || (stopped && !list.discover.length)) list.discoverFailed = true; else delete list.discoverFailed;
-  if (!stopped && !styles.some((style) => style.queue.length || style.cursor)) list.discoverDone = true;
-  markShown(state, ids);
-  return ids;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -212,7 +172,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
   if (!wanted) return state;
   const today = todayKey(now);
   const before = state.artistLists[wanted.id];
-  if (before && before.date === today) {
+  if (before && before.date === today && before.ids.length) {   // (one of an older version may have had only its second section, now gone)
     if (knowsMore(wanted, before)) { before.artist = { ...before.artist, ...wanted }; await store.save(state); }
     return state;
   }
@@ -228,12 +188,12 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
     const unheard = (ids = []) => ids.map((id) => state.pool[id]).filter((album) => album && allowed(album));
     const left = before ? unheard(before.ids) : [];
     const counts = (albums) => onePerArtist(albums, [], allowed).length;
-    const related = createRelated(wanted, before && before.search);
+    const related = before ? resume(state, wanted, before.search, before.ids) : createRelated(wanted);
     let stopped = null;
-    if (!related.toRead().length) {
+    if (!canGoOn(related)) {
       try {
         const own = await readOwnAlbums(fetchFn, wanted, pacing);
-        if (own.length || !before) related.setOwn(own);
+        if (own.length || !before) { related.setOwn(own); related.addSource(ownSource(wanted)); }
       } catch (error) {
         if (!left.length) throw error;
         stopped = error;   // (what is left of the other day is a list too)
@@ -244,35 +204,26 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
     const got = [];
     const counted = () => counts([...got, ...left]);
     let done = 0;
-    for (let batch = 0; !stopped && related.toRead().length; batch++) {
+    for (let batch = 0; !stopped && canGoOn(related); batch++) {
       if (batch >= (before ? 1 : FIRST_BATCHES) && counted() >= FIRST_ENOUGH) break;
       if (batch >= FIRST_MAX_BATCHES && counted()) break;
       if (batch >= FIRST_LAST_BATCH) break;
       const total = done + Math.min(size, related.toRead().length) + (batch || before ? 0 : BATCH_SIZE);
-      const result = await readBatch(fetchFn, related, pacing, () => { done += 1; report.throttled({ phase: PHASE.RELATED, done, total }); }, size);
+      const result = await readNext(fetchFn, wanted, related, pacing, () => { done += 1; report.throttled({ phase: PHASE.RELATED, done, total }); }, size);
       got.push(...result.got);
       stopped = result.stopped;
     }
-    const albums = onePerArtist([...related.order(got), ...left], [], allowed);
+    const over = !stopped && !canGoOn(related);
+    const albums = onePerArtist([...related.order(got), ...left, ...(over ? related.order(related.nearly()) : [])], [], allowed);
     if (stopped && !albums.length) throw stopped;   // (with something to show, the list is made and goes on from there later)
 
-    const list = { date: today, made: now.getTime(), artist: wanted, ids: addRelated(state, albums), ...(!stopped && !related.toRead().length ? { done: true } : {}) };
-    if (before && before.discover) {
-      const section = onePerArtist(unheard(before.discover), albums).map((album) => album.id);
-      const { styles, discoverMore, discoverDone, discoverFailed } = before;
-      Object.assign(list, { styles, discoverMore, discover: section, ...(discoverDone ? { discoverDone } : {}), ...(discoverFailed ? { discoverFailed } : {}) });
-    }
-    const ranOut = list.done && list.ids.length < MIN_RELATED && list.discover && list.discover.length < STYLE_FEW && !list.discoverDone;
-    if (lacksStyle(list) || ranOut) {
-      await report({ phase: PHASE.STYLE });
-      await addStyle(fetchFn, state, list, related, pacing);
-    }
-    if (!list.ids.length && !list.discover.length) {
+    const list = { date: today, made: now.getTime(), artist: wanted, ids: addRelated(state, albums), ...(over ? { done: true } : {}) };
+    if (!list.ids.length) {
       await finish({ error: before ? 'all_heard' : 'no_related' });
       return state;
     }
     list.search = related.dump();
-    markShown(state, [...list.ids, ...(list.discover || [])]);
+    markShown(state, list.ids);
     state.artistLists[wanted.id] = list;
     forgetOldLists(state, today);
     await store.save(state);
@@ -285,7 +236,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
 
 /**
  * More albums for the list of the artist `id`, without progress: up to `count`, at the end, from where the search stopped. What each batch finds is
- * saved at once. When the related albums end and are few, "More in this style" is made.
+ * saved at once. When there is nothing left to read, the ones that almost got in come last, and the list is `done`.
  * Returns the ids it added (none when there is nothing more, or Bandcamp asked to slow down).
  */
 export async function extendArtist({ fetch: fetchFn, store, id, count = 1, now = new Date(), tuning }) {
@@ -295,35 +246,27 @@ export async function extendArtist({ fetch: fetchFn, store, id, count = 1, now =
   const list = listFor(state, 'artist', [id], today);
   if (!list || !list.search || !state.owned) return [];
   rollShownOver(state, today);
+  if (isFinished(list)) return [];
   const added = [];
-  const related = createRelated(list.artist, list.search);
+  const related = resume(state, list.artist, list.search, list.ids);
+  for (const key of ['done', 'styles', 'discover', 'discoverMore', 'discoverDone', 'discoverFailed']) delete list[key];   // (a list that an older version ended)
   const keep = () => { list.search = related.dump(); return store.save(state); };
+  const add = (albums) => {
+    const ids = addRelated(state, onePerArtist(related.order(albums), listed(state, list), mayShow(state, { ids: list.ids })));
+    list.ids.push(...ids);
+    added.push(...ids);
+    markShown(state, ids);
+  };
   try {
     let stopped = null;
-    for (let batch = 0; batch < GROW_BATCHES && added.length < count && !stopped && related.toRead().length; batch++) {
-      const result = await readBatch(fetchFn, related, pacing);
+    for (let batch = 0; batch < (added.length ? GROW_BATCHES : GROW_EMPTY_BATCHES) && added.length < count && !stopped && canGoOn(related); batch++) {
+      const result = await readNext(fetchFn, list.artist, related, pacing);
       stopped = result.stopped;
-      const albums = onePerArtist(related.order(result.got), listed(state, list), mayShow(state, { ids: list.ids }));
-      const ids = addRelated(state, albums);
-      list.ids.push(...ids);
-      added.push(...ids);
-      markShown(state, ids);
+      add(result.got);
       await keep();
     }
-    if (!stopped && !related.toRead().length) list.done = true;
-    if (!stopped && lacksStyle(list)) added.push(...await addStyle(fetchFn, state, list, related, pacing));
+    if (!stopped && !canGoOn(related)) { add(related.nearly()); list.done = true; }
     await keep();
   } catch { /* what was found before stays in the list */ }
   return added;
-}
-
-/** "Load more albums" in "More in this style". Returns the ids it added. */
-export async function moreStyle({ fetch: fetchFn, store, id, now = new Date(), tuning }) {
-  const state = migrateState((await store.load()) || emptyState());
-  const list = listFor(state, 'artist', [id], todayKey(now));
-  if (!list || !list.search || !list.discover || !state.owned) return [];
-  rollShownOver(state, todayKey(now));
-  const ids = await addStyle(fetchFn, state, list, createRelated(list.artist, list.search), withDefaults(tuning));
-  await store.save(state);
-  return ids;
 }

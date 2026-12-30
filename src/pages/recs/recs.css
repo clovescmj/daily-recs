@@ -106,7 +106,6 @@
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .dr-section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }
 .discover { margin-top: var(--dr-space-xl); padding-top: var(--dr-space-xl); border-top: 1px solid var(--dr-line); }   /* the line above "From Bandcamp Discover" is what tells it apart from the albums of the collection */
-.discover-note { margin: calc(var(--dr-space-s) * -1) 0 var(--dr-space-m); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
 .discover-more { display: flex; justify-content: center; margin: var(--dr-space-xl) 0 var(--dr-space-s); }
 .dr-grid > .status-box--icon { grid-column: 1 / -1; margin-bottom: 0; }   /* the note of a list with nothing from the collection: the status box, with an icon */
 .status-box--icon { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-space-m); }
