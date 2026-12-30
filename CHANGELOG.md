@@ -3,6 +3,10 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## 1.8.3
+- Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.
+- Fixed: in a list of two or more tags, albums you already have or heard took the turns of their tag, so the tag you know less filled the top of the list.
+
 ## 1.8.2
 - The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.
 - Tags lists were made again, and they go much further. They start from your albums with the tag and from Bandcamp Discover at the same time, and follow what all of those albums point at, in one list: the section "From Bandcamp Discover" and its button are gone. An album still has to be really of the genre, and the ones that only touch it no longer complete a short list. Your taste orders the list and leaves nothing out. It keeps growing while you listen, up to 300 albums a day, and says so when there is nothing left.
@@ -13,8 +17,6 @@ a small adjustment raises the patch number.
 - Fixed: when you went to another list while the one before was still looking for more albums, the new one stayed at the few it opened with, without a word, until a song played. Now it looks for more as soon as the other one ends.
 - The top bar no longer moves 1px down on Artist and Tags lists.
 - "50 more albums added", under the list, waits until you get to the end of the list and then stays for 4 seconds. It used to go away even when it was not on screen. It also shows when the answer to the request gets lost after albums came.
-- Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.
-- Fixed: in a list of two or more tags, albums you already have or heard took the turns of their tag, so the tag you know less filled the top of the list.
 
 ## 1.8.1
 - The Artist and Tags buttons keep what you chose during the day. From another list, a click goes back to that artist or those tags, ready or still being made; on the list itself, the click opens the menu to choose others.

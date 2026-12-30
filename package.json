@@ -1,6 +1,6 @@
 {
   "name": "bandcamp-daily-recs",
-  "version": "1.8.2",
+  "version": "1.8.3",
   "private": true,
   "description": "Chrome extension: new music on Bandcamp every day, picked for your taste, from artists who aren't in your collection yet.",
   "type": "module",
