@@ -74,9 +74,16 @@ export function createPlaces() {
 }
 
 /** The card a list starts from when play is pressed: the one it stopped at, the next one when its song had ended, or the first (also when all of it played). */
-export function startingCard(ids, at, ended) {
-  const index = ids.indexOf(at);
-  return ids[index < 0 ? 0 : ended ? index + 1 : index] || ids[0];
+export function startingCard(ids, at, ended, order = ids) {
+  const index = cursorIn(ids, order, at);
+  return ids[ended || ids[index] !== at ? index + 1 : index] || ids[0];
+}
+
+/** Where the card `at` is in `ids`; when it was hidden, where the closest one before it is (`order`: the list with the hidden ones too). -1: at the start. */
+export function cursorIn(ids, order, at) {
+  if (ids.includes(at)) return ids.indexOf(at);
+  const before = new Set(order.slice(0, Math.max(0, order.indexOf(at))));
+  return ids.findLastIndex((id) => before.has(id));
 }
 
 /** What tells a Tags list from the one that "Refresh list" puts in its place: when it was made (its day, when an older version made it). */
@@ -111,11 +118,22 @@ export function openedTags(raw) {
 
 /** The albums of the list called `name` (see listName), in the order of the page and without the hidden ones, or null when that list was not made. */
 export function listAlbums(state, name) {
+  const list = listCalled(state, name);
+  return list && listOrder(state, name).filter((id) => state.pool[id] && !hiddenIn(state, id, list));
+}
+
+/** Every album of the list called `name`, the hidden ones too (see cursorIn). */
+export function listOrder(state, name) {
+  const list = listCalled(state, name);
+  return list ? [...list.ids, ...(list.discover || [])] : [];
+}
+
+function listCalled(state, name) {
   if (!state || !name) return null;
   const [view, key, day] = name.split('|');
   const list = view === 'surprise' ? state.surprise : view === 'tags' ? (state.tagLists || {})[key] : state.today;
   if (!list || (view === 'tags' ? stampOf(list) : list.date) !== day) return null;
-  return [...list.ids, ...(list.discover || [])].filter((id) => state.pool[id] && !hiddenIn(state, id, list));
+  return list;
 }
 
 const MAX_TITLE_TAGS = 3;

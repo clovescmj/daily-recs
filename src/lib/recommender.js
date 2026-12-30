@@ -174,7 +174,7 @@ function rememberTags(state, candidate) {
  * Reads the genre tags of the best-ranked candidates so the final order can take the user's taste into account. `exclude` is what
  * the list being built cannot take (see rankedCandidates): those do not use up the `limit`, or a long list would leave the next one
  * with nothing checked.
- * Tags are optional: a page that fails to load just keeps its score without them.
+ * Tags are optional: a page that fails to load just keeps its score without them (but see `strict` in readTagsOf).
  */
 async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, exclude) {
   applyCachedTags(state);
@@ -185,11 +185,15 @@ async function readCandidateTags(fetchFn, state, limit, onProgress, pacing, excl
   return readTagsOf(fetchFn, state, queue, onProgress, pacing);
 }
 
-/** Reads the page of each candidate of `queue`: its genre tags and the song its card shows. Returns how many there were. */
+/**
+ * Reads the page of each candidate of `queue`: its genre tags and the song its card shows. Returns how many there were. With `pacing.strict`
+ * (a refresh, which has a list to lose) it throws when Bandcamp asks to slow down or keeps failing, instead of going on without them.
+ */
 async function readTagsOf(fetchFn, state, queue, onProgress, pacing) {
   const total = queue.length;
   let done = 0;
   let consecutiveFailures = 0;
+  let lastError = null;
   async function worker() {
     while (queue.length && consecutiveFailures < MAX_CONSECUTIVE_FAILURES) {
       const candidate = queue.shift();
@@ -199,14 +203,18 @@ async function readTagsOf(fetchFn, state, queue, onProgress, pacing) {
         candidate.song = featuredSong(html, candidate.url);   // (null when no song of the page streams)
         rememberTags(state, candidate);
         consecutiveFailures = 0;
-      } catch {
+      } catch (error) {
         consecutiveFailures++;
+        lastError = error;
+        if (pacing.strict && error instanceof RateLimitedError) queue.length = 0;
       }
       onProgress(++done, total);
       await politePause(pacing.delayMs);
     }
   }
   await Promise.all(Array.from({ length: SAMPLE_CONCURRENCY }, worker));
+  if (pacing.strict && lastError instanceof RateLimitedError) throw lastError;
+  if (pacing.strict && consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) throw new Error("Bandcamp isn't responding right now. Try again in a few minutes.");
   return total;
 }
 
@@ -426,11 +434,13 @@ async function readDiscover(fetchFn, state, keys, pacing, options = {}) {
         if (page.cursor) next.push({ tag, slice: page.slice, cursor: page.cursor });
         answered++;
       } catch (error) {
+        if (pacing.strict && error instanceof RateLimitedError) throw error;
         if (error instanceof RateLimitedError) return { found, next, failed: !answered };
       }
       await politePause(pacing.delayMs);
     }
   }
+  if (pacing.strict && !answered) throw new Error("Bandcamp's discover page did not answer. Try again in a few minutes.");
   return { found, next, failed: !answered };
 }
 
@@ -540,11 +550,12 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
 /**
  * Builds the list for a set of genres. It is kept on any day: asked for again, it is the same one. `force` is "Refresh list": a new search takes its
  * place, with only what did not play (what was seen in the old one comes last); when nothing is left or the run fails, the old one stays.
+ * `playedMeanwhile`: albums that play while this runs (the state it loaded does not know them).
  * `opened` ({ list key: ms }) says when each Tags list was last opened: past MAX_TAG_LISTS the oldest goes. It starts from the user's own albums with those tags (bought or saved): their
  * "you may also like" sections are read, and what comes out keeps only albums of the genre. If the user has few albums
  * of that genre scanned so far, more of their albums are read first. Without a single one, no list is made.
  */
-export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed = {}, force = false, opened = {}, now = new Date(), tuning }) {
+export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed = {}, force = false, opened = {}, playedMeanwhile = new Set(), now = new Date(), tuning }) {
   const pacing = withDefaults(tuning);
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].slice(0, MAX_TAGS_PER_LIST).sort();
   const state = migrateState((await store.load()) || emptyState());
@@ -560,6 +571,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
   const onlyDiscover = Boolean(reopened && state.owned && needsDiscover(current));
   if (reopened && !onlyDiscover) return state;
   const refreshing = Boolean(force && current);
+  pacing.strict = refreshing;
   if (refreshing) markShown(state, [...current.ids, ...(current.discover || [])].filter((id) => state.pool[id]));   // (what it showed only completes the new one)
 
   const report = createReporter(store, { mode: 'tags', scope: 'list', tagLabels: labels, tags: keys });
@@ -634,6 +646,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
         ids = await pick(STRICT_TAG_CHECK);
       }
     }
+    ids = ids.filter((id) => !playedMeanwhile.has(id));
     // Few albums of the user's own: the albums of that genre on Bandcamp's discover page come next, in a section of their own.
     let discover;
     let discoverMore;
@@ -642,7 +655,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       await report({ phase: PHASE.DISCOVERING });
       const result = await addDiscover(fetchFn, state, keys, ids, pacing);
       const { failed } = result;
-      discover = result.discover;
+      discover = result.discover.filter((id) => !playedMeanwhile.has(id));
       discoverMore = result.more;
       discoverFailed = failed;
       if (refreshing && !failed && !ids.length && !discover.length) {

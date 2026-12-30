@@ -4,7 +4,7 @@ import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
 import { loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
-import { chooseAlbum, initPlayer, togglePlay } from './player.js';
+import { chooseAlbum, initPlayer, keepPlayingList, togglePlay } from './player.js';
 import { needsDiscover } from '../../lib/recommender.js';
 import { listFor, todayKey } from '../../lib/state.js';
 import { render } from './render.js';
@@ -57,6 +57,7 @@ async function chooseView(view, keys = []) {
   }
   session.pending = { view, keys, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
+  await keepPlayingList();
   await tell({ type: MSG.REFRESH, mode: view, tags: keys, labels: typedLabels(keys) });
 }
 

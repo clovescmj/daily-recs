@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, currentName, isLiveList, listAlbums, listName, listTitle, openedTags, startingCard } from '../src/lib/list-places.js';
+import { createPlaces, currentName, isLiveList, listAlbums, listName, listTitle, cursorIn, listOrder, openedTags, startingCard } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -160,4 +160,15 @@ test('what played from a list, and when each Tags list was opened', () => {
   assert.deepEqual(places.playedFrom(best), []);
   assert.deepEqual(openedTags(places.dump(() => true)), { a: 30 });
   for (const odd of [null, 'x', { [tags]: null }, { [tags]: { openedAt: 'x' } }]) assert.deepEqual(openedTags(odd), {});
+});
+
+test('a list whose card was hidden goes on from where that card was', () => {
+  const order = ['1', '2', '3', '4'];
+  assert.equal(cursorIn(['1', '2', '4'], order, '2'), 1);
+  assert.equal(cursorIn(['1', '2', '4'], order, '3'), 1, 'the one before it');
+  assert.equal(cursorIn(['2', '3', '4'], order, '1'), -1);
+  assert.equal(cursorIn(order, order, null), -1);
+  assert.equal(startingCard(['1', '2', '4'], '3', false, order), '4');
+  assert.equal(startingCard(['2', '3', '4'], '1', false, order), '2');
+  assert.equal(startingCard(['1', '2', '3'], '4', false, order), '1', 'it was the last one: from the top');
 });

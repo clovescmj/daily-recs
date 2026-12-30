@@ -83,6 +83,7 @@ export async function retryAfterRateLimit() {
 }
 
 const inFlight = new Map();
+const waitingPlayed = new Set();   // albums that played while a run was going on, not yet in the state
 
 /** Identical refresh requests share one run; different ones (e.g. forced + surprise) run one after the other. */
 export function runRefresh({ force = false, mode = 'best', tags = [], labels = {} } = {}) {
@@ -91,7 +92,7 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
   const job = enqueue(async () => {
     if (await isCoolingDown()) return;
     await syncNow();
-    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force, opened: openedTags((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY]) });
+    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force, playedMeanwhile: waitingPlayed, opened: openedTags((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY]) });
     else await refresh({ fetch: (...args) => fetch(...args), store, force, mode });
     await planRetry();
   }).finally(() => inFlight.delete(key));
@@ -121,9 +122,9 @@ export async function runScan(tuning) {
   for (let block = 0; block < SCAN_BLOCKS; block++) if (!(await scanBlock(tuning))) return;
 }
 
-/** One more album for the end of a list. Resolves with its id, or null. Never shown as progress: it happens in the background. */
+/** One more album for the end of a list. Resolves with the ids, or null while Bandcamp asked to slow down. Never shown as progress: it happens in the background. */
 export const runExtend = ({ view, tags, count = 1 }) => enqueue(async () => {
-  if (await isCoolingDown()) return [];
+  if (await isCoolingDown()) return null;
   const fetchFn = (...args) => fetch(...args);
   if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
   const id = await extendList({ fetch: fetchFn, store, view, tags });
@@ -206,8 +207,11 @@ export const runWishlistDone = (id) => enqueue(async () => {
   await store.save(state);
 });
 
-export const runMarkPlayed = (id) => enqueue(async () => {
-  const state = await store.load();
-  if (state && markPlayed(state, id)) await store.save(state);
-});
+export const runMarkPlayed = (id) => {
+  waitingPlayed.add(id);   // (a run in progress loaded its state before this: it is told on the side)
+  return enqueue(async () => {
+    const state = await store.load();
+    if (state && markPlayed(state, id)) await store.save(state);
+  }).finally(() => waitingPlayed.delete(id));
+};
 

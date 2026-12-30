@@ -118,3 +118,35 @@ test('the ten Tags lists opened last are kept, and always the new one', async ()
   assert.ok(tagLists.metal);
   assert.equal(tagLists.g9, undefined, 'the one opened longest ago');
 });
+
+describe('a refresh that Bandcamp cuts short after the first pages keeps the list', () => {
+  const limited = { ok: false, status: 429, headers: { get: () => null }, text: async () => '', json: async () => ({}) };
+  const failing = (fetchFn, pattern, status = 429) => async (url, options) => (pattern.test(String(url)) ? { ...limited, status } : fetchFn(url, options));
+  const found = Array.from({ length: 60 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `F${i}`, artist: `FA${i}`, url: `https://found${i}.bandcamp.com/album/f` }));
+
+  for (const [name, options, pattern, status] of [
+    ['on the pages of the candidates', metal, /\/\/cand\d+/, 429],
+    ['on the pages of the candidates, without an answer', metal, /\/\/cand\d+/, 503],
+    ['on the discover page', { ...metal, libraryCount: 10, candidateCount: 14, discover: () => found }, /discover_web/, 429],
+    ['on the discover page, without an answer', { ...metal, libraryCount: 10, candidateCount: 14, discover: () => found }, /discover_web/, 503],
+  ]) test(name, async () => {
+    const { common, store, tags } = setup(options);
+    const first = (await tags()).tagLists.metal;
+    await edit(store, (state) => { first.ids.slice(0, 5).forEach((id) => markPlayed(state, id)); state.tagCache = {}; for (const c of Object.values(state.pool)) delete c.tags; });
+    await tags({ force: true, now: on(1), fetch: failing(common.fetch, pattern, status) });
+    const state = await store.load();
+    assert.deepEqual(state.tagLists.metal, first);
+    const { error } = store.getStatus();
+    if (status === 429) assert.equal(error, 'rate_limited'); else assert.ok(error);
+  });
+});
+
+test('what plays while the list is being refreshed is not in the new one', async () => {
+  const { store, tags } = setup({ ...metal, candidateCount: 60 });
+  const first = (await tags()).tagLists.metal;
+  const played = first.ids.slice(0, 5);
+  const next = (await tags({ force: true, playedMeanwhile: new Set(played) })).tagLists.metal;
+  assert.ok(next.made > first.made);
+  assert.deepEqual([...next.ids, ...(next.discover || [])].filter((id) => played.includes(id)), []);
+  assert.ok(store);
+});

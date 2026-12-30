@@ -11,7 +11,7 @@ import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
-import { createPlaces, currentName, isLiveList, listAlbums, listTitle, startingCard } from '../../lib/list-places.js';
+import { createPlaces, currentName, cursorIn, isLiveList, listAlbums, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
 import { listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
@@ -79,6 +79,11 @@ export function noteListOpened() {
   if (session.landing || session.view !== 'tags' || !listAlbums(session.state, name)) { openedList = ''; return; }
   places.open(name);
   savePlaces();
+}
+/** Another list is about to be asked for: the one that plays counts as opened now, so it is not the one that leaves (see MAX_TAG_LISTS). */
+export function keepPlayingList() {
+  if (isLiveList(session.state, player.list, todayKey())) { places.open(player.list); savePlaces(); }
+  return placesSaved;
 }
 function savePlaces() {
   placesSaved = placesSaved.then(async () => {
@@ -401,17 +406,17 @@ let waitingKey = '';
 const listIds = () => sourceList().ids;
 
 /** The album after the last one that played from the list, or null at the end of what is loaded. */
+const cursorOf = (name, ids) => cursorIn(ids, listOrder(session.state, name), places.at(name));
 const cardAfterCursor = () => {
   const { name, ids } = sourceList();
-  const id = ids.slice(ids.indexOf(places.at(name)) + 1).find((next) => next !== player.current.id);   // (not the album that plays now)
+  const id = ids.slice(cursorOf(name, ids) + 1).find((next) => next !== player.current.id);   // (not the album that plays now)
   return id ? { id, index: null, context: 'list', list: name } : null;
 };
 
 /** Albums of the list that are still to come (the radio asks for more when this runs low). */
 const cardsLeft = () => {
   const { name, ids } = sourceList();
-  const at = ids.indexOf(places.at(name));
-  return at < 0 ? ids.length : ids.length - 1 - at;
+  return ids.length - 1 - cursorOf(name, ids);
 };
 
 /** What plays next: { id, index, context, list } (index null: the song of the card), or null at the end. In Liked Songs it is the next Liked Song. */
@@ -430,7 +435,7 @@ const playNext = ({ id, index, context, list }) => playAlbum(id, index, context,
 
 const playFrom = (pick) => { const { name, ids } = sourceList(); const id = pick(name, ids); return id && playAlbum(id, null, 'list', name); };
 /** Play with nothing in the bar: the list goes on from where it stopped, also on another day (see startingCard). */
-const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name)));
+const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name)));
 
 export const togglePlay = () => {
   if (!player.current.id) return startFirst();
