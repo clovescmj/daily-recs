@@ -34,7 +34,11 @@ const MAX_SOURCES = 200;                 // ...and the artists whose other album
 
 /** A name without case and accents, to tell if two are the same. */
 export const plainName = (name) => String(name || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
+const SAME_STYLES = 1 / 3;               // an album with several styles needs this share of them in common with the artist, when only others link to it...
+const SEVERAL_STYLES = 3;                // ...several: this many or more
 const NOBODY = /^(various|v\/?a$|compilation)/;
+/** True for the name of a compilation: it is by nobody in particular. */
+export const isNobody = (name) => NOBODY.test(plainName(name));
 const JOINT_NAMES = /\s*(?:,|&|\+| x | feat\.? | with | vs\.? )\s*/;
 
 /** True when an album is by `artist`, on any page: alone or with others. */
@@ -83,6 +87,11 @@ export function createRelated(artist, saved = {}) {
     for (const { recs } of albums) for (const rec of recs) link(rec, artist.id);
   }
 
+  /** More albums of a label, read later: what they link to. What the label is like was settled by the first ones. */
+  function follow(albums) {
+    for (const { recs } of albums) for (const rec of recs) link(rec, artist.id);
+  }
+
   /**
    * The artist's own broad genres, and for each one the one or two kinds that narrow it (on at least half of the albums). "metal" on an artist
    * who only makes black metal means black metal; "jazz" on one with many kinds of jazz means jazz. A precise genre can be broad too ("house",
@@ -121,6 +130,7 @@ export function createRelated(artist, saved = {}) {
     const near = new Set([...album.by, ...album.recs.map((rec) => rec.artistId)].filter((id) => id !== album.artistId && members.has(id))).size;
     album.points = (pointsBack ? 3 : 0) + (album.direct ? 2 + Math.min(3, album.direct) : 0) + Math.min(4, precise) + Math.min(3, near * 0.5) + 0.25 * wide;
 
+    if (artist.label && !shared.length) return false;   // (a label has so many albums that a link to one, or from one, says little)
     if (pointsBack) return true;
     if (album.direct && (precise > 0 || album.direct >= 3 || (wide > 0 && album.direct >= 2))) return true;
     if (kinds.length && precise > 0) {   // the artist is defined by a genre: how much of the styles of the album is it?
@@ -130,6 +140,9 @@ export function createRelated(artist, saved = {}) {
       if (same > 0) return share >= 1 / 2 || same >= 2 || loosely ? near >= 1 : share >= 1 / 6 && near >= 2;
       if ([...narrowed.keys()].some((genre) => tags.some((tag) => tag !== genre && exact(tag) && tag.endsWith(genre)))) return false;   // another kind of it
     }
+    // One style in common is little for an album that is mostly of others ("industrial" among sludge, doom and post-metal): popular ones are linked from everywhere.
+    const styles = tags.filter((tag) => exact(tag) && isStyle(tag));
+    if (styles.length >= SEVERAL_STYLES && styles.filter((tag) => shared.includes(tag)).length / styles.length < SAME_STYLES) return false;
     return (precise > 0 && near >= (loosely ? 1 : 2)) || (precise >= 2 && near >= 1) || (wide > 0 && near >= 2);
   }
 
@@ -228,17 +241,17 @@ export function createRelated(artist, saved = {}) {
   }
 
   return {
-    setOwn, link, toRead, take, settle, order, addSource, nextSources, sourceRead, nearly, dump,
+    setOwn, follow, link, toRead, take, settle, order, addSource, nextSources, sourceRead, nearly, dump,
   };
 }
 
-/** Keeps one album per artist, compared by page and by name (some artists have two pages); a compilation is by nobody. `usable` says what the list may show. */
-export function onePerArtist(albums, listed, usable = () => true) {
+/** Keeps one album per artist, compared by page and by name (some artists have two pages); a compilation is by nobody. `usable` says what the list may show; on the page `home`, of a label, only the names count. */
+export function onePerArtist(albums, listed, usable = () => true, home = '') {
   const pages = new Set(listed.map((album) => album.artistId));
   const names = new Set(listed.map((album) => plainName(album.artist)));
   return albums.filter((album) => {
     const name = plainName(album.artist);
-    if (pages.has(album.artistId) || (names.has(name) && !NOBODY.test(name)) || !usable(album)) return false;
+    if ((album.artistId !== home && pages.has(album.artistId)) || (names.has(name) && !NOBODY.test(name)) || !usable(album)) return false;
     pages.add(album.artistId);
     names.add(name);
     return true;

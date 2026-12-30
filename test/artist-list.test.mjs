@@ -304,6 +304,78 @@ describe('when the links end', () => {
   });
 });
 
+describe('the list of a label', () => {
+  const LABEL = { id: '88', name: 'Tape House', url: 'https://tapehouse.bandcamp.com/' };
+  const mate = (n, artist = `Mate ${n}`) => ({ type: 'album', id: 500 + n, band_id: 88, art_id: 7, title: `Tape ${n}`, artist, page_url: `/album/tape-${n}` });
+  const outside = (n) => ({ id: `${900 + n}`, artistId: `${950 + n}`, title: `Out ${n}`, artist: `Outsider ${n}`, url: `https://out${n}.bandcamp.com/album/o` });
+  /** A label with `count` artists; each album links to one from outside, whose tags are `tagsOf(n)`. */
+  function label({ count = 30, tagsOf = () => ['shoegaze'], items = Array.from({ length: count }, (_, n) => mate(n)) } = {}) {
+    const extra = {};
+    items.forEach((item, n) => {
+      extra[new URL(item.page_url, LABEL.url).href] = { tags: ['shoegaze'], by: item.artist, recs: [outside(n)] };
+      extra[outside(n).url] = { tags: tagsOf(n), by: outside(n).artist, recs: [{ ...outside(n), id: '1', artistId: LABEL.id, artist: 'x' }] };
+    });
+    const it = setup({ related: 0, extra });
+    const text = `<ol data-client-items="${JSON.stringify(items).replace(/"/g, '&quot;')}"></ol>`;
+    const fetch = async (url, options) => (url === `${LABEL.url}music` ? { ok: true, status: 200, url, headers: { get: () => null }, text: async () => text } : it.fake.fetch(url, options));
+    const get = async () => (await it.store.load()).artistLists[LABEL.id];
+    const make = async (extraOptions) => { await refreshArtist({ ...it.common, fetch, artist: LABEL, ...extraOptions }); return get(); };
+    const growAll = async () => { for (let i = 0; i < 30 && !(await get()).done; i++) await extendArtist({ ...it.common, fetch, id: LABEL.id, count: 50 }); return get(); };
+    const artists = async (ids) => { const { pool } = await it.store.load(); return ids.map((id) => pool[id].artist); };
+    return { ...it, make, growAll, artists };
+  }
+
+  test('its artists and music from outside take turns, also with the account of an artist', async () => {
+    const { make, artists } = label();
+    const list = await make();
+    assert.equal(list.artist.label, true, 'its page says what it is');
+    const names = await artists(list.ids);
+    assert.deepEqual(names.slice(0, 6).map((name) => name.split(' ')[0]), ['Mate', 'Outsider', 'Mate', 'Outsider', 'Mate', 'Outsider']);
+    assert.ok(names.includes('Mate 0') && names.some((name) => /^Mate 2\d$/.test(name)), 'from the whole catalog, not only the newest');
+  });
+
+  test('it grows until every artist of the label is there, once', async () => {
+    const { make, growAll, artists } = label({ items: [...Array.from({ length: 30 }, (_, n) => mate(n)), mate(30, 'Mate 0'), mate(31, 'Various Artists'), mate(32, 'Tape House')] });
+    await make();
+    const list = await growAll();
+    const names = await artists(list.ids);
+    assert.equal(list.done, true);
+    assert.equal(names.filter((name) => name.startsWith('Mate')).length, 30);
+    assert.equal(new Set(names).size, names.length);
+    assert.ok(!names.includes('Various Artists') && !names.includes('Tape House'));
+  });
+
+  test('a link to one of its albums is not enough', async () => {
+    const { make, growAll, artists } = label({ tagsOf: (n) => (n % 2 ? ['pop'] : ['shoegaze']) });
+    await make();
+    const names = await artists((await growAll()).ids);
+    assert.ok(names.includes('Outsider 0') && !names.includes('Outsider 1'));
+  });
+
+  test('the next day goes on through the catalog', async () => {
+    const { store, make, artists } = label();
+    const first = await make({ artist: { ...LABEL, label: true } });
+    await edit(store, (state) => first.ids.forEach((id) => markPlayed(state, id)));
+    const next = await make({ now: on(1) });
+    assert.equal(next.artist.label, true);
+    assert.ok((await artists(next.ids)).some((name) => name.startsWith('Mate')));
+    assert.ok(!next.ids.some((id) => first.ids.includes(id)));
+  });
+});
+
+test('one style in common is not enough for an album that is mostly of others', () => {
+  const labels = (...tags) => tags.map((key) => ({ key, label: key }));
+  const rec = (id) => ({ id: `1${id}`, artistId: id, title: id, artist: `Artist ${id}`, url: `https://a${id}.bandcamp.com/album/x`, fans: 0 });
+  const related = createRelated(NOVA);
+  related.setOwn([{ labels: labels('industrial', 'noise', 'powerelectronics'), recs: [rec('1'), rec('2')] }]);
+  for (const id of ['11', '12']) related.take(id, { tags: ['noise', 'industrial'], recs: [rec('3'), rec('4')], song: null });
+  assert.equal(related.settle().length, 2);
+  related.take('13', { tags: ['industrial', 'doom', 'postmetal', 'sludge', 'metal'], recs: [], song: null });
+  related.take('14', { tags: ['industrial', 'techno'], recs: [], song: null });
+  assert.deepEqual(related.settle().map(({ id }) => id), ['14']);
+  assert.deepEqual(related.nearly(), []);
+});
+
 test('an artist of one kind of a genre asks for that kind', () => {
   const labels = (...tags) => tags.map((key) => ({ key, label: key }));
   const rec = (id) => ({ id: `1${id}`, artistId: id, title: id, artist: `Artist ${id}`, url: `https://a${id}.bandcamp.com/album/x`, fans: 0 });

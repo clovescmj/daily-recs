@@ -270,14 +270,14 @@ async function searchSuggestions(fetchFn, text, filter, options) {
   return json.auto.results.filter((item) => item && item.type === filter);
 }
 
-/** An artist as the search and the messages carry it, { id, name, url, photo?, place?, genre? }, or null when it is not one we can use. */
+/** An artist as the search and the messages carry it, { id, name, url, photo?, place?, genre?, label? }, or null when it is not one we can use. */
 export function cleanArtist(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = toNumericId(raw.id);
   const name = (typeof raw.name === 'string' ? raw.name : '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_NAME_LENGTH);
   const url = stripQuery(toHttpsUrl(raw.url));
   if (!id || !name || !isBandcampUrl(url)) return null;
-  const details = { photo: toMediaUrl(raw.photo), place: toLabel(raw.place), genre: toLabel(raw.genre) };
+  const details = { photo: toMediaUrl(raw.photo), place: toLabel(raw.place), genre: toLabel(raw.genre), label: raw.label === true };   // (`label`: the page of a label, with albums of many artists)
   return { id, name, url, ...Object.fromEntries(Object.entries(details).filter(([, value]) => value)) };
 }
 const MAX_NAME_LENGTH = 100;
@@ -285,11 +285,11 @@ const MAX_NAME_LENGTH = 100;
 /** The photo of an artist in the search. One without a photo gets the cover of an album, whose address comes without the "a" that covers have. */
 const artistPhoto = ({ img, art_id: artId, img_id: imgId }) => (artId && !imgId && typeof img === 'string' ? img.replace(/\/img\/(?=\d)/, '/img/a') : img);
 
-/** The artists Bandcamp suggests for a text, labels left out (see cleanArtist). Throws when the search does not answer. */
+/** The artists and labels Bandcamp suggests for a text (see cleanArtist). Throws when the search does not answer. */
 export async function searchArtists(fetchFn, text, options) {
   const results = await searchSuggestions(fetchFn, text, 'b', options);
-  return results.filter((item) => !item.is_label)
-    .map((item) => cleanArtist({ id: item.id, name: item.name, url: item.item_url_root, photo: artistPhoto(item), place: item.location, genre: item.genre_name }))
+  return results
+    .map((item) => cleanArtist({ id: item.id, name: item.name, url: item.item_url_root, photo: artistPhoto(item), place: item.location, genre: item.genre_name, label: item.is_label === true }))
     .filter(Boolean);
 }
 
@@ -320,6 +320,30 @@ export function albumArtist(html) {
   } catch {
     return '';
   }
+}
+
+/**
+ * The albums on the /music page of a label (or of any artist), the newest first: { id, title, artist, artistId, url, art }. `artist` is '' when the page
+ * does not name one: the album is of who owns the page. The first ones are in the page itself, and the others in data it carries for its script.
+ */
+export function parseCatalog({ url, text }) {
+  const entry = (raw) => {
+    let address = '';
+    try { address = stripQuery(toHttpsUrl(new URL(raw.url, url).href)); } catch { /* not an address */ }
+    const cover = toNumericId(raw.art);
+    return { id: toNumericId(raw.id), title: toLabel(raw.title), artist: toLabel(raw.artist), artistId: toNumericId(raw.artistId), url: address, art: cover ? `https://f4.bcbits.com/img/a${cover}_2.jpg` : '' };
+  };
+  const plainText = (html = '') => decodeHtmlEntities(html.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  const albums = [...text.matchAll(/<li data-item-id="album-(\d+)" data-band-id="(\d+)"[\s\S]*?<\/li>/g)].map(([item, id, artistId]) => {
+    const [, title = '', artist = ''] = item.match(/<p class="title">([\s\S]*?)(?:<span class="artist-override">([\s\S]*?)<\/span>|<\/p>)/) || [];
+    return entry({ id, artistId, url: decodeHtmlEntities((item.match(/href="([^"]+)"/) || [])[1] || ''), art: (item.match(/\/img\/a(\d+)_/) || [])[1], title: plainText(title), artist: plainText(artist) });
+  });
+  try {
+    const more = JSON.parse(decodeHtmlEntities(text.match(/data-client-items="([^"]*)"/)[1]));
+    for (const item of more) if (item && item.type === 'album') albums.push(entry({ id: item.id, artistId: item.band_id, url: item.page_url, art: item.art_id, title: item.title, artist: item.artist }));
+  } catch { /* a short page carries none */ }
+  const seen = new Set();
+  return albums.filter((album) => album.id && album.artistId && isBandcampUrl(album.url) && !seen.has(album.id) && seen.add(album.id));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

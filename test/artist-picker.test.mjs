@@ -10,16 +10,17 @@ import { rankArtists } from '../src/pages/recs/artist-picker.js';
 const NOVA = { id: '71', name: 'Nova', url: 'https://nova.bandcamp.com/' };
 const named = (id, name) => ({ id, name });
 
-test('the search sends only the text, and drops labels and what is not usable', async () => {
+test('the search sends only the text, marks the labels and drops what is not usable', async () => {
   let sent;
   const band = (extra) => ({ type: 'b', id: 71, name: 'Nova', item_url_root: 'https://nova.bandcamp.com', location: 'Porto, Portugal', genre_name: 'Ambient', img: 'https://f4.bcbits.com/img/1_3.jpg', ...extra });
   const results = [band(), band({ id: 2, is_label: true }), band({ id: 'x' }), band({ id: 3, item_url_root: 'https://evil.example/' }), band({ id: 4, img: 'https://evil.example/a.jpg' }), { type: 'a', id: 5 }];
   const found = await searchArtists(async (url, options) => { sent = options; return { ok: true, json: async () => ({ auto: { results } }) }; }, 'nov');
   assert.equal(sent.credentials, 'omit');
   assert.deepEqual(JSON.parse(sent.body), { search_text: 'nov', search_filter: 'b', full_page: false, fan_id: null });
-  assert.deepEqual(found.map(({ id }) => id), ['71', '4']);
+  assert.deepEqual(found.map(({ id }) => id), ['71', '2', '4']);
+  assert.deepEqual(found.map(({ label }) => label), [undefined, true, undefined]);
   assert.equal(found[0].place, 'Porto, Portugal');
-  assert.ok(!found[1].photo, 'a photo from elsewhere is not loaded');
+  assert.ok(!found[2].photo, 'a photo from elsewhere is not loaded');
   await assert.rejects(searchArtists(async () => ({ ok: true, json: async () => ({}) }), 'nov'));
 });
 

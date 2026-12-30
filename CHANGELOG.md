@@ -3,6 +3,10 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
+## Unreleased
+- The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.
+- Artist lists: an album that shares a single style with the artist, and is mostly of others, no longer gets in through links alone. Very popular albums used to show up in lists they had little to do with.
+
 ## 1.8.1
 - The Artist and Tags buttons keep what you chose during the day. From another list, a click goes back to that artist or those tags, ready or still being made; on the list itself, the click opens the menu to choose others.
 - The button of a list shows what the list is doing: a spinner, with the name blinking, while it is being made (also when you went to another one), and a small wave while it plays, still when the song is paused. The loading banner has the same spinner.

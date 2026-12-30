@@ -2,9 +2,9 @@
 // Pure ES module like recommender.js: `store` and `fetch` come from outside.
 
 import {
-  RateLimitedError, HttpError, albumArtist, cleanArtist, featuredSong, fetchPage, fetchText, parseMusicLinks, parseRecommendations, parseTagLabels, parseTags, searchAlbums,
+  RateLimitedError, HttpError, albumArtist, cleanArtist, featuredSong, fetchPage, fetchText, parseCatalog, parseMusicLinks, parseRecommendations, parseTagLabels, parseTags, searchAlbums,
 } from './bandcamp.js';
-import { BATCH_SIZE, SOURCE_BATCH, createRelated, isBy, onePerArtist, plainName, sharesPreciseGenre } from './related.js';
+import { BATCH_SIZE, SOURCE_BATCH, createRelated, isBy, isNobody, onePerArtist, plainName, sharesPreciseGenre } from './related.js';
 import { PHASE, createReporter, errorCode, httpOptions, politePause, updateLibrary, withDefaults } from './recommender.js';
 import { emptyState, forgetOldLists, isFinished, knowsMore, listFor, migrateState, rollShownOver, todayKey } from './state.js';
 import { markShown, mayShow } from './ranking.js';
@@ -24,6 +24,10 @@ const GROW_BATCHES = 4;          // batches read each time a list grows
 const GROW_EMPTY_BATCHES = 10;   // ...or up to this many while nothing came: far from the artist many are read for each one that gets in
 const OTHER_ALBUMS = 3;          // other albums read of each related artist...
 const OTHER_OWN_ALBUMS = 10;     // ...and of the artist
+const LABEL_NAMES = 3;           // a page whose albums are mostly by others, this many at least, is of a label
+const LABEL_FIRST = 12;          // albums of a label read for a new list...
+const LABEL_BATCH = 8;           // ...and each time it grows
+const MAX_CATALOG = 200;         // albums of a label kept to be read
 
 /** Runs `read` on each item, READERS at a time and at a polite pace. Returns the error that stopped it (Bandcamp asked to slow down, or keeps failing), or null. */
 async function readEach(items, pacing, read) {
@@ -70,7 +74,10 @@ async function readOwnAlbums(fetchFn, artist, pacing) {
   const titles = new Set();   // (the same album on two pages counts once)
   const orSlowDown = (error) => { if (error instanceof RateLimitedError) throw error; return []; };
 
-  const onPage = await fetchPage(fetchFn, new URL('/music', artist.url).href, options).then(parseMusicLinks).catch(orSlowDown);
+  const page = await fetchPage(fetchFn, new URL('/music', artist.url).href, options).catch((error) => { orSlowDown(error); return null; });
+  const catalog = page ? parseCatalog(page) : [];
+  if (isLabelPage(artist, catalog)) return { own: [], ofLabel: catalog };
+  const onPage = page ? parseMusicLinks(page) : [];
   await politePause(pacing.delayMs);
   const elsewhere = (await searchAlbums(fetchFn, artist.name, options).catch(orSlowDown))
     .filter((album) => plainName(album.name) === plainName(artist.name) && !onPage.includes(album.url)).map((album) => album.url);
@@ -85,8 +92,57 @@ async function readOwnAlbums(fetchFn, artist, pacing) {
     stopped = await readEach(firstOfTitle(elsewhere, titles).slice(0, OWN_ALBUMS - own.length), pacing, read((labels) => !theirs.length || sharesPreciseGenre(theirs, labels)));
   }
   if (stopped && !own.length) throw stopped;
-  return own;
+  return { own, ofLabel: null };
 }
+
+/** True for the page of a label: most of its albums are of others, and of several. Many labels have the account of an artist, so the search does not say it. */
+function isLabelPage(owner, albums) {
+  const others = albums.map(({ artist }) => artist).filter((artist) => artist && !isNobody(artist) && !isBy(owner, { artistId: '', artist }));
+  return new Set(others.map(plainName)).size >= LABEL_NAMES && others.length * 2 > albums.length;
+}
+
+/** One album of each artist of a label, as far as the page names them, in an order whose start already goes over the whole catalog (the page has the newest first). */
+function catalogOf(label, albums, usable) {
+  const names = new Set([plainName(label.name)]);
+  const mates = albums.filter((album) => {
+    const name = plainName(album.artist);
+    if (isNobody(name) || names.has(name) || (name && !usable(album))) return false;
+    if (name) names.add(name);
+    return true;
+  });
+  const step = Math.max(1, Math.ceil(mates.length / LABEL_FIRST));
+  return Array.from({ length: step }, (_, start) => mates.filter((_album, i) => i % step === start)).flat().slice(0, MAX_CATALOG);
+}
+
+const readCatalog = async (fetchFn, label, pacing, usable) => catalogOf(label, parseCatalog(await fetchPage(fetchFn, new URL('/music', label.url).href, httpOptions(pacing))), usable);
+
+/**
+ * Reads the next `size` albums of `catalog`, and takes them out of it. Returns { mates: the albums of its artists, for the list, read: [{ labels, recs }],
+ * stopped }. The ones of the label itself and the compilations only say what it is like.
+ */
+async function readMates(fetchFn, label, catalog, pacing, size) {
+  const mates = [];
+  const read = [];
+  const taken = (album) => catalog.splice(catalog.indexOf(album), 1);
+  const stopped = await readEach(catalog.slice(0, size), pacing, async (album) => {
+    let html;
+    try {
+      html = await fetchText(fetchFn, album.url, httpOptions(pacing));
+    } catch (error) {
+      if (!(error instanceof RateLimitedError)) taken(album);
+      throw error;
+    }
+    taken(album);
+    read.push({ labels: parseTagLabels(html), recs: parseRecommendations(html) });
+    const artist = album.artist || albumArtist(html);
+    if (artist && !isNobody(artist) && plainName(artist) !== plainName(label.name)) mates.push({ ...album, artist, fans: 0, tags: parseTags(html), song: featuredSong(html, album.url) });
+  });
+  return { mates, read, stopped };
+}
+
+/** One of each in turn, the first of `a` first; when one ends, the rest of the other. */
+const alternate = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
+const homeOf = (artist) => (artist.label ? artist.id : '');
 
 /** Reads the next batch of `related`. Returns { got: the albums that got in, stopped: the error that cut it short, or null }. */
 async function readBatch(fetchFn, related, pacing, onRead = () => {}, size = BATCH_SIZE) {
@@ -177,6 +233,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
     return state;
   }
   rollShownOver(state, today);
+  if (before && before.artist && before.artist.label) wanted.label = true;
   const status = { scope: 'list', mode: 'artist', artist: wanted };
   const finish = (patch) => store.setStatus({ running: false, ...status, ...patch });
   const report = createReporter(store, status);
@@ -187,22 +244,34 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
     const allowed = mayShow(state);
     const unheard = (ids = []) => ids.map((id) => state.pool[id]).filter((album) => album && allowed(album));
     const left = before ? unheard(before.ids) : [];
-    const counts = (albums) => onePerArtist(albums, [], allowed).length;
+    const counts = (albums) => onePerArtist(albums, [], allowed, homeOf(wanted)).length;
     const related = before ? resume(state, wanted, before.search, before.ids) : createRelated(wanted);
+    const catalog = [...((before && before.search && before.search.catalog) || [])];
+    const mates = [];   // of a label: the albums of its own artists
     let stopped = null;
-    if (!canGoOn(related)) {
+    if (!canGoOn(related) && !catalog.length) {
       try {
-        const own = await readOwnAlbums(fetchFn, wanted, pacing);
-        if (own.length || !before) { related.setOwn(own); related.addSource(ownSource(wanted)); }
+        if (!wanted.label) {
+          const { own, ofLabel } = await readOwnAlbums(fetchFn, wanted, pacing);
+          if (ofLabel) { wanted.label = true; catalog.push(...catalogOf(wanted, ofLabel, allowed)); } else if (own.length || !before) { related.setOwn(own); related.addSource(ownSource(wanted)); }
+        }
+        else catalog.push(...await readCatalog(fetchFn, wanted, pacing, allowed));
       } catch (error) {
         if (!left.length) throw error;
         stopped = error;   // (what is left of the other day is a list too)
       }
     }
 
+    if (wanted.label && !stopped) {
+      const result = await readMates(fetchFn, wanted, catalog, pacing, before ? LABEL_BATCH : LABEL_FIRST);
+      mates.push(...result.mates);
+      if (before && before.search && before.search.own.length) related.follow(result.read); else related.setOwn(result.read);
+      stopped = result.stopped;
+    }
+
     const size = counts(left) >= FIRST_ENOUGH ? NEXT_DAY_READS : BATCH_SIZE;
     const got = [];
-    const counted = () => counts([...got, ...left]);
+    const counted = () => counts([...mates, ...got, ...left]);
     let done = 0;
     for (let batch = 0; !stopped && canGoOn(related); batch++) {
       if (batch >= (before ? 1 : FIRST_BATCHES) && counted() >= FIRST_ENOUGH) break;
@@ -213,8 +282,8 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
       got.push(...result.got);
       stopped = result.stopped;
     }
-    const over = !stopped && !canGoOn(related);
-    const albums = onePerArtist([...related.order(got), ...left, ...(over ? related.order(related.nearly()) : [])], [], allowed);
+    const over = !stopped && !canGoOn(related) && !catalog.length;
+    const albums = onePerArtist([...alternate(mates, related.order(got)), ...left, ...(over ? related.order(related.nearly()) : [])], [], allowed, homeOf(wanted));
     if (stopped && !albums.length) throw stopped;   // (with something to show, the list is made and goes on from there later)
 
     const list = { date: today, made: now.getTime(), artist: wanted, ids: addRelated(state, albums), ...(over ? { done: true } : {}) };
@@ -222,7 +291,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
       await finish({ error: before ? 'all_heard' : 'no_related' });
       return state;
     }
-    list.search = related.dump();
+    list.search = { ...related.dump(), ...(wanted.label ? { catalog } : {}) };
     markShown(state, list.ids);
     state.artistLists[wanted.id] = list;
     forgetOldLists(state, today);
@@ -250,22 +319,25 @@ export async function extendArtist({ fetch: fetchFn, store, id, count = 1, now =
   const added = [];
   const related = resume(state, list.artist, list.search, list.ids);
   for (const key of ['done', 'styles', 'discover', 'discoverMore', 'discoverDone', 'discoverFailed']) delete list[key];   // (a list that an older version ended)
-  const keep = () => { list.search = related.dump(); return store.save(state); };
-  const add = (albums) => {
-    const ids = addRelated(state, onePerArtist(related.order(albums), listed(state, list), mayShow(state, { ids: list.ids })));
+  const catalog = [...(list.search.catalog || [])];
+  const keep = () => { list.search = { ...related.dump(), ...(list.artist.label ? { catalog } : {}) }; return store.save(state); };
+  const add = (albums, mates = []) => {
+    const ids = addRelated(state, onePerArtist(alternate(mates, related.order(albums)), listed(state, list), mayShow(state, { ids: list.ids }), homeOf(list.artist)));
     list.ids.push(...ids);
     added.push(...ids);
     markShown(state, ids);
   };
   try {
     let stopped = null;
-    for (let batch = 0; batch < (added.length ? GROW_BATCHES : GROW_EMPTY_BATCHES) && added.length < count && !stopped && canGoOn(related); batch++) {
-      const result = await readNext(fetchFn, list.artist, related, pacing);
-      stopped = result.stopped;
-      add(result.got);
+    for (let batch = 0; batch < (added.length ? GROW_BATCHES : GROW_EMPTY_BATCHES) && added.length < count && !stopped && (canGoOn(related) || catalog.length); batch++) {
+      const ofLabel = catalog.length ? await readMates(fetchFn, list.artist, catalog, pacing, LABEL_BATCH) : { mates: [], read: [], stopped: null };
+      related.follow(ofLabel.read);
+      const result = !ofLabel.stopped && canGoOn(related) ? await readNext(fetchFn, list.artist, related, pacing) : { got: [], stopped: null };
+      stopped = ofLabel.stopped || result.stopped;
+      add(result.got, ofLabel.mates);
       await keep();
     }
-    if (!stopped && !canGoOn(related)) { add(related.nearly()); list.done = true; }
+    if (!stopped && !canGoOn(related) && !catalog.length) { add(related.nearly()); list.done = true; }
     await keep();
   } catch { /* what was found before stays in the list */ }
   return added;

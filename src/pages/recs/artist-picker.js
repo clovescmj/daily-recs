@@ -29,7 +29,7 @@ let pickers = 0;
  */
 export function createArtistPicker(root, onPick, { recent = () => [], onDetails = () => {} } = {}, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
   const listId = `artist-results-${pickers += 1}`;
-  root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist" aria-label="Search for an artist" autocomplete="off" spellcheck="false">
+  root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist or label" aria-label="Search for an artist or label" autocomplete="off" spellcheck="false">
     <div class="dr-menu-head" hidden><b>Today's artists</b></div>
     <div class="artist-results" id="${listId}" role="listbox" aria-label="Artists"></div><p class="artist-message" role="status"></p>`;
   const field = root.querySelector('.dr-field');
@@ -44,7 +44,7 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
 
   function draw() {
     box.innerHTML = results.map((artist, i) => `<div class="dr-menu-row artist-row${i === active ? ' is-active' : ''}" role="option" id="${listId}-${i}" aria-selected="${i === active}" data-index="${i}">
-      ${artist.photo ? `<img src="${esc(safeUrl(artist.photo))}" alt="">` : '<span class="artist-no-photo"></span>'}<span class="artist-text"><b>${esc(artist.name)}</b><span>${esc([artist.place, artist.genre].filter(Boolean).join(' · '))}</span></span></div>`).join('');
+      ${artist.photo ? `<img src="${esc(safeUrl(artist.photo))}" alt="">` : '<span class="artist-no-photo"></span>'}<span class="artist-text"><b>${esc(artist.name)}</b><span>${esc([artist.label && 'Label', artist.place, artist.genre].filter(Boolean).join(' · '))}</span></span></div>`).join('');
     field.setAttribute('aria-expanded', String(results.length > 0));
     if (active >= 0) field.setAttribute('aria-activedescendant', `${listId}-${active}`); else field.removeAttribute('aria-activedescendant');
   }
@@ -87,7 +87,7 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
       const found = await search(text);
       if (mine !== asked) return;
       const artists = rankArtists(text, found, head.hidden ? results : []);
-      show(artists, artists.length ? '' : 'No artists found. Try the full name.');
+      show(artists, artists.length ? '' : 'No artists or labels found. Try the full name.');
     } catch {
       if (mine !== asked) return;
       show([], "Couldn't search Bandcamp. Try again.");
