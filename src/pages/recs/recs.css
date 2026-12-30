@@ -96,8 +96,8 @@
 .is-list > .list-bar, .is-loading > .loading > .dr-spinner, .is-loading > .loading > .loading-text { transition: opacity calc(var(--dr-dur-slow) * 2 / 3) var(--dr-ease) calc(var(--dr-dur-slow) / 3), visibility 0s calc(var(--dr-dur-slow) / 3); }
 .list-line:not(.is-loading) > .loading > .dr-spinner, .list-line:not(.is-loading) > .loading > .loading-text { opacity: 0; }
 .loading { gap: var(--dr-space-s); padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); overflow: hidden; }
-.list-bar { justify-content: space-between; gap: var(--dr-space-m); color: var(--dr-text-muted); }
-.list-sort { display: flex; align-items: center; gap: var(--dr-space-s); }
+.list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); color: var(--dr-text-muted); }
+.list-sort { display: flex; align-items: baseline; gap: var(--dr-space-s); } /* (baseline, not center: centred, the words are up to 1px off the ones of the buttons when the browser is zoomed) */
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
 .loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
