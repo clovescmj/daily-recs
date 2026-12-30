@@ -32,7 +32,6 @@ const player = {
   context: 'list',      // where playback goes on from: 'list' (the cards, in the order of the page) or 'liked' (a song was played from Liked Songs)
   list: '',             // the list the last card played from (see listOnScreen)
   busy: false,          // loading tracks
-  message: '',          // error text for the bar
   waiting: false,       // a random song of the collection, played while a list is being built (it is not part of any list)
 };
 const places = createPlaces();   // the card each list goes on from (the last one that played from it)
@@ -219,7 +218,7 @@ async function fetchTracks(album, { fresh = false } = {}) {
     onBandcamp = false;
     response = await fetch(embeddedPlayerUrl(album.id), { credentials: 'include' });
   }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   const html = await response.text();
   const tracks = (onBandcamp ? parseTracks : parseEmbeddedTracks)(html);
   const cover = html.match(/<meta property="og:image" content="([^"]+)"/);
@@ -241,7 +240,7 @@ function playTrack(index) {
   player.current.index = index;
   songCounted = false;
   player.busy = false;
-  player.message = '';
+  forgetFailure();
   recoveredAt = null;
   if (!player.waiting && !String(player.current.id).startsWith('w:')) {
     history.push({ id: player.current.id, index, title: tracks[index].title });
@@ -257,14 +256,39 @@ function playTrack(index) {
   maintainRadio();
 }
 
+// ── A song that does not load ───────────────────────────────────────────────────────────────────────────────────
+
+const RETRY_WAITS_MS = [20_000, 60_000, 120_000];
+let failed = null;   // what did not load: { id, again: asks for it once more, timer }
+
+/** Bandcamp asked to slow down, is down, or the connection dropped: worth another try. Not a page that is gone, or an album with nothing to play. */
+const isTemporary = (error) => error instanceof TypeError || error.status === 429 || error.status >= 500;
+
+function forgetFailure() {
+  if (failed) clearTimeout(failed.timer);
+  failed = null;
+}
+
+/** Says that `id` did not load. When it may still work it is asked for again by itself (the bar keeps loading), up to RETRY_WAITS_MS; the play button asks at once. */
+function noteFailure(id, error, tries, again) {
+  forgetFailure();
+  const wait = isTemporary(error) ? RETRY_WAITS_MS[tries] : undefined;
+  audio.pause();   // (the bar is already about the new song)
+  failed = { id, again, timer: wait === undefined ? 0 : setTimeout(again, wait) };
+  player.busy = wait !== undefined;
+  if (wait === undefined) toast(isTemporary(error) ? "Couldn't play this song. Press play to try again." : "Couldn't play this song. Press next to go on.");
+  else if (!tries) toast('Bandcamp is busy. Trying again in a moment.');
+  emit(true);
+}
+
 let playRequest = 0;   // the last album asked for: a slower one asked for before must not take its place
 
 /**
  * Plays the song of a card: the one the artist highlights (or the first). `startIndex` plays that song instead (a song of Liked Songs, or
  * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
  */
-export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen()) {   // (`list` is read now: the user may switch lists while the page of the album loads)
-  if (startIndex === null && player.current.id === id && audio.src) {
+export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen(), tries = 0) {   // (`list` is read now: the user may switch lists while the page of the album loads)
+  if (startIndex === null && player.current.id === id && audio.src && !failed) {
     if (audio.paused && context === 'list') goOnIn(list);   // (an album can be on two lists: the one where play was pressed goes on)
     togglePlay();
     return;
@@ -275,9 +299,9 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
   player.waiting = false;
+  forgetFailure();
   setAlbum(album);
   player.busy = true;
-  player.message = '';
   emit(true);
   try {
     const tracks = await fetchTracks(album);
@@ -296,9 +320,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     playTrack(first);
   } catch (error) {
     if (request !== playRequest) return;
-    player.busy = false;
-    player.message = `Couldn't play (${error.message}). Open it on Bandcamp.`;
-    emit(true);
+    noteFailure(id, error, tries, () => playAlbum(id, startIndex, context, list, tries + 1));
   }
 }
 
@@ -352,7 +374,7 @@ async function playWaitingSong() {
   if (!sources.length) return;
   player.waiting = true;
   player.busy = true;
-  player.message = '';
+  forgetFailure();
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const pick = sources[Math.floor(Math.random() * sources.length)];
     if (sources.length > 1 && pick.url === lastWaitingUrl) continue;
@@ -371,7 +393,7 @@ async function playWaitingSong() {
   }
   player.busy = false;
   player.waiting = false;
-  player.message = "Couldn't play a song. Try again.";
+  toast("Couldn't play a song. Try again.");
   emit(true);
 }
 
@@ -400,7 +422,7 @@ const listIds = () => sourceList().ids;
 const cursorOf = (name, ids) => cursorIn(ids, listOrder(session.state, name), places.at(name));
 const cardAfterCursor = () => {
   const { name, ids } = sourceList();
-  const id = ids.slice(cursorOf(name, ids) + 1).find((next) => next !== player.current.id);   // (not the album that plays now)
+  const id = ids.slice(cursorOf(name, ids) + 1).find((next) => next !== player.current.id && !(failed && next === failed.id));   // (not the album that plays now, nor one that did not load)
   return id ? { id, index: null, context: 'list', list: name } : null;
 };
 
@@ -435,6 +457,7 @@ function goOnIn(name) {
 }
 
 export const togglePlay = () => {
+  if (failed) return failed.again();
   if (!player.current.id) return startFirst();
   if (audio.paused && !player.waiting && player.context === 'list' && !player.list) goOnIn(listOnScreen());   // (a song of before, with no list: it is of the one where play was pressed)
   if (!player.waiting && audio.ended && !whatIsNext()) { history.length = 0; savePlayed(); return playFrom((name, ids) => ids[0]); } // the end: play starts the list again
@@ -451,7 +474,7 @@ export function toggleList() {
   const ids = visibleCardIds();
   const id = startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name));
   if (!id) return togglePlay();
-  if (id !== player.current.id) return playAlbum(id, null, 'list', name);
+  if (id !== player.current.id || failed) return playAlbum(id, null, 'list', name);
   goOnIn(name);   // (the album is on both lists: its song goes on, now as one of this list)
   return audio.paused ? audio.play().catch(() => {}) : undefined;
 }
@@ -482,6 +505,11 @@ function skipToList() {
 
 export async function previousTrack() {
   if (player.waiting) { audio.currentTime = 0; return; }
+  if (failed && failed.id !== player.current.id) { // the one before is the last that did play
+    const last = history.pop();
+    if (last) playAlbum(last.id, last.index, player.context, sourceList().name);
+    return;
+  }
   // back along the songs that played (or to the start of this one, when it has been playing a while)
   if (audio.currentTime > 3 || history.length < 2) { audio.currentTime = 0; return; }
   history.pop();
@@ -642,7 +670,7 @@ function setMediaSession() {
 function registerMediaSessionHandlers() {
   if (!('mediaSession' in navigator)) return;
   const handlers = {
-    play: () => audio.play(), pause: () => audio.pause(), previoustrack: previousTrack, nexttrack: skipTrack,
+    play: () => (failed ? failed.again() : audio.play()), pause: () => audio.pause(), previoustrack: previousTrack, nexttrack: skipTrack,
     seekbackward: () => seekBy(-15), seekforward: () => seekBy(15),
   };
   for (const [action, handler] of Object.entries(handlers)) navigator.mediaSession.setActionHandler(action, handler);
@@ -796,15 +824,16 @@ const canGoForward = () => player.waiting || Boolean(whatIsNext()) || (!radioOff
 
 function snapshot() {
   const { current, album } = player;
-  const track = current.tracks[current.index];
+  const missing = Boolean(failed && failed.id !== current.id);   // (nothing of the album in the bar: the song that is loaded is the one before)
+  const track = missing ? null : current.tracks[current.index];
   const queue = queueItems();
   const snap = {
     has: session.hasList || isSwitching() || Boolean(player.current.id && !player.waiting), plain: player.waiting, // (the bar stays hidden while the first list is built: the loading box has the button)
     art: album ? coverUrl(album.art, SMALL_COVER) : '', url: trackUrl(album, track),
     albumTitle: album ? album.title : '', songTitle: track ? track.title : '', artist: album ? album.artist : '',
-    trackNo: track ? current.index + 1 : 0, track: track ? track.title : '', msg: player.message,
+    trackNo: track ? current.index + 1 : 0, track: track ? track.title : missing && album ? album.title : '',
     busy: player.busy || (!audio.paused && audio.readyState < 3),
-    playing: !audio.paused, cur: audio.currentTime || 0, dur: audio.duration || 0,
+    playing: !audio.paused, cur: missing ? 0 : audio.currentTime || 0, dur: missing ? 0 : audio.duration || 0,
     buf: audio.buffered.length ? audio.buffered.end(audio.buffered.length - 1) : 0,
     vol: audio.muted ? 0 : audio.volume,
     curId: current.id,
@@ -840,15 +869,14 @@ export function emit(force = false) {
 // ── Audio events and setup ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Stream URLs expire. On an error, fetch fresh ones once and resume where we were. */
-async function recoverFromAudioError() {
+async function recoverFromAudioError(position = audio.currentTime, tries = 0) {
   const { id, index } = player.current;
   if (!id || recoveredAt === `${id}:${index}`) {
-    player.message = "Couldn't play this track. Try the next one.";
-    emit(true);
+    noteFailure(id, new Error('the song does not play'), 0, () => { recoveredAt = null; return recoverFromAudioError(position); });
     return;
   }
   recoveredAt = `${id}:${index}`;
-  const position = audio.currentTime;
+  forgetFailure();
   const same = () => player.current.id === id && player.current.index === index;   // (another song may have been chosen while the page of the album loaded)
   try {
     const tracks = await fetchTracks(player.album, { fresh: true });
@@ -857,11 +885,11 @@ async function recoverFromAudioError() {
     player.current.tracks = tracks;
     audio.src = tracks[index].src;
     audio.currentTime = position;
+    player.busy = false;
     await audio.play();
-  } catch {
-    if (!same()) return;
-    player.message = "Couldn't play this track. Try the next one.";
-    emit(true);
+  } catch (error) {
+    if (!same() || error.name === 'AbortError' || error.name === 'NotAllowedError' || error.name === 'NotSupportedError') return;   // (paused meanwhile, or the audio says so itself, with another error event)
+    noteFailure(id, error, tries, () => { recoveredAt = null; return recoverFromAudioError(position, tries + 1); });
   }
 }
 
@@ -880,7 +908,7 @@ export function initPlayer() {
     noteGoodMoment();
     if (!player.busy) nextTrack();   // (the album the user just chose is still loading: it is the next one)
   }); // (a song while waiting: another one, until the list is ready)
-  audio.addEventListener('error', recoverFromAudioError);
+  audio.addEventListener('error', () => recoverFromAudioError());
   audio.addEventListener('play', markPlaying);
   audio.addEventListener('pause', markPlaying);
   for (const type of ['play', 'pause', 'timeupdate', 'loadedmetadata', 'volumechange', 'waiting', 'playing', 'canplay', 'progress']) {

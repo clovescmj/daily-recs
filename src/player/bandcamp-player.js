@@ -297,8 +297,8 @@
       paint('.wish', !!s.wished, 'Add to wishlist', 'Remove from wishlist', P.heart, P.heartOn);
       paint('.save', !!s.isSaved, 'Add to Liked Songs', 'Remove from Liked Songs', P.addCircle, P.checkCircle); // a ticked, filled circle once it is in the list
       paint('.dislike', !!s.disliked, "Don't show music like this", 'Show this album again', P.block, P.block);
-      setText(q('.trk-no'), s.trackNo && !s.msg ? `${s.trackNo}. ` : '');
-      setText(q('.trk'), s.msg || s.track || '');
+      setText(q('.trk-no'), s.trackNo ? `${s.trackNo}. ` : '');
+      setText(q('.trk'), s.track || '');
       setText(q('.pos'), mmss(s.cur)); setText(q('.dur'), mmss(s.dur));
       const busy = !!s.busy, playing = !!s.playing && !busy;
       // WebScrobbler's Bandcamp connector reads this page like Bandcamp's own player: it looks for a `.playing` element and takes the
