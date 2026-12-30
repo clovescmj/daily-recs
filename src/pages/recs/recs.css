@@ -9,16 +9,13 @@
   display: flex; justify-content: space-between; align-items: center; gap: var(--dr-space-l); flex-wrap: wrap;
   padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
-.page-heading { display: flex; align-items: center; gap: var(--dr-space-m); }
+.page-heading { display: flex; align-items: center; min-height: 41px; gap: var(--dr-space-m); } /* as tall as the play button, which comes with the list: nothing moves when it does */
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
 .page-actions { display: flex; gap: var(--dr-space-m); }
 /* Refresh list, with a line between it and the choice of list. On its left while they are at the right end of the header, so that they do not move when it comes and goes (only Tags lists have it). */
 .list-refresh { display: flex; align-items: center; gap: var(--dr-space-m); }
 @media (min-width: 760px) { .list-refresh { order: -1; flex-direction: row-reverse; } }
 @media (max-width: 520px) { .page-actions { flex-direction: column; gap: var(--dr-space-s); } .list-refresh .dr-sep { display: none; } } /* a row of its own */
-/* The buttons sit in the middle between the line under the tabs and the line that ends the header (they were 10px lower: 37px from the one and 17px from the other).
-   `top` and not a margin, so the height of the header does not change. Only while the header is on one row (the buttons wrap under the title on a narrow window). */
-@media (min-width: 760px) { .page-actions { position: relative; top: -10px; } }
 
 /* ── The lists: a toggle that works like radio buttons, in two groups: the recommendations of the day (Best matches, Surprise me) and the searches (Tags, with its genre picker) ── */
 .view-switch { display: flex; gap: var(--dr-space-s); }
@@ -36,7 +33,7 @@
 .tags-mine.is-first { margin-top: 0; border-top: 0; }   /* only the "My tags" block (heading and list) scrolls; the height shrinks a little for each typed tag: see tag-picker.js */
 .tags-typed input, .tags-list input { accent-color: var(--dr-gray-700); margin: 0; }
 .tags-add-button { display: block; width: 100%; padding: var(--dr-space-xs) var(--dr-space-m); font: inherit; font-size: var(--dr-font-s); text-align: left; color: var(--dr-link); background: none; border: 0; cursor: pointer; }
-.tags-add-button:hover { background: var(--dr-hover); text-decoration: underline; }
+.tags-add-button:hover { background: var(--dr-hover); }
 .tag-count { margin-left: auto; color: var(--dr-text-muted); }
 .tags-empty { padding: var(--dr-space-s) var(--dr-space-m); font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 .tags-foot { padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-m); border-top: 1px solid var(--dr-divider); }

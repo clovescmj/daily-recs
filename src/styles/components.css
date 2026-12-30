@@ -8,7 +8,7 @@
 .dr-button {
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--dr-space-xs); height: var(--dr-control-h); margin: 0;
   padding: 0 var(--dr-menu-pad-x) calc(var(--dr-label-lift) * 2); /* centred by the flex box, then raised by --dr-label-lift, so that the ink of the label (not its line box) is centred */
-  font: var(--dr-weight-regular) var(--dr-font-s)/var(--dr-line-label) var(--dr-font-family); color: var(--dr-text); white-space: nowrap; cursor: pointer;
+  font: var(--dr-weight-regular) var(--dr-font-s)/var(--dr-line-label) var(--dr-font-family); color: var(--dr-text); white-space: nowrap; text-decoration: none; cursor: pointer;
   background: var(--dr-surface); border: 1px solid var(--dr-border); border-radius: var(--dr-radius);
 }
 .dr-button:hover:not(:disabled) { background: var(--dr-button-plain-hover); }
@@ -215,7 +215,7 @@
 /* the actions: heart and + on the left, "don't show" on the right */
 .dr-card-actions { margin-top: auto; padding-top: var(--dr-space-s); font-size: var(--dr-font-base); color: var(--dr-text-faint); display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-icon-gap); }
 .dr-card-actions a { color: var(--dr-accent); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-.dr-card-actions a:hover { text-decoration: underline; }
+.dr-card-actions a:hover { text-decoration: none; }
 .dr-card-actions .dr-act--dislike { margin-left: auto; } /* the "don't show" icon sits at the right edge of the card */
 
 /* No grey flash or box on the icons of a card when they are clicked (the keyboard focus ring stays) */

@@ -9,6 +9,7 @@ a small adjustment raises the patch number.
 - Tags lists stay closer to the genre: albums that only carry the tag among many of other genres are left out, and come in, at the end, only while the list has fewer than 20. The ones most tied to the genre come first. Lists already made change with "Refresh list".
 - The list buttons are in two groups, the recommendations of the day and Tags, and the title says which list is on the page, with no description under it. The descriptions of the lists (on the opening screen and when you point at a button) and of the extension were rewritten.
 - The play buttons of the cards, of the list and of the player change when you point at them.
+- The buttons at the top of a list are centred in the bar, and no button is underlined.
 - The albums that already played (ten seconds or more, or a shorter song to its end) have a softer cover with "Played" in its top left corner, in every list and also after a reload. The cover comes back when you point at it.
 - A song skipped before two seconds now keeps out the artist too, not only the album: it is the clearest "no" of all, and it counted for less than listening. Albums skipped before this version keep out only themselves.
 - Fixed: owning, playing or hiding an album of a label kept out everything else on the label's page. Now it keeps out the artist of that album only. Albums played or hidden before this version still keep out the whole page.

@@ -37,7 +37,7 @@
   const rowText = (title, sub, url) => {
     const lines = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
     const link = typeof url === 'string' && url.startsWith('https://')
-      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="dr-row-link" data-open title="View album">${lines}</a>` : `<span class="dr-row-link">${lines}</span>`;
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="dr-row-link" data-open title="Album on Bandcamp">${lines}</a>` : `<span class="dr-row-link">${lines}</span>`;
     return `<span class="dr-row-text">${link}</span>`;
   };
   const pct = (x) => `${Math.max(0, Math.min(1, x || 0)) * 100}%`;

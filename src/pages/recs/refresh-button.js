@@ -2,7 +2,7 @@
 // stays off until the page is loaded again.
 import { session } from './session.js';
 
-const TITLE = "Search again, for albums you haven't played";
+const TITLE = "Search again for albums you haven't played";
 const USED_TITLE = 'Reload the page to refresh again';
 
 /** The button for the end of the list (the one of the header is in recs.html). */

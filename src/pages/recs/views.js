@@ -8,8 +8,8 @@ import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
 export const VIEW_HELP = {
   tags: 'Albums in the genres you choose.',
-  best: 'Picked every day from what fans of your albums also own.',
-  surprise: 'A step away from what you own, still in your genres.',
+  best: 'Albums that fans of your collection also own. New every day.',
+  surprise: 'Less obvious albums, still in your genres. New every day.',
 };
 const TODAYS_TITLE = "Today's recommendations for you";
 

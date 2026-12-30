@@ -38,7 +38,7 @@ export function cardHtml(album, { wished = false, saved = false, disliked }) {
   return `<article class="dr-card${disliked ? ' is-disliked' : ''}" data-id="${album.id}" data-title="${title}" data-album="${albumTitle}">
     <div class="dr-card-cover">
       <a href="${url}" target="_blank" rel="noopener" data-open><img src="${album.art ? esc(safeUrl(coverUrl(album.art, CARD_COVER))) : NO_COVER}" alt="Cover of ${albumTitle} by ${esc(album.artist)}" loading="lazy"></a>
-      <button type="button" class="dr-card-play" data-play title="Play here" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
+      <button type="button" class="dr-card-play" data-play title="Play" aria-label="Play ${title} by ${esc(album.artist)}">▶</button>
       <span class="dr-card-played">Played</span>
       <span class="dr-card-hidden" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
     </div>
