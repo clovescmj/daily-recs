@@ -485,16 +485,26 @@ async function waitForAlbums(name, ids) {
 
 // ── The line under the list: albums on their way (and how many came so far), how many were added, or that there are no more today ──
 
-const MORE_ADDED_MS = 4000;   // "N more albums added" goes away by itself after this long
-const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0 };
+const MORE_ADDED_MS = 4000;   // "N more albums added" goes away by itself after being on screen for this long
+const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0, watcher: null };
 
 const radioListKey = listOnScreen;
 const plural = (n) => `${n} more album${n === 1 ? '' : 's'}`;
+
+/** Calls `then` once the line has been on screen for a while. It is at the end of a long list: until the user gets there, it waits. */
+function onceSeen(line, then) {
+  more.watcher = new IntersectionObserver((entries) => {
+    clearTimeout(more.timer);
+    if (entries[entries.length - 1].isIntersecting) more.timer = setTimeout(then, MORE_ADDED_MS);
+  });
+  more.watcher.observe(line);
+}
 
 /** kind: 'off', 'finding' (with how many came so far), 'added' (n albums, then off), 'slow' (Bandcamp asked to slow down) or 'end' (nothing more fits today). */
 function setMoreStatus(kind, n = 0) {
   const line = document.getElementById('more-status');
   clearTimeout(more.timer);
+  if (more.watcher) { more.watcher.disconnect(); more.watcher = null; }
   more.kind = kind;
   more.found = kind === 'finding' ? n : -1;
   const grid = document.getElementById('album-grid');
@@ -505,7 +515,7 @@ function setMoreStatus(kind, n = 0) {
   if (kind === 'finding') line.innerHTML = `${SPINNER}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
-    more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
+    onceSeen(line, () => setMoreStatus(listEnded(more.key) ? 'end' : 'off'));
   } else if (kind === 'slow') line.innerHTML = '<span>Bandcamp asked us to slow down</span><span class="more-status-sub">More albums will come by themselves in a few minutes.</span>';
   else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more music related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
   else if (kind === 'end' && session.view === 'tags') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more ${esc(session.tagKeys.map((key) => tagName(session.state, key)).join(' + '))} albums for now.</span>`;
@@ -514,7 +524,7 @@ function setMoreStatus(kind, n = 0) {
 
 /** Called on every render: while a batch is being found, its albums arrive round by round; the line counts them. */
 function syncMoreStatus() {
-  if (more.kind === 'off' || more.kind === 'added') return;
+  if (more.kind === 'off') return;
   if (more.key !== radioListKey()) { setMoreStatus('off'); return; }   // another list is on screen
   if (more.kind !== 'finding') return;
   const found = Math.max(0, visibleCardIds().length - more.base);
@@ -552,7 +562,10 @@ async function loadMoreAlbums(name) {
   } finally {
     radioBusy = false;
   }
-  if (shown && more.key === name) setMoreStatus(!onPage() ? 'off' : ids.length ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', ids.length);
+  if (shown && more.key === name) {
+    const came = ids.length || Math.max(0, more.found);   // (the answer may get lost after albums came: they are on the page)
+    setMoreStatus(!onPage() ? 'off' : came ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', came);
+  }
   if (!onPage() || sourceList().name !== name) maintainRadio();   // the list on the page, or the one that plays, had to wait for this one
   return ids;
 }
