@@ -29,9 +29,13 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .play-all .play-all-pause, .play-all.is-playing .play-all-play { display: none; }
 .play-all.is-playing .play-all-pause { display: block; }
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
-.title-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--dr-space-2xs) var(--dr-space-m); }
 .page-subtitle { margin: 0; font-size: var(--dr-font-m); line-height: var(--dr-line-m); color: var(--dr-text-muted); }
-.page-actions { display: flex; }
+.page-actions { display: flex; gap: var(--dr-space-m); }
+/* Refresh list, with a line between it and the choice of list. On its left while they are at the right end of the header, so that they do not move when it comes and goes (only Tags lists have it). */
+.list-refresh { display: flex; align-items: center; gap: var(--dr-space-m); }
+.list-refresh::before { content: ''; width: 1px; height: 20px; background: var(--dr-border); }
+@media (min-width: 760px) { .list-refresh { order: -1; flex-direction: row-reverse; } }
+@media (max-width: 520px) { .page-actions { flex-direction: column; gap: var(--dr-space-s); } .list-refresh::before { display: none; } } /* a row of its own */
 /* The buttons sit in the middle between the line under the tabs and the line that ends the header (they were 10px lower: 37px from the one and 17px from the other).
    `top` and not a margin, so the height of the header does not change. Only while the header is on one row (the buttons wrap under the title on a narrow window). */
 @media (min-width: 760px) { .page-actions { position: relative; top: -10px; } }

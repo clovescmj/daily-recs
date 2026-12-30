@@ -14,10 +14,7 @@
     <div class="page-heading">
       <button type="button" id="play-all" class="play-all" aria-label="Play" title="Play" hidden><svg class="play-all-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="play-all-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg></button>
       <div>
-        <div class="title-row">
-          <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
-          <button type="button" id="refresh-list" class="dr-select" data-refresh-list title="Search again, for albums you haven't played" hidden>Refresh list</button>
-        </div>
+        <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
         <p class="page-subtitle" id="page-subtitle"></p>
       </div>
     </div>
@@ -34,6 +31,7 @@
           </div>
         </div>
       </div>
+      <div id="refresh-list" class="list-refresh" hidden><button type="button" class="dr-select" data-refresh-list title="Search again, for albums you haven't played">Refresh list</button></div>
     </div>
   </header>
   <section id="landing" class="landing" hidden>
