@@ -43,6 +43,7 @@
 .tags-foot { padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-m); border-top: 1px solid var(--dr-divider); }
 .tags-note { margin: var(--dr-space-s) 0 0; font-size: var(--dr-font-s); line-height: var(--dr-line-tight); color: var(--dr-text-muted); text-align: center; } /* caption: Bandcamp's small text size */
 .tags-foot .dr-button { width: 100%; }
+.artist-results { max-height: 338px; overflow-y: auto; } /* six rows and a half: the cut one says that there are more */
 .artist-results:not(:empty) { padding-bottom: var(--dr-space-xs); }
 .artist-row.is-active { background: var(--dr-hover); }
 .artist-row img, .artist-no-photo { flex: none; width: 40px; height: 40px; object-fit: cover; background: var(--dr-gray-200); }

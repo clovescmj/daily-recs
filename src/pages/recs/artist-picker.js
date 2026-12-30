@@ -5,7 +5,8 @@ import { esc, safeUrl } from './dom.js';
 
 const MIN_LETTERS = 2;
 const TYPING_PAUSE_MS = 250;
-const MAX_RESULTS = 6;
+const MAX_RESULTS = 20;   // (Bandcamp gives up to 50, but the last ones only look like the text)
+const MAX_RECENT = 6;
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
 
@@ -43,9 +44,21 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
   let settled = true;   // false while what is shown may not be for the text in the field
 
   function draw() {
-    box.innerHTML = results.map((artist, i) => `<div class="dr-menu-row artist-row${i === active ? ' is-active' : ''}" role="option" id="${listId}-${i}" aria-selected="${i === active}" data-index="${i}">
-      ${artist.photo ? `<img src="${esc(safeUrl(artist.photo))}" alt="">` : '<span class="artist-no-photo"></span>'}<span class="artist-text"><b>${esc(artist.name)}</b><span>${esc([artist.label && 'Label', artist.place, artist.genre].filter(Boolean).join(' · '))}</span></span></div>`).join('');
+    box.innerHTML = results.map((artist, i) => `<div class="dr-menu-row artist-row" role="option" id="${listId}-${i}" aria-selected="false" data-index="${i}">
+      ${artist.photo ? `<img src="${esc(safeUrl(artist.photo))}" alt="" loading="lazy">` : '<span class="artist-no-photo"></span>'}<span class="artist-text"><b>${esc(artist.name)}</b><span>${esc([artist.label && 'Label', artist.place, artist.genre].filter(Boolean).join(' · '))}</span></span></div>`).join('');
+    box.scrollTop = 0;
     field.setAttribute('aria-expanded', String(results.length > 0));
+    mark();
+  }
+
+  /** Shows which row the arrows are on, and scrolls the list (never the page) to it. */
+  function mark() {
+    [...box.children].forEach((row, i) => { row.classList.toggle('is-active', i === active); row.setAttribute('aria-selected', String(i === active)); });
+    const row = box.children[active];
+    if (row) {
+      const [list, at] = [box.getBoundingClientRect(), row.getBoundingClientRect()];
+      if (at.top < list.top) box.scrollTop -= list.top - at.top; else if (at.bottom > list.bottom) box.scrollTop += at.bottom - list.bottom;
+    }
     if (active >= 0) field.setAttribute('aria-activedescendant', `${listId}-${active}`); else field.removeAttribute('aria-activedescendant');
   }
 
@@ -61,7 +74,7 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
 
   /** Nothing is typed: the artists of today, if any. */
   function showRecent() {
-    show(recent().slice(0, MAX_RESULTS).map((artist) => details.get(artist.id) || artist));
+    show(recent().slice(0, MAX_RECENT).map((artist) => details.get(artist.id) || artist));
     head.hidden = !results.length;
   }
 
@@ -123,7 +136,7 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
       event.preventDefault();
       if (!results.length) return;
       active = event.key === 'ArrowDown' ? (active + 1) % results.length : (active <= 0 ? results.length : active) - 1;
-      draw();
+      mark();
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (active >= 0) pick(results[active]);

@@ -35,7 +35,7 @@ test('the same name comes first, and what still matches stays', () => {
   const found = [named('1', 'Supernova'), named('2', 'Someone Else'), named('3', 'Nova Twins'), named('4', 'Nóva')];
   const previous = [named('5', 'Novak'), named('6', 'Noir'), named('3', 'Nova Twins')];
   assert.deepEqual(rankArtists('nova', found, previous).map(({ id }) => id), ['4', '3', '5', '1', '2']);
-  assert.equal(rankArtists('a', Array.from({ length: 9 }, (_, n) => named(String(n), 'a'))).length, 6);
+  assert.equal(rankArtists('a', Array.from({ length: 50 }, (_, n) => named(String(n), 'a'))).length, 20);
 });
 
 test('messages carry a clean artist, and a list of an artist without one is refused', () => {

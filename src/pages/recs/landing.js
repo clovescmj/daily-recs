@@ -38,7 +38,7 @@ function setOptionHtml(option) {
 }
 
 const ROOM_BELOW_MENU_PX = 40;
-const ARTIST_MENU_PX = 360;   // the field and six artists
+const ARTIST_MENU_PX = 390;   // the field and the rows of artists that show without scrolling (.artist-results)
 
 /** Reserves just the height the menus need: the one of the genres is shown out of sight for a moment to measure it. */
 function reserveMenuRoom() {
