@@ -667,7 +667,7 @@ export function paintPlayAll() {
   const playing = !button.disabled && !audio.paused && isHeaderOfSong();
   button.classList.toggle('is-playing', playing);
   const label = playing ? 'Pause' : 'Play this list';
-  button.title = label;
+  button.title = button.disabled ? 'Making this list…' : label;
   button.setAttribute('aria-label', label);
 }
 
