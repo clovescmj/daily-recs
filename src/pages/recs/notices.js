@@ -13,6 +13,6 @@ export async function showNewsIfNew() {
     const action = newsAction({ title: news.title, seen: stored[NEWS_SEEN_KEY], hasLibrary: Boolean(stored[STATE_KEY] && stored[STATE_KEY].owned) });
     if (action === 'none') await chrome.storage.local.remove(WHATS_NEW_KEY);   // already seen: the dot on the icon has nothing to point to
     if (action === 'mark') await chrome.storage.local.set({ [NEWS_SEEN_KEY]: news.title });
-    if (action === 'show') postToHost({ dr: 'notice', kind: 'news', key: news.title, title: news.title, items: news.items });
+    if (action === 'show') postToHost({ dr: 'notice', kind: 'news', key: news.title, title: news.title, items: news.items, feature: news.feature });
   } catch { /* the notice is a courtesy: the page works without it */ }
 }

@@ -16,7 +16,17 @@ describe('latestNews', () => {
     assert.deepEqual(latestNews(page), {
       title: '1.5 · Songs, not albums',
       items: ['A card is one song, with its "artist" & album.', 'The next song is the next card.'],
+      feature: null,
     });
+  });
+
+  test('the box of the new capability, without its tag', () => {
+    const boxed = page.replace('<ul>', '<div class="dr-box dr-feature"><p class="dr-feature-title"><span class="dr-new-tag">New</span>Song &amp; queue</p><p class="dr-feature-text">Play it.</p></div>\n<ul>');
+    const news = latestNews(boxed);
+    assert.deepEqual(news.feature, { name: 'Song & queue', text: 'Play it.' });
+    assert.equal(news.title, '1.5 · Songs, not albums');
+    assert.equal(news.items.length, 2);
+    assert.equal(latestNews(page + '<div class="dr-box dr-feature"></div>').feature, null, 'a box of another block is not taken');
   });
 
   test('null when there is no block', () => {

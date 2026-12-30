@@ -135,11 +135,12 @@ window.DRNotice = (() => {
 
   /**
    * A modal window over the page (what's new after an update): the title (with a caption and a subtitle), a list and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
+   * `feature` ({ name, text }) is the new capability of a version: a box with the tag "New", before the list.
    * `actions` is a list of rows with a button: { id, title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
-   * DRNotice.modal({ id, title, caption, subtitle, lead, items, actions, rate: { text, label, url, onClick }, onClose })
+   * DRNotice.modal({ id, title, caption, subtitle, lead, feature, items, actions, rate: { text, label, url, onClick }, onClose })
    * Returns say(id, text), which writes how the action of a row went, under its text.
    */
-  function modal({ id, title, caption = '', subtitle = '', lead = '', items = [], actions = [], rate = null, onClose = () => {} }) {
+  function modal({ id, title, caption = '', subtitle = '', lead = '', feature = null, items = [], actions = [], rate = null, onClose = () => {} }) {
     document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
     const veil = document.createElement('div');
     veil.className = 'dr-modal';
@@ -203,6 +204,21 @@ window.DRNotice = (() => {
       intro.className = 'dr-window-lead';
       intro.textContent = lead;
       dialog.appendChild(intro);
+    }
+    if (feature) {
+      const box = document.createElement('div');
+      box.className = 'dr-box dr-feature';
+      const name = document.createElement('p');
+      name.className = 'dr-feature-title';
+      const tag = document.createElement('span');
+      tag.className = 'dr-new-tag';
+      tag.textContent = 'New';
+      name.append(tag, feature.name);
+      const text = document.createElement('p');
+      text.className = 'dr-feature-text';
+      text.textContent = feature.text;
+      box.append(name, text);
+      dialog.appendChild(box);
     }
     const list = document.createElement('ul');
     list.className = 'dr-window-list';
