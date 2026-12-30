@@ -1,7 +1,7 @@
 // The search for an artist: what is asked, what is kept of the answer, and in what order it shows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanArtist, parseMusicLinks, searchArtists } from '../src/lib/bandcamp.js';
+import { addressName, cleanArtist, findArtistAt, parseMusicLinks, searchArtists } from '../src/lib/bandcamp.js';
 import { artistsOfToday } from '../src/lib/state.js';
 import { MSG, parseMessage } from '../src/lib/messages.js';
 import { listName, listTitle } from '../src/lib/list-places.js';
@@ -36,6 +36,20 @@ test('the same name comes first, and what still matches stays', () => {
   const previous = [named('5', 'Novak'), named('6', 'Noir'), named('3', 'Nova Twins')];
   assert.deepEqual(rankArtists('nova', found, previous).map(({ id }) => id), ['4', '3', '5', '1', '2']);
   assert.equal(rankArtists('a', Array.from({ length: 50 }, (_, n) => named(String(n), 'a'))).length, 20);
+});
+
+test('a page the search leaves out is found by the name in its address', async () => {
+  assert.equal(addressName('Nova Label'), 'novalabel');
+  assert.deepEqual(['a', '-ab', 'nóva', 'nova.evil', 'nova/x', 'nova?x'].map(addressName), ['', '', '', '', '', '']);
+  const page = `<meta property="og:image" content="https://f4.bcbits.com/img/1_23.jpg"><div data-band="{&quot;id&quot;:71,&quot;name&quot;:&quot;Nova &amp; Co&quot;}"></div><span class="location secondaryText">Porto, Portugal</span>`;
+  let asked;
+  const found = await findArtistAt(async (url, { credentials }) => { asked = [url, credentials]; return { ok: true, text: async () => page }; }, 'novalabel');
+  assert.deepEqual(asked, ['https://novalabel.bandcamp.com/music', 'omit']);
+  assert.deepEqual(found, { id: '71', name: 'Nova & Co', url: 'https://novalabel.bandcamp.com/', photo: 'https://f4.bcbits.com/img/1_23.jpg', place: 'Porto, Portugal' });
+  assert.equal(await findArtistAt(async () => ({ ok: false, status: 404 }), 'nobody'), null);
+  assert.equal(await findArtistAt(async () => ({ ok: true, text: async () => '<html></html>' }), 'nobody'), null);
+  const others = [named('1', 'Supernovalabel'), named('2', 'Novalabel Two'), named('3', 'Someone')];
+  assert.deepEqual(rankArtists('novalabel', [...others, found]).map(({ id }) => id), ['2', '71', '1', '3']);
 });
 
 test('messages carry a clean artist, and a list of an artist without one is refused', () => {

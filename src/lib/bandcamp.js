@@ -293,6 +293,25 @@ export async function searchArtists(fetchFn, text, options) {
     .filter(Boolean);
 }
 
+/** What a typed text would be in an address (the "nova" of nova.bandcamp.com), or '' when it cannot be one. */
+export const addressName = (text) => { const name = text.toLowerCase().replace(/\s+/g, ''); return /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name) ? name : ''; };
+
+/** Whether an artist's page is at that name. */
+export const isAtAddress = ({ url }, name) => Boolean(name) && String(url).toLowerCase().startsWith(`https://${name}.bandcamp.com`);
+
+/** The artist or label whose page is at `name`.bandcamp.com, like those of the search (see cleanArtist), or null. Bandcamp's search leaves some out. */
+export async function findArtistAt(fetchFn, name, options) {
+  try {
+    const html = await (await request(fetchFn, `https://${name}.bandcamp.com/music`, { credentials: 'omit' }, options)).text();
+    const band = JSON.parse(decodeHtmlEntities(html.match(/data-band="([^"]*)"/)[1]));
+    const [, photo] = html.match(/<meta\s+property="og:image"\s+content="([^"]*)"/) || [];
+    const [, place = ''] = html.match(/class="location[^"]*">([^<]*)</) || [];
+    return cleanArtist({ id: band.id, name: band.name, url: `https://${name}.bandcamp.com`, photo, place: decodeHtmlEntities(place).trim() });
+  } catch {
+    return null;   // no such page, or it is not one of an artist
+  }
+}
+
 /** The addresses of the albums that the search finds for an artist's name, wherever they are: { name (of the band), url }. */
 export async function searchAlbums(fetchFn, text, options) {
   const results = await searchSuggestions(fetchFn, text, 'a', options);

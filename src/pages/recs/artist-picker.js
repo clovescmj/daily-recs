@@ -1,23 +1,27 @@
 // The artist picker: a field that asks Bandcamp's search as the user types, and the artists it finds. Used in the pop-up of the "Artist" button, on
 // the opening screen and on the list.
-import { searchArtists } from '../../lib/bandcamp.js';
+import { addressName, findArtistAt, isAtAddress, searchArtists } from '../../lib/bandcamp.js';
 import { esc, safeUrl } from './dom.js';
 
 const MIN_LETTERS = 2;
 const TYPING_PAUSE_MS = 250;
+const ADDRESS_PAUSE_MS = 600;   // more, before a page is asked for: a half-typed name is not one
 const MAX_RESULTS = 20;   // (Bandcamp gives up to 50, but the last ones only look like the text)
 const MAX_RECENT = 6;
+
+const NOTHING_FOUND = 'No artists or labels found. Try the full name.';
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
 
 /**
  * The artists to show for `text`: those just `found`, and those of the `previous` search whose name still has the text (Bandcamp misses some
- * half-typed names). The same name comes first, then the names that start with the text, then those that have it.
+ * half-typed names). The same name comes first, then the names that start with the text, the one with the text as its address, and those that have it.
  */
 export function rankArtists(text, found, previous = []) {
   const wanted = plain(text);
-  const place = ({ name }) => { const at = plain(name).indexOf(wanted); return plain(name) === wanted ? 0 : at === 0 ? 1 : at > 0 ? 2 : 3; };
-  const all = new Map([...found, ...previous.filter((artist) => place(artist) < 3)].map((artist) => [artist.id, artist]));
+  const address = addressName(text);
+  const place = (artist) => { const at = plain(artist.name).indexOf(wanted); return plain(artist.name) === wanted ? 0 : at === 0 ? 1 : isAtAddress(artist, address) ? 2 : at > 0 ? 3 : 4; };
+  const all = new Map([...found, ...previous.filter((artist) => place(artist) < 4)].map((artist) => [artist.id, artist]));
   return [...all.values()].sort((a, b) => place(a) - place(b)).slice(0, MAX_RESULTS);
 }
 
@@ -28,7 +32,7 @@ let pickers = 0;
  * those whose list of today is a click away. One of them
  * with no details (a list made by an older version) is looked up once, and `onDetails(artist)` runs with what was found. Returns { focus, clear }.
  */
-export function createArtistPicker(root, onPick, { recent = () => [], onDetails = () => {} } = {}, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
+export function createArtistPicker(root, onPick, { recent = () => [], onDetails = () => {} } = {}, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 }), lookUp = (name) => findArtistAt((...args) => fetch(...args), name, { retries: 0 })) {
   const listId = `artist-results-${pickers += 1}`;
   root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist or label" aria-label="Search for an artist or label" autocomplete="off" spellcheck="false">
     <div class="dr-menu-head" hidden><b>Today's artists</b></div>
@@ -100,7 +104,15 @@ export function createArtistPicker(root, onPick, { recent = () => [], onDetails 
       const found = await search(text);
       if (mine !== asked) return;
       const artists = rankArtists(text, found, head.hidden ? results : []);
-      show(artists, artists.length ? '' : 'No artists or labels found. Try the full name.');
+      if (artists.length) show(artists);
+      const name = addressName(text);
+      if (name && !artists.some((artist) => isAtAddress(artist, name))) {   // the search leaves some pages out: the text may be the name in the address of one
+        if (artists.length) { settled = true; await new Promise((resolve) => { setTimeout(resolve, ADDRESS_PAUSE_MS); }); }
+        const there = mine === asked && active < 0 ? await lookUp(name) : null;
+        if (mine !== asked || active >= 0) return;   // (typed on, or the arrows are on a row: nothing moves)
+        if (there) artists.splice(0, artists.length, ...rankArtists(text, [...artists, there]));
+        if (there || !artists.length) show(artists, artists.length ? '' : NOTHING_FOUND);
+      } else if (!artists.length) show([], NOTHING_FOUND);
     } catch {
       if (mine !== asked) return;
       show([], "Couldn't search Bandcamp. Try again.");
