@@ -8,7 +8,8 @@ import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
 import { addLiked } from '../lib/liked.js';
 import { dequeueWishlistOp, emptyState, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
-import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
+import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY, PLACES_KEY } from '../lib/storage-keys.js';
+import { openedTags } from '../lib/list-places.js';
 import { tagFit } from '../lib/taste-profile.js';
 import { syncState } from '../lib/taste-sync.js';
 import { loadStatus, store } from './storage.js';
@@ -78,7 +79,7 @@ export async function retryAfterRateLimit() {
   const status = await loadStatus();
   if (!status || status.error !== 'rate_limited') return;
   const mode = ['surprise', 'tags'].includes(status.mode) ? status.mode : 'best';
-  await runRefresh({ mode, tags: status.tags || [] });
+  await runRefresh({ mode, tags: status.tags || [], force: mode === 'tags' && status.force === true });
 }
 
 const inFlight = new Map();
@@ -90,7 +91,7 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
   const job = enqueue(async () => {
     if (await isCoolingDown()) return;
     await syncNow();
-    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force });
+    if (mode === 'tags') await refreshTags({ fetch: (...args) => fetch(...args), store, tags, labels, force, opened: openedTags((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY]) });
     else await refresh({ fetch: (...args) => fetch(...args), store, force, mode });
     await planRetry();
   }).finally(() => inFlight.delete(key));

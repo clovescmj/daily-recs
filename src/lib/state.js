@@ -42,7 +42,7 @@ export const emptyState = () => ({
   sourceLikes: {},       // hashed source url -> likes that came from it
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
-  tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres (discover: albums of Bandcamp's discover page, added when the user's own were few)
+  tagLists: {},          // "metal+noise" -> { date, made (ms; missing in older ones), ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres, kept on any day until refreshed (discover: albums of Bandcamp's discover page, added when the user's own were few)
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
   wishQueue: [],         // wishlist operations waiting for the profile tab: [{ op, id, bandId }]
@@ -126,6 +126,14 @@ export function dequeueWishlistOp(state, id) {
 /** Stable key for a set of genre tags: "metal+noise". */
 export const tagListKey = (keys) => [...new Set(keys)].sort().join('+');
 
+/** The list of a view that can be shown on `today`, or null: Best matches and Surprise me are of their day only; a Tags list is a search, and is kept. */
+export function listFor(state, view, keys = [], today = todayKey()) {
+  if (!state) return null;
+  if (view === 'tags') return (state.tagLists || {})[tagListKey(keys)] || null;
+  const list = view === 'surprise' ? state.surprise : state.today;
+  return list && list.date === today ? list : null;
+}
+
 /** Lists built today: [{ kind, key, list }]. */
 function todaysLists(state, today = todayKey()) {
   const lists = [];
@@ -142,8 +150,8 @@ function todaysLists(state, today = todayKey()) {
 export function activeList(state, picked, today = todayKey()) {
   if (!state) return null;
   if (picked && picked.date === today) {
-    const list = picked.view === 'surprise' ? state.surprise : picked.view === 'tags' ? (state.tagLists || {})[tagListKey(picked.tags || [])] : state.today;
-    if (list && list.date === today) return list;
+    const list = listFor(state, picked.view, picked.tags || [], today);
+    if (list) return list;
   }
   const [first] = todaysLists(state, today);
   return first ? first.list : null;
@@ -159,6 +167,9 @@ export function hiddenIn(state, id, list) {
 /** Album ids on any of today's lists (their cards need the candidate data kept in the pool). */
 export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => [...list.ids, ...(list.discover || [])]);
 
+/** ...and on the Tags lists of other days, which are kept. */
+export const idsOfKeptLists = (state) => Object.values(state.tagLists || {}).flatMap((list) => [...list.ids, ...(list.discover || [])]);
+
 /**
  * What was played on earlier days never comes back (nor do the artists); what was only shown, and not played, may come back.
  * What was shown today and not played may complete another list of the same day. When the day changes, yesterday's "played today" becomes "played before".
@@ -172,7 +183,6 @@ export function rollShownOver(state, today) {
   state.playedToday = [];
   state.playedArtistsToday = [];
   state.shownDate = today;
-  state.tagLists = Object.fromEntries(Object.entries(state.tagLists || {}).filter(([, list]) => list.date === today)); // old lists go
 }
 
 /** A song of this album played, or the user skipped it at once (a quick "no"): from tomorrow on the album (and its artist) is not shown again. Returns true when it was new. */

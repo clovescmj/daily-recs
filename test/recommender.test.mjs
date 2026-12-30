@@ -265,7 +265,7 @@ describe('lists built around genres the user picked', () => {
       libraryCount: 40, wishlistCount: 0, candidateCount: 600, recsPerPage: 5,
       sourceTags: (n) => (n % 13 === 0 ? ['metal'] : ['pop']), candidateTags: (i) => (i % 2 === 0 ? ['metal'] : ['pop']),
     });
-    const steppedFrom = (state) => new Set(Object.values(state.pool).flatMap((c) => Object.keys(c.srcs || {})).filter((url) => /\/\/cand/.test(url)));
+    const steppedFrom = (state) => new Set(Object.values(state.pool).filter((c) => !c.kept).flatMap((c) => Object.keys(c.srcs || {})).filter((url) => /\/\/cand/.test(url)));
     const first = await runTags({ now: new Date(2026, 0, 1, 12) });
     const used = steppedFrom(first);
     assert.ok(used.size > 1);
@@ -273,7 +273,7 @@ describe('lists built around genres the user picked', () => {
     first.scoped[hidden.id] = { keys: ['metal'], artistId: hidden.artistId, near: [] };
     first.sampled = {};                       // (so that every album could be read again)
     await store.save(first);
-    const second = steppedFrom(await runTags({ now: new Date(2026, 0, 2, 12) }));
+    const second = steppedFrom(await runTags({ now: new Date(2026, 0, 2, 12), force: true }));
     assert.ok(second.size > 0);
     assert.ok(!second.has(hidden.url));
   });
@@ -287,7 +287,7 @@ describe('lists built around genres the user picked', () => {
     await store.save(known);
     const readBy = async (day) => {
       fake.calls.length = 0;
-      await runTags({ now: new Date(2026, 0, day, 12) });
+      await runTags({ now: new Date(2026, 0, day, 12), force: true });
       return new Set(fake.calls.map((c) => c.url).filter((url) => /\/\/src\d+/.test(url)));
     };
     const first = await readBy(1);
@@ -561,11 +561,11 @@ describe('lists built around genres the user picked', () => {
         assert.ok(!ids.includes(String(target.id)));
       });
 
-      test('a list from another day or without a discovery section gives nothing', async () => {
+      test('a list that was not made gives nothing; one of another day still grows', async () => {
         const ctx = await setupTags({ ...fewMetal, discover: () => many });
         assert.deepEqual(await more(ctx), [], 'no list yet');
         await ctx.runTags();
-        assert.deepEqual(await moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: new Date(2026, 9, 9, 12) }), []);
+        assert.ok((await moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: new Date(2026, 9, 9, 12) })).length > 0);
       });
     });
 
@@ -588,7 +588,7 @@ describe('lists built around genres the user picked', () => {
     assert.deepEqual(discoverTags('metal', undefined), ['metal']);
   });
 
-  test('asking again the same day is free; the next day brings a list without what was played', async () => {
+  test('asking again is free, on any day; a refresh brings a list without what was played', async () => {
     const { fake, runTags, store } = await setupTags();
     const first = await runTags();
     const calls = fake.calls.length;
@@ -598,7 +598,7 @@ describe('lists built around genres the user picked', () => {
     const state = await store.load();
     for (const id of first.tagLists.metal.ids) markPlayed(state, id);
     await store.save(state);
-    const next = await runTags({ now: new Date(2026, 9, 8, 12) });
+    const next = await runTags({ now: new Date(2026, 9, 8, 12), force: true });
     assert.equal(next.tagLists.metal.date, '2026-10-08');
     assert.equal(next.tagLists.metal.ids.filter((id) => first.tagLists.metal.ids.includes(id)).length, 0);
   });

@@ -14,7 +14,7 @@ import { artistKey } from './artist-key.js';
 import { addTasteTags, createSourceWeigher, recordSourceRead, savedAlbumIds, tagName, tagsOfAlbum } from './taste-profile.js';
 import { genreSpellings } from './genres.js';
 import { hashSource, recordVote, rebuildVoteLists, VOTE } from './taste-sync.js';
-import { DAILY_COUNT, emptyState, idsOfTodaysLists, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
+import { DAILY_COUNT, emptyState, idsOfKeptLists, idsOfTodaysLists, listFor, migrateState, reconcileWishlist, rollShownOver, tagListKey, todayKey } from './state.js';
 import { carriesGenre, groupBy, isTurnedDown, listGate, listGenres, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, rankedCandidates, shuffle, takeTurns } from './ranking.js';
 import { scanSources } from './scanner.js';
 
@@ -88,11 +88,25 @@ function createReporter(store, base) {
 function addCandidates(state, source, recommendations, own) {
   for (const rec of recommendations) {
     if (!rec.artist) continue;
+    const kept = state.pool[rec.id];   // only there for a Tags list of another day (see keepPool): it is a candidate again, from what points at it now
+    if (kept && kept.kept) state.pool[rec.id] = { ...rec, srcs: {}, ...(kept.tags ? { tags: kept.tags } : {}), ...(kept.song !== undefined ? { song: kept.song } : {}) };
     const candidate = (state.pool[rec.id] ||= { ...rec, srcs: {} });
     candidate.srcs[source.url] = rec.fans || 1;
     if (own) delete candidate.hop;   // found one step beyond before, but an album of the user's recommends it too
     candidate.via = rec.ownedTitle || candidate.via || source.title;
   }
+}
+
+/**
+ * Empties the pool before a run: no stockpile, every run fetches a fresh batch. Liked albums stay (they keep acting as sources), and so do the
+ * albums of the lists made today. Those of the Tags lists of other days stay for their cards only, marked `kept`: they are no candidates, or a
+ * genre picked once would steer every list after it.
+ */
+function keepPool(state, today) {
+  const pool = {};
+  for (const id of new Set([...state.liked, ...state.wishlisted, ...savedAlbumIds(state), ...idsOfTodaysLists(state, today)])) if (state.pool[id]) pool[id] = state.pool[id];
+  for (const id of idsOfKeptLists(state)) if (state.pool[id] && !pool[id]) pool[id] = { ...state.pool[id], kept: true };
+  state.pool = pool;
 }
 
 /** Reads the "you may also like" section of each source into the candidate pool. Throws if Bandcamp keeps failing. */
@@ -242,10 +256,7 @@ export async function refresh({ fetch: fetchFn, store, force = false, mode = 'be
   await report({ phase: PHASE.SIGNING_IN });
   try {
     const fan = await getFan(fetchFn);
-    // No stockpile: every run fetches a fresh batch. Liked albums stay in the pool (they keep acting as sources), and so
-    // do the albums of today's other lists (their cards still need their data).
-    const keep = new Set([...state.liked, ...state.wishlisted, ...savedAlbumIds(state), ...idsOfTodaysLists(state, today)]);
-    state.pool = Object.fromEntries([...keep].filter((id) => state.pool[id]).map((id) => [id, state.pool[id]]));
+    keepPool(state, today);
     await report({ phase: PHASE.LIBRARY });
     state.owned = await loadLibrary(fetchFn, fan.profileUrl, httpOptions(pacing), state.owned, now.getTime());
     reconcileWishlist(state); // (the record of what was wishlisted from here follows the real wishlist)
@@ -317,7 +328,7 @@ const HOP_BATCH = 40;               // ...reading this many of them at a time
 const MAX_HOP_BATCHES = 3;          // ...at most three times (one step beyond the user's albums, never further)
 const STRICT_TAG_STEP = 50;         // ...in steps of this many, and it stops after two steps that found nothing new
 const MAX_TAGS_PER_LIST = 5;
-const MAX_TAG_LISTS = 6;
+const MAX_TAG_LISTS = 10;            // the ones opened last
 /** A genre list that lacks its discovery section: it is short, and discovery was never asked for (a list of an older version) or did not answer. */
 export const needsDiscover = (list) => Boolean(list && list.ids.length < MIN_GENRE_LIST && (list.discover === undefined || list.discoverFailed));
 const DISCOVER_COUNT = 20;          // albums of Bandcamp's discover page added to a genre list that came out short (fewer than MIN_GENRE_LIST)
@@ -357,7 +368,7 @@ function hopSeeds(state, keys, count) {
   const turnedDown = isTurnedDown(state, keys);
   const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
   return Object.values(state.pool)
-    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c)
+    .filter((c) => !c.discover && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c)
       && (c.tags || []).some((tag) => wanted.has(normalizeTag(tag))))
     .sort((a, b) => supporters(b) - supporters(a))
     .slice(0, count)
@@ -471,7 +482,7 @@ async function addDiscover(fetchFn, state, keys, ids, pacing) {
 }
 
 /**
- * "Load more albums": up to DISCOVER_COUNT more albums for the discovery section of today's list for `tags`. It uses what was read and not shown;
+ * "Load more albums": up to DISCOVER_COUNT more albums for the discovery section of the list for `tags`. It uses what was read and not shown;
  * when that is not enough it reads the next pages of the discover page. Returns the ids it added (none when there is nothing more: the list is then
  * marked `discoverDone`).
  */
@@ -480,7 +491,8 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
   const state = migrateState((await store.load()) || emptyState());
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].sort();
   const list = state.tagLists[tagListKey(keys)];
-  if (!list || list.date !== todayKey(now) || !list.discover || !state.owned) return [];
+  if (!list || !list.discover || !state.owned) return [];
+  rollShownOver(state, todayKey(now));
   const more = list.discoverMore || { items: [], next: [] };
   const added = [];
   let slowDown = false;   // Bandcamp asked for it: nothing else is read, and what is missing waits for the next click
@@ -526,11 +538,13 @@ export async function moreDiscover({ fetch: fetchFn, store, tags = [], now = new
 }
 
 /**
- * Builds today's list for a set of genres, starting from the user's own albums with those tags (bought or saved): their
+ * Builds the list for a set of genres. It is kept on any day: asked for again, it is the same one. `force` is "Refresh list": a new search takes its
+ * place, with only what did not play (what was seen in the old one comes last); when nothing is left or the run fails, the old one stays.
+ * `opened` ({ list key: ms }) says when each Tags list was last opened: past MAX_TAG_LISTS the oldest goes. It starts from the user's own albums with those tags (bought or saved): their
  * "you may also like" sections are read, and what comes out keeps only albums of the genre. If the user has few albums
  * of that genre scanned so far, more of their albums are read first. Without a single one, no list is made.
  */
-export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed = {}, force = false, now = new Date(), tuning }) {
+export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed = {}, force = false, opened = {}, now = new Date(), tuning }) {
   const pacing = withDefaults(tuning);
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].slice(0, MAX_TAGS_PER_LIST).sort();
   const state = migrateState((await store.load()) || emptyState());
@@ -541,10 +555,12 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
   const listKey = tagListKey(keys);
   const labels = keys.map((key) => tagName(state, key));
   const current = state.tagLists[listKey];
-  const sameDay = !force && current && current.date === today;
-  // A short list built earlier today, before discovery existed (or while the page was not answering): only the discovery section is added to it.
-  const onlyDiscover = Boolean(sameDay && state.owned && needsDiscover(current));
-  if (sameDay && !onlyDiscover) return state;
+  const reopened = !force && current;
+  // A short list built before discovery existed (or while the page was not answering): only the discovery section is added to it.
+  const onlyDiscover = Boolean(reopened && state.owned && needsDiscover(current));
+  if (reopened && !onlyDiscover) return state;
+  const refreshing = Boolean(force && current);
+  if (refreshing) markShown(state, [...current.ids, ...(current.discover || [])].filter((id) => state.pool[id]));   // (what it showed only completes the new one)
 
   const report = createReporter(store, { mode: 'tags', scope: 'list', tagLabels: labels, tags: keys });
   await report({ phase: onlyDiscover ? PHASE.DISCOVERING : PHASE.SIGNING_IN });
@@ -579,7 +595,7 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
     }
     let ids = [];
     if (seeds.length) { // (without a single album of the genre the list of the user's own is empty)
-      state.pool = Object.fromEntries([...new Set([...state.liked, ...state.wishlisted, ...savedAlbumIds(state), ...idsOfTodaysLists(state, today)])].filter((id) => state.pool[id]).map((id) => [id, state.pool[id]]));
+      keepPool(state, today);
       const read = new Set();
       const nextSeeds = (count) => {
         const fresh = seeds.filter((source) => !read.has(source.url)).slice(0, count);
@@ -629,19 +645,25 @@ export async function refreshTags({ fetch: fetchFn, store, tags, labels: typed =
       discover = result.discover;
       discoverMore = result.more;
       discoverFailed = failed;
-      if (!seeds.length && !discover.length) { // not an album of the genre in the collection, and nothing on discovery: the message says so, and no list is saved
+      if (refreshing && !failed && !ids.length && !discover.length) {
+        await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list', mode: 'tags', tagLabels: labels, nothingNew: true });
+        return state;
+      }
+      if ((!seeds.length || refreshing) && !ids.length && !discover.length) { // not an album of the genre in the collection, and nothing on discovery: the message says so, and no list is saved
         await store.setStatus({ running: false, error: failed ? "Bandcamp's discover page did not answer. Try again in a few minutes." : 'no_seeds', scope: 'list', mode: 'tags', tagLabels: labels });
         return state;
       }
     }
     markShown(state, [...ids, ...(discover || [])]);
-    state.tagLists[listKey] = { date: today, ids, tags: keys, ...(discover ? { discover, discoverMore } : {}), ...(discoverFailed ? { discoverFailed } : {}) };
-    const lists = Object.entries(state.tagLists).filter(([, list]) => list.date === today); // keep the latest few
-    for (const [key] of lists.slice(0, Math.max(0, lists.length - MAX_TAG_LISTS))) delete state.tagLists[key];
+    delete state.tagLists[listKey];   // (at the end of the others)
+    state.tagLists[listKey] = { date: today, made: Math.max(now.getTime(), current && current.made ? current.made + 1 : 0), ids, tags: keys, ...(discover ? { discover, discoverMore } : {}), ...(discoverFailed ? { discoverFailed } : {}) };
+    const lastOpened = (key) => opened[key] || state.tagLists[key].made || 0;
+    const others = Object.keys(state.tagLists).filter((key) => key !== listKey).sort((a, b) => lastOpened(b) - lastOpened(a));
+    for (const key of others.slice(MAX_TAG_LISTS - 1)) delete state.tagLists[key];
     await store.save(state);
     await store.setStatus({ running: false, finishedAt: Date.now(), scope: 'list', mode: 'tags', tagLabels: labels });
   } catch (error) {
-    await store.setStatus({ running: false, error: errorCode(error), scope: 'list', mode: 'tags', tagLabels: labels, tags: keys });
+    await store.setStatus({ running: false, error: errorCode(error), scope: 'list', mode: 'tags', tagLabels: labels, tags: keys, ...(refreshing ? { force: true } : {}) });
   }
   return state;
 }
@@ -666,7 +688,7 @@ function tasteHopSeeds(state, mode, count, ids = []) {
   const turnedDown = isTurnedDown(state);
   const supporters = (candidate) => Object.keys(candidate.srcs || {}).length;
   const usable = Object.values(state.pool)
-    .filter((c) => !c.discover && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
+    .filter((c) => !c.discover && !c.kept && !c.hop && isBandcampUrl(c.url) && !state.sampled[c.url] && !own.has(c.url) && !turnedDown(c) && passes(c))
     .sort((a, b) => supporters(b) - supporters(a));
   const queues = listGenres(state, mode, ids).map((genre) => usable.filter((c) => carriesGenre(c, genre)));
   const taken = new Set();   // (an album is in the queue of each of its genres)
@@ -701,6 +723,12 @@ async function discoverForList(fetchFn, state, mode, ids, count, pacing) {
 const EXTEND_TAG_CHECK = 400;   // how deep into the leftovers the tags are read when none of the checked ones is left
 const EXTEND_READS = 25;        // when the candidates left over from the run are used up: read this many more albums, quietly
 const EXTEND_SCAN = 40;         // for a genre list: how many more of the user's albums are scanned to find albums of that genre
+
+/** The user's albums of these genres that were not read today (each day starts a new pool: the ones read before give candidates again). */
+function seedsUnreadToday(state, keys, now) {
+  const startOfDay = new Date(now).setHours(0, 0, 0, 0);
+  return seedsFor(state, keys).filter((source) => (state.sampled[source.url] || 0) < startOfDay).slice(0, EXTEND_READS);
+}
 const quiet = Object.assign(() => Promise.resolve(), { throttled: () => undefined });
 
 /**
@@ -739,8 +767,9 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
   const state = migrateState((await store.load()) || emptyState());
   const today = todayKey(now);
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].sort();
-  const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
-  if (!list || list.date !== today || !state.owned) return null;
+  const list = listFor(state, view, keys, today);
+  if (!list || !state.owned) return null;
+  rollShownOver(state, today);
   const { exclude, pick, repeats } = growing(state, view, list, keys);
 
   try {
@@ -750,7 +779,7 @@ export async function extendList({ fetch: fetchFn, store, view = 'best', tags = 
       [id] = pick(1);
     }
     if (!id) { // nothing left from the run: read a few more albums
-      const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
+      const unreadSeeds = () => seedsUnreadToday(state, keys, now);
       let sources = view === 'tags' ? unreadSeeds() : [];
       if (view === 'tags' && !sources.length) { // every known album of the genre was used: look for more of them among the user's albums
         await scanSources({ fetch: fetchFn, state, count: EXTEND_SCAN, tuning: pacing, now: now.getTime() });
@@ -787,8 +816,9 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
   const state = migrateState((await store.load()) || emptyState());
   const today = todayKey(now);
   const keys = [...new Set((tags || []).map(normalizeTag).filter(Boolean))].sort();
-  const list = view === 'surprise' ? state.surprise : view === 'tags' ? state.tagLists[tagListKey(keys)] : state.today;
-  if (!list || list.date !== today || !state.owned) return [];
+  const list = listFor(state, view, keys, today);
+  if (!list || !state.owned) return [];
+  rollShownOver(state, today);
   const added = [];
   const { exclude, pick, repeats } = growing(state, view, list, keys);
 
@@ -807,7 +837,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', tag
     await checkAndPick();
     // Each round reads more of the user's albums and then checks the genres of what they recommend: what is read is always checked.
     for (let round = 0; round < MANY_ROUNDS && added.length < count; round++) {
-      const unreadSeeds = () => seedsFor(state, keys).filter((source) => !state.sampled[source.url]).slice(0, EXTEND_READS);
+      const unreadSeeds = () => seedsUnreadToday(state, keys, now);
       if (view === 'tags') {
         let sources = unreadSeeds();
         if (!sources.length) {

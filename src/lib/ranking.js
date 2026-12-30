@@ -107,7 +107,7 @@ export function rankedCandidates(state, exclude = {}) {
   const weigh = createSourceWeigher(state);
   const { seen, seenArtist, avoided } = exclusions(state, exclude);
   return Object.values(state.pool)
-    .filter((c) => !c.discover && !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned))
+    .filter((c) => !c.discover && !c.kept && !seen.has(c.id) && !avoided.has(c.id) && !seenArtist(c) && !isOwned(c, state.owned))
     .map((candidate) => ({ candidate, points: score(candidate, state, weigh) }))
     .sort((a, b) => b.points - a.points)
     .map(({ candidate }) => candidate);
