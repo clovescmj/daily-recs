@@ -115,6 +115,19 @@ describe('where a Tags list starts', () => {
 describe('how the discover page is asked', () => {
   const asked = (ctx) => [...new Set(ctx.discoverCalls().map(({ tag_norm_names: [tag] }) => tag))].sort();
 
+  test('what was heard already does not take the turns of a tag', async () => {
+    const tagOf = (n) => (n % 2 ? 'jazz' : 'metal');
+    const all = discovered(200);
+    const { build, store } = await setup({ ...noneMetal, candidateTags: () => ['pop'], discover: (tag) => all.filter((_, n) => tagOf(n) === tag), discoverPageTags: (n) => [tagOf(n)] });
+    const metal = all.filter((_, n) => tagOf(n) === 'metal');
+    await edit(store, (state) => { state.shown = metal.filter((_, i) => i % 2).map(({ id }) => String(id)); });
+    const state = await build({ tags: ['metal', 'jazz'] });
+    const tags = state.tagLists['jazz+metal'].ids.map((id) => state.pool[id].tags[0]);
+    const turns = 2 * tags.filter((tag) => tag === 'metal').length;
+    assert.ok(turns >= 6);
+    for (let i = 1; i < turns; i += 1) assert.notEqual(tags[i], tags[i - 1], 'they take turns for as long as both have albums');
+  });
+
   test('each tag on its own, and all of them get their turn in the list', async () => {
     const ctx = await setup({ ...noneMetal, discover: (tag) => discovered(100, tag === 'doom' ? 500 : 0), discoverPageTags: (n) => [n >= 500 ? 'doom' : 'metal'] });
     const { ids } = (await ctx.build({ tags: ['metal', 'doom'] })).tagLists['doom+metal'];

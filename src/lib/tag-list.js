@@ -216,9 +216,10 @@ const canGoOn = (state, keys, search) => search.next.length > 0 || search.toRead
  */
 function choose(state, keys, got, ids = []) {
   const seen = new Set(state.shownToday || []);
-  const order = tagJudge(state, keys).order(got);
+  const allowed = mayShow(state, { ids, keys });
+  const order = tagJudge(state, keys).order(got.filter(allowed));   // (what the list may not show would take the turns of its tag)
   const albums = onePerArtist([...order.filter(({ id }) => !seen.has(id)), ...order.filter(({ id }) => seen.has(id))],
-    ids.map((id) => state.pool[id]).filter(Boolean), mayShow(state, { ids, keys }));
+    ids.map((id) => state.pool[id]).filter(Boolean), allowed);
   for (const { srcs, tags, song, ...album } of albums) {
     const card = (state.pool[album.id] ||= { ...slim(album), srcs, related: true });
     card.tags ||= tags;
