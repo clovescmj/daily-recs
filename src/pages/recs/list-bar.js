@@ -33,5 +33,5 @@ export function renderListBar(count, loading) {
   const line = $('list-line');
   line.classList.toggle('is-loading', loading);
   line.classList.toggle('is-list', !loading && count > 0);
-  if (count) $('list-count').textContent = `${count} song${count === 1 ? '' : 's'} to discover`;
+  if (count) $('list-count').textContent = `${count} song${count === 1 ? '' : 's'} found`;
 }
