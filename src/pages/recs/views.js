@@ -18,7 +18,6 @@ export function renderHeading(state, shown, { canRefresh, busy }) {
   const isTags = shown.view === 'tags';
   const title = isTags ? listTitle({ view: 'tags', labels: shown.keys.map((key) => labelOf(state, key)) }) : TODAYS_TITLE;
   $('page-title').textContent = title;
-  $('page-subtitle').textContent = isTags ? 'Albums in the genres you chose.' : VIEW_HELP[shown.view];
   $('album-grid').setAttribute('aria-label', title);
   $('refresh-list').hidden = !canRefresh;
   syncRefreshButtons(busy);

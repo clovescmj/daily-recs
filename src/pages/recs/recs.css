@@ -6,12 +6,11 @@
 
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-header {
-  display: flex; justify-content: space-between; align-items: flex-end; gap: var(--dr-space-l); flex-wrap: wrap;
+  display: flex; justify-content: space-between; align-items: center; gap: var(--dr-space-l); flex-wrap: wrap;
   padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
 .page-heading { display: flex; align-items: center; gap: var(--dr-space-m); }
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
-.page-subtitle { margin: 0; font-size: var(--dr-font-m); line-height: var(--dr-line-m); color: var(--dr-text-muted); }
 .page-actions { display: flex; gap: var(--dr-space-m); }
 /* Refresh list, with a line between it and the choice of list. On its left while they are at the right end of the header, so that they do not move when it comes and goes (only Tags lists have it). */
 .list-refresh { display: flex; align-items: center; gap: var(--dr-space-m); }
@@ -109,5 +108,5 @@
 .recs-page, .recs-page body { background: transparent; overflow: hidden; padding-bottom: 0; }
 .recs-page .page { max-width: none; padding: var(--dr-space-l) 0 var(--dr-space-xl); }  /* 16px between Bandcamp's tab bar line and the title */
 .recs-page .page-title { font-size: var(--dr-font-title); }
-.recs-page .page-header { margin-bottom: var(--dr-space-xl); }            /* 24px from the line under the header to the first title (16px of padding below the subtitle stays) */
+.recs-page .page-header { margin-bottom: var(--dr-space-xl); }            /* 24px from the line under the header to the first title (16px of padding below the title stays) */
 .recs-page .page-footer { margin-top: var(--dr-space-2xl); }

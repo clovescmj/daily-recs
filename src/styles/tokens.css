@@ -90,8 +90,7 @@
 
   /* type
      One namespace (--dr-*), one scale. Nothing outside this block writes a size, weight or line height as a number (test/tokens.test.mjs checks it).
-     A size is paired with the line height named after it: font-s with line-s, font-m with line-m, font-xl with line-xl. Variants of a pair say how
-     they differ (line-m-tight). The unitless ones (normal, body, tight) are for text that wraps; the fixed ones are for a single line in a box of a known height.
+     A size is paired with the line height named after it: font-s with line-s, font-m with line-m-tight, font-xl with line-xl. The unitless ones (normal, body, tight) are for text that wraps; the fixed ones are for a single line in a box of a known height.
      Size and weight say the role: caption = s / regular, body = base or m / regular, label = m / medium, heading = m or l / bold or medium,
      title = title or xl / regular or medium. Reach for a token that exists before adding one; add one only for a role that has none. */
   --dr-font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -115,7 +114,6 @@
   --dr-line-xs: 16px;                      /* one compact line of 14px (the song title of the player bar) */
   --dr-line-s: 18px;                       /* with font-s */
   --dr-line-m-tight: 1.43em;               /* with font-m, a heading of a menu: 20px */
-  --dr-line-m: 1.5714em;                   /* with font-m: 22px */
   --dr-line-xl: 1.5em;                     /* with font-xl */
   --dr-line-display: 1;                    /* with font-display: a figure on one line, centred with what is next to it */
   --dr-line-tight: 1.3;                    /* a title or a two-line caption */
