@@ -140,14 +140,26 @@ export async function runScan(tuning) {
   for (let block = 0; block < SCAN_BLOCKS; block++) if (!(await scanBlock(tuning))) return;
 }
 
-/** One more album for the end of a list. Resolves with the ids, or null while Bandcamp asked to slow down. Never shown as progress: it happens in the background. */
+/**
+ * More albums for the end of a list, never shown as progress: it happens in the background. Resolves with the ids, or null when nothing came because
+ * Bandcamp asked to slow down: that is not the end of the list.
+ */
 export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async () => {
   if (await isCoolingDown()) return null;
-  const fetchFn = (...args) => fetch(...args);
-  if (view === 'artist') return extendArtist({ fetch: fetchFn, store, id: artist.id, count });
-  if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
-  const id = await extendList({ fetch: fetchFn, store, view, tags });
-  return id ? [id] : [];
+  let slowDown = false;
+  const fetchFn = async (...args) => {
+    const response = await fetch(...args);
+    if (response.status === 429) slowDown = true;
+    return response;
+  };
+  const extend = async () => {
+    if (view === 'artist') return extendArtist({ fetch: fetchFn, store, id: artist.id, count });
+    if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
+    const id = await extendList({ fetch: fetchFn, store, view, tags });
+    return id ? [id] : [];
+  };
+  const ids = await extend();
+  return slowDown && !ids.length ? null : ids;
 });
 
 /** More albums for the last section of a genre list ("Load more albums"). Resolves with the ids that were added. */

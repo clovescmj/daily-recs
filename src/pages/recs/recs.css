@@ -12,6 +12,7 @@
 .page-heading > div { position: relative; top: 1px; } /* optical: the letters, from the top of the small line to the foot of the title, are centred on the play button */
 .page-eyebrow { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
 .page-title { margin: 0; font-size: var(--dr-font-title); line-height: var(--dr-line-tight); font-weight: var(--dr-weight-regular); }
+.page-title strong { line-height: 0; }  /* the bold name (Artist, Tags) sits a little lower and made the line 1px taller: the header moved when the list changed */
 
 /* ── The lists: one toggle that works like radio buttons: Best matches, Surprise me, and Artist and Tags, each with its picker ── */
 .list-picker:not(:last-child) > .dr-button { border-top-right-radius: 0; border-bottom-right-radius: 0; }

@@ -469,7 +469,9 @@ const RADIO_LOW = 20;                         // when this few albums are left t
 const RADIO_MAX = 300;                        // a list never grows past this many albums in a day
 const RADIO_RETRY_MS = 10 * 60 * 1000;        // after a batch that brought nothing, nothing is asked for again for a while
 let radioBusy = false;
+const SLOW_DOWN_MS = 5 * 60 * 1000;           // ...and for this long when Bandcamp asked to slow down: then it is asked again by itself
 const radioPaused = new Map();                // list -> until when nothing is asked for it (another one may have more)
+const radioSlowed = new Set();                // the lists that wait because Bandcamp asked to slow down
 const radioPrimed = new Set();                // the lists that already got their first extra batch
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -488,7 +490,7 @@ const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0 };
 const radioListKey = listOnScreen;
 const plural = (n) => `${n} more album${n === 1 ? '' : 's'}`;
 
-/** kind: 'off', 'finding' (with how many came so far), 'added' (n albums, then off) or 'end' (nothing more fits today). */
+/** kind: 'off', 'finding' (with how many came so far), 'added' (n albums, then off), 'slow' (Bandcamp asked to slow down) or 'end' (nothing more fits today). */
 function setMoreStatus(kind, n = 0) {
   const line = document.getElementById('more-status');
   clearTimeout(more.timer);
@@ -498,12 +500,13 @@ function setMoreStatus(kind, n = 0) {
   if (grid) grid.classList.toggle('is-growing', kind === 'finding');   // a placeholder at the end of the grid, where the albums will come
   if (!line) return;
   line.hidden = kind === 'off';
-  line.classList.toggle('is-end', kind === 'end');
+  line.classList.toggle('is-end', kind === 'end' || kind === 'slow');
   if (kind === 'finding') line.innerHTML = `${SPINNER}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more music related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
+  } else if (kind === 'slow') line.innerHTML = '<span>Bandcamp asked us to slow down</span><span class="more-status-sub">More albums will come by themselves in a few minutes.</span>';
+  else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more music related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
@@ -535,22 +538,38 @@ async function loadMoreAlbums(name) {
   const shown = onPage();
   if (shown) { Object.assign(more, { key: name, base: visibleCardIds().length }); setMoreStatus('finding'); }
   const asked = askedFor({ keys, artist });
-  const pause = () => radioPaused.set(name, Date.now() + RADIO_RETRY_MS);
+  const pause = (ms = RADIO_RETRY_MS) => radioPaused.set(name, Date.now() + ms);
+  let slow = false;
   let ids = [];
   let answered = false;
   try {
     const reply = await send({ type: MSG.EXTEND_LIST, view, ...asked, count: RADIO_BATCH });
     answered = Boolean(reply && reply.ok);
     ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
-    if (ids.length) await waitForAlbums(name, ids); else pause();
+    slow = Boolean(reply && reply.slowDown);
+    if (slow) waitForBandcamp(name);
+    else if (ids.length) await waitForAlbums(name, ids);
+    else pause();
     if (artist && !ids.length) answered = artistEnded(name, await loadState());   // (Bandcamp may have asked to slow down: that is not the end)
   } catch {
     pause();
   } finally {
     radioBusy = false;
   }
-  if (shown && more.key === name) setMoreStatus(!onPage() || radioOff(name) ? 'off' : ids.length ? 'added' : answered ? 'end' : 'off', ids.length);
+  if (shown && more.key === name) setMoreStatus(!onPage() || radioOff(name) ? 'off' : ids.length ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', ids.length);
   return ids;
+}
+
+/** Bandcamp asked to slow down: the list called `name` is asked for again in a few minutes, as if it had just loaded, even when nothing plays. */
+function waitForBandcamp(name) {
+  radioPaused.set(name, Date.now() + SLOW_DOWN_MS);
+  radioSlowed.add(name);
+  radioPrimed.delete(name);
+  setTimeout(() => {
+    radioSlowed.delete(name);
+    if (more.kind === 'slow' && more.key === name) setMoreStatus('off');
+    maintainRadio();
+  }, SLOW_DOWN_MS + 100);
 }
 
 /** The list ran out while a batch, or the list the user went to, is being loaded: waits for it. True when there are albums to play again. */
@@ -576,7 +595,10 @@ function keepAhead(source) {
     if (onScreen && more.kind === 'off' && ids.length) { more.key = name; setMoreStatus('end'); }
     return;
   }
-  if (Date.now() < (radioPaused.get(name) || 0)) return;
+  if (Date.now() < (radioPaused.get(name) || 0)) {
+    if (onScreen && more.kind === 'off' && radioSlowed.has(name)) { more.key = name; setMoreStatus('slow'); }
+    return;
+  }
   if (!ids.length || ids.length >= RADIO_MAX) return;
   const first = !radioPrimed.has(name) && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
   if (!first && cardsLeft(source) > RADIO_LOW) return;

@@ -8,6 +8,8 @@ a small adjustment raises the patch number.
 - Lists of artists and labels have one title, "Music related to…", and the texts for loading, the end and nothing found say the same.
 - Artist lists: an album that shares a single style with the artist, and is mostly of others, no longer gets in through links alone. Very popular albums used to show up in lists they had little to do with.
 - The button "Play a song while waiting" of the first load is gone.
+- When Bandcamp asks to slow down while a list looks for more albums, the line under the list says so and it tries again by itself in 5 minutes. It used to stop without a word, and to try again only when another song played.
+- The top bar no longer moves 1px down on Artist and Tags lists.
 
 ## 1.8.1
 - The Artist and Tags buttons keep what you chose during the day. From another list, a click goes back to that artist or those tags, ready or still being made; on the list itself, the click opens the menu to choose others.

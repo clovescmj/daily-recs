@@ -38,7 +38,7 @@ export function createMessageHandler({ extensionId, extensionUrl, runInPage, job
       case MSG.APPLY_UPDATE: setTimeout(() => reload(), 150); break;   // (after the answer is sent)
       case MSG.EXTEND_LIST: {
         const ids = await jobs.runExtend(message);
-        if (!ids) return { ok: false, error: 'cooling down' };   // (not the end of the list: Bandcamp asked to slow down)
+        if (!ids) return { ok: false, slowDown: true, error: 'cooling down' };   // (not the end of the list: Bandcamp asked to slow down)
         return message.count > 1 ? { ok: true, ids } : { ok: true, id: ids[0] || null };
       }
       case MSG.MORE_DISCOVER: return { ok: true, ids: await jobs.runMoreDiscover(message) };
