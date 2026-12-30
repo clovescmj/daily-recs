@@ -140,7 +140,7 @@
     if (!message || typeof message !== 'object') return;
     switch (message.dr) {
       case 'height':
-        if (Number.isFinite(message.h) && message.h > 0 && message.h < 100000) state.frame.style.height = `${Math.ceil(message.h)}px`;
+        if (Number.isFinite(message.h) && message.h > 0 && message.h < 100000) { state.frame.style.height = `${Math.ceil(message.h)}px`; lastMoveAt = Date.now(); }
         break;
       case 'wish':
         if (Number.isInteger(message.rid) && OPS.includes(message.op) && isNumericId(message.id) && isNumericId(message.bandId)) {
@@ -398,14 +398,44 @@
     });
   }
 
+  const CALM_MS = 2000;
+  const CALM_CHECK_MS = 250;
+  const CALM_MAX_WAIT_MS = 10000;
+  let lastMoveAt = 0;   // when the list last changed its height (0: it has not drawn yet)
+  let calmTimer = null;
+
+  /**
+   * Calls `callback` once the page has stopped moving (loaded, and the list still for CALM_MS), so that a notice coming in is the only thing that moves.
+   * It does not wait more than CALM_MAX_WAIT_MS for that, but the time only counts while the user can see it: the tab in front and no window open.
+   */
+  function whenCalm(callback) {
+    clearInterval(calmTimer);
+    let since = Date.now();
+    let seenAt = document.readyState === 'complete' ? since : 0;
+    calmTimer = setInterval(() => {
+      const now = Date.now();
+      if (document.hidden || document.querySelector('.dr-modal')) { since = now; seenAt = now; return; }
+      if (!seenAt && document.readyState === 'complete') seenAt = now;
+      const drawn = !state.isOpen || lastMoveAt > 0;
+      const calm = seenAt && drawn && now - Math.max(seenAt, lastMoveAt) >= CALM_MS;
+      if (!calm && now - since < CALM_MAX_WAIT_MS) return;
+      clearInterval(calmTimer);
+      callback();
+    }, CALM_CHECK_MS);
+  }
+
   /** The service worker keeps `updateAvailable` when the browser downloaded a new version: a notice with an Update button says so. */
   async function showUpdateNotice() {
     let stored = null;
     try { stored = (await chrome.storage.local.get('updateAvailable')).updateAvailable; } catch { return; }
-    if (!stored || typeof stored.version !== 'string') { DRNotice.hide('update'); return; }
+    if (!stored || typeof stored.version !== 'string') { clearInterval(calmTimer); DRNotice.hide('update'); return; }
+    whenCalm(() => { if (!reloadNeeded && !applyingUpdate) drawUpdateNotice(stored.version); });
+  }
+
+  function drawUpdateNotice(version) {
     DRNotice.show({
       id: 'update',
-      text: `Daily Recs ${stored.version.slice(0, 20)} is ready to install.`,
+      text: `Daily Recs ${version.slice(0, 20)} is ready to install.`,
       closable: false,
       action: {
         label: 'Update',
