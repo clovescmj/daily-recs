@@ -4,7 +4,8 @@ import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
 import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
-import { chooseAlbum, initPlayer, toggleList } from './player.js';
+import { initListBar } from './list-bar.js';
+import { chooseAlbum, initPlayer, orderChanged, toggleList } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
 import { knowsMore, listFor } from '../../lib/state.js';
 import { render } from './render.js';
@@ -127,6 +128,7 @@ async function init() {
   initViewSwitch(chooseView);
   initLanding(startFromLanding);
   initNewDay(chooseView);
+  initListBar(() => { orderChanged(); render(session.state, session.status || {}); });
   $('play-all').addEventListener('click', () => toggleList());
   $('album-grid').addEventListener('click', onGridClick);
 

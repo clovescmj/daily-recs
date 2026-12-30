@@ -4,6 +4,10 @@
 
 import { hiddenIn, isSearchView, listFor } from './state.js';
 
+/** The orders a list can be in: the one it was made in, or the albums that came out last first. */
+export const RELEVANCE = 'relevance';
+export const NEWEST = 'newest';
+
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const isId = (value) => /^\d+$/.test(String(value));
 
@@ -14,9 +18,9 @@ function cleanSong(raw) {
 }
 
 export function createPlaces() {
-  const places = new Map();   // list -> { at: id of the card it goes on from, ended: its song played to the end, chosen: ids that started from this list, played: id -> song that went on long enough for the mark "Played" }
+  const places = new Map();   // list -> { at: id of the card it goes on from, ended: its song played to the end, chosen: ids that started from this list, known: the ids it had last time, early: ids that came above that card and play before the next one, aside: id that played that way -> the card the list was at, played: id -> song that went on long enough for the mark "Played" }
   const placeOf = (list) => {
-    if (!places.has(list)) places.set(list, { at: null, ended: false, chosen: new Set(), played: new Map() });
+    if (!places.has(list)) places.set(list, { at: null, ended: false, chosen: new Set(), known: null, early: new Set(), aside: new Map(), played: new Map() });
     return places.get(list);
   };
   return {
@@ -32,10 +36,38 @@ export function createPlaces() {
       place.at = id;
       place.ended = false;
       place.chosen.add(id);
+      place.aside.delete(id);
+      place.early.clear();
     },
+    /**
+     * The list has the albums `ids` now, in the order it plays. With `newest`, the ones that just came above the card it is at would never play: they are
+     * kept apart, to play before the next card (see early).
+     */
+    arrived(list, ids, newest) {
+      const place = placeOf(list);
+      const { known } = place;
+      place.known = new Set(ids);
+      if (!newest || !known || place.at === null) return;
+      for (const id of ids.slice(0, Math.max(0, ids.indexOf(place.at)))) if (!known.has(id) && !place.chosen.has(id)) place.early.add(id);
+    },
+    /** True when the album came above the card the list is at, and is still to play. */
+    isEarly: (list, id) => places.has(list) && places.get(list).early.has(id),
+    /** An album that came above is asked for: it is not offered again, even when it does not load. */
+    takeEarly(list, id) { if (places.has(list)) places.get(list).early.delete(id); },
+    /** Another order: what is above and what is below is no longer the same. */
+    forgetEarly() { for (const place of places.values()) place.early.clear(); },
+    /** The song of an album of the list plays without moving the place of the list, which goes on from the card it was at. */
+    playAside(list, id) {
+      const place = placeOf(list);
+      place.chosen.add(id);
+      place.aside.set(id, place.at);
+    },
+    isAside: (list, id) => places.has(list) && places.get(list).aside.has(id),
     /** A song that played before plays again (the previous button): the list goes back to it only when it had played from this list. */
     goBack(list, id) {
-      if (places.has(list) && places.get(list).chosen.has(id)) Object.assign(places.get(list), { at: id, ended: false });
+      const place = places.get(list);
+      if (!place || !place.chosen.has(id)) return;
+      Object.assign(place, place.aside.has(id) ? { at: place.aside.get(id), ended: true } : { at: id, ended: false });   // (one that played aside: the list goes on from the card it was at then)
     },
     /** A song of the list, { id (of its album), index, title }, went on long enough for the mark "Played" (see earnsPlayedMark). True when it was new, false also when the album is not of this list. */
     markPlayed(list, song) {
@@ -91,16 +123,23 @@ export const listName = ({ view, tagKeys = [], day }) => `${view}|${isSearchView
 /** True when `name` is of a list of `day`: the ones worth remembering. */
 export const isListOf = (name, day) => name.endsWith(`|${day}`);
 
-/** The albums of the list called `name` (see listName), in the order of the page and without the hidden ones, or null when that list was not made. */
-export function listAlbums(state, name) {
+/** `ids` in the order `sort`. In the newest first, the albums whose date is not known go last, and the ones of the same day stay as they were. */
+export function sortIds(state, ids, sort) {
+  if (sort !== NEWEST) return [...ids];
+  const time = (id) => { const album = state.pool[id]; return (album && album.song && album.song.released) || 0; };
+  return [...ids].sort((a, b) => time(b) - time(a));
+}
+
+/** The albums of the list called `name` (see listName), in the order of the page (`sort`) and without the hidden ones, or null when that list was not made. */
+export function listAlbums(state, name, sort) {
   const list = listCalled(state, name);
-  return list && listOrder(state, name).filter((id) => state.pool[id] && !hiddenIn(state, id, list));
+  return list && listOrder(state, name, sort).filter((id) => state.pool[id] && !hiddenIn(state, id, list));
 }
 
 /** Every album of the list called `name`, the hidden ones too (see cursorIn). */
-export function listOrder(state, name) {
+export function listOrder(state, name, sort) {
   const list = listCalled(state, name);
-  return list ? [...list.ids] : [];
+  return list ? sortIds(state, list.ids, sort) : [];
 }
 
 /** What the list called `name` is: { view, keys, artist, list }. `list` is null when it was not made, and `artist` is the one of that list. */

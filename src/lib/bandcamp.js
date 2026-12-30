@@ -492,9 +492,16 @@ export function parseTracks(html) {
     .filter((track) => track.src);
 }
 
+/** When the album of a page came out (or will: a pre-order), in milliseconds. 0 when the page does not say. */
+export function releaseTime(html) {
+  const match = html.match(/&quot;(?:album_)?release_date&quot;:&quot;([^&]+)&quot;/);
+  return (match && Date.parse(match[1])) || 0;
+}
+
 /**
  * The song an album starts with in the radio: the one its artist highlights, or the first that streams (the same rule the player uses,
- * over the same list). `{ title, i, trackId, url }` (url: the page of the song, '' when it has none), or null when the page has no song that streams.
+ * over the same list). `{ title, i, trackId, url, released }` (url: the page of the song, '' when it has none; released: when the album came out, see releaseTime),
+ * or null when the page has no song that streams.
  */
 export function featuredSong(html, baseUrl = '') {
   try {
@@ -504,7 +511,7 @@ export function featuredSong(html, baseUrl = '') {
     // the page of the song: its own address (relative to the site of the album), or the album's page when it has none
     let url = '';
     try { url = tracks[i].link && baseUrl ? toHttpsUrl(new URL(tracks[i].link, baseUrl).href) : ''; } catch { url = ''; }
-    return { title: tracks[i].title, i, trackId: tracks[i].trackId || '', url: stripQuery(url) };
+    return { title: tracks[i].title, i, trackId: tracks[i].trackId || '', url: stripQuery(url), released: releaseTime(html) };
   } catch {
     return null;
   }

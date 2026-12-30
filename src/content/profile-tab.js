@@ -134,6 +134,17 @@
     }
   }
 
+  /** Albums came above others: `cards` says where each one was and is ([top, bottom, new top], in the order of the page). The first one the user sees stays where it is on the screen. */
+  function keepCardsInPlace({ h, cards }) {
+    state.frame.style.height = `${Math.ceil(h)}px`;
+    lastMoveAt = Date.now();
+    const line = Math.max(0, tabsContainer.getBoundingClientRect().bottom) - state.frame.getBoundingClientRect().top;   // (what is above it is under the bar of the tabs)
+    const all = cards.filter((card) => Array.isArray(card) && card.length === 3 && card.every(Number.isFinite));
+    if (!all.length || line <= all[0][0]) return;   // (at the top of the list: the new ones show there)
+    const seen = all.find(([, bottom]) => bottom > line);
+    if (seen && seen[0] !== seen[2]) window.scrollBy({ top: seen[2] - seen[0], behavior: 'instant' });
+  }
+
   function handleFrameMessage(event) {
     const message = event.data;
     if (!state.frame || event.source !== state.frame.contentWindow || event.origin !== EXTENSION_ORIGIN) return;
@@ -141,6 +152,9 @@
     switch (message.dr) {
       case 'height':
         if (Number.isFinite(message.h) && message.h > 0 && message.h < 100000) { state.frame.style.height = `${Math.ceil(message.h)}px`; lastMoveAt = Date.now(); }
+        break;
+      case 'moved':
+        if (Number.isFinite(message.h) && message.h > 0 && message.h < 100000 && Array.isArray(message.cards)) keepCardsInPlace(message);
         break;
       case 'wish':
         if (Number.isInteger(message.rid) && OPS.includes(message.op) && isNumericId(message.id) && isNumericId(message.bandId)) {

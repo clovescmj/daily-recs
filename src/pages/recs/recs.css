@@ -54,13 +54,14 @@
 .artist-message:empty { padding: 0 0 var(--dr-space-xs); }
 
 /* Until the page knows what to show (the opening screen or a list), it stays blank: no flash of the wrong state. main.js lifts it. */
-.is-booting .page-header, .is-booting .loading, .is-booting .dr-grid, .is-booting .status-box { visibility: hidden; }
+.is-booting .list-line { display: none; }
+.is-booting .page-header, .is-booting .dr-grid, .is-booting .status-box { visibility: hidden; }
 
 /* ── Opening screen ──────────────────────────────────────────────────────────────────────────────────────────────── */
-.is-landing .page-header, .is-landing .loading, .is-landing .dr-grid { display: none; }
+.is-landing .page-header, .is-landing .list-line, .is-landing .dr-grid { display: none; }
 .landing { text-align: center; padding: var(--dr-space-2xl) 0 var(--dr-space-xl); min-height: 380px; transition: opacity var(--dr-dur-base) var(--dr-ease); } /* min-height: room for the menus (landing.js measures it): no jump when it opens */
 .landing.is-leaving { opacity: 0; pointer-events: none; }  /* "Start digging": it fades out, then the list fades in (is-revealing) */
-.is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
+.is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
 @keyframes dr-fade-in { from { opacity: 0; } to { opacity: 1; } }
 .landing-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
 .landing-subtitle { margin: var(--dr-space-2xs) 0 var(--dr-space-xl); font-size: var(--dr-font-m); color: var(--dr-text-muted); }
@@ -79,12 +80,20 @@
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
-/* While a list is being built, a low banner over the albums, one line with square corners: an equalizer, what is going on (and how far it is, when that is known), and a thin bar at its foot */
-.loading {
-  position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--dr-space-s); height: 0; padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); font-size: var(--dr-font-s); line-height: var(--dr-line-s);
-  overflow: hidden; visibility: hidden; opacity: 0; transition: height var(--dr-dur-base) var(--dr-ease), margin-bottom var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); /* it opens and closes, so what is under it slides */
+/* The line over the cards. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
+   When the list is there, the banner gets lower and lighter until it is a plain line with how many songs there are and their order. */
+.list-line { position: relative; height: 0; transition: height var(--dr-dur-slow) var(--dr-ease), margin var(--dr-dur-slow) var(--dr-ease); }
+.list-line.is-loading, .list-line.is-list { margin: calc(var(--dr-space-m) - var(--dr-space-xl)) 0 var(--dr-space-m); } /* it takes half of the space that what is above leaves under it */
+.list-line.is-loading { height: 40px; }
+.list-line.is-list { height: 24px; }
+.loading, .list-bar {
+  position: absolute; inset: 0; display: flex; align-items: center; font-size: var(--dr-font-s); line-height: var(--dr-line-s); visibility: hidden; opacity: 0;
+  transition: opacity var(--dr-dur-slow) var(--dr-ease), visibility var(--dr-dur-slow);
 }
-.loading.is-on { height: 40px; margin-bottom: var(--dr-space-xl); visibility: visible; opacity: 1; }
+.is-loading > .loading, .is-list > .list-bar { visibility: visible; opacity: 1; }
+.loading { gap: var(--dr-space-s); padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); overflow: hidden; }
+.list-bar { justify-content: space-between; gap: var(--dr-space-m); color: var(--dr-text-muted); }
+.list-sort { display: flex; align-items: center; gap: var(--dr-space-s); }
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
 .loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
@@ -92,7 +101,7 @@
 .loading-text span { flex: none; color: var(--dr-text-muted); }
 @media (max-width: 520px) { .loading-text span { display: none; } }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing, .loading { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .landing, .list-line, .loading, .list-bar { transition: none; } .is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .status-box--icon .dr-icon { color: var(--dr-text-muted); }

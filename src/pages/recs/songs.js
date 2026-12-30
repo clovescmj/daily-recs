@@ -2,6 +2,7 @@
 // worker to read them, a few at a time and in the order of the page; the cards are drawn again as the songs arrive (see render.js).
 import { MAX_FILL_SONGS, MSG } from '../../lib/messages.js';
 import { send } from './data.js';
+import { NEWEST } from '../../lib/list-places.js';
 import { visibleCardIds } from './cards.js';
 import { session } from './session.js';
 
@@ -9,10 +10,13 @@ let filling = false;
 let pausedUntil = 0;
 const RETRY_MS = 5 * 60 * 1000;
 
-/** The ids of the cards on the page, in order, whose song is not known (null means it was looked for and there is none). */
+/** True when the page of the album has to be read: its song is not known (null means it was looked for and there is none), or its date, when the list goes by it. */
+const incomplete = ({ song }) => song === undefined || Boolean(song && (song.url === undefined || (session.sort === NEWEST && song.released === undefined)));
+
+/** The ids of those cards on the page, in order. */
 const missing = () => {
   const pool = (session.state && session.state.pool) || {};
-  return visibleCardIds().filter((id) => pool[id] && (pool[id].song === undefined || (pool[id].song && pool[id].song.url === undefined)));
+  return visibleCardIds().filter((id) => pool[id] && incomplete(pool[id]));
 };
 
 export async function fillMissingSongs() {

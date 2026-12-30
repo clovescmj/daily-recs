@@ -15,7 +15,7 @@ import { renderViewSwitch, titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, SPINNER, textIcon } from './icons.js';
-import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, startingCard } from '../../lib/list-places.js';
+import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, NEWEST, startingCard } from '../../lib/list-places.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 
@@ -34,6 +34,8 @@ const player = {
   busy: false,          // loading tracks
 };
 const places = createPlaces();   // the card each list goes on from (the last one that played from it)
+/** Every album of the list called `name`, in the order the page shows its lists. */
+const orderOf = (name) => listOrder(session.state, name, session.sort);
 const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
 
 /**
@@ -42,7 +44,7 @@ const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKe
  */
 function sourceList() {
   const screen = listOnScreen();
-  const playing = player.list && player.list !== screen ? listAlbums(session.state, player.list) : null;
+  const playing = player.list && player.list !== screen ? listAlbums(session.state, player.list, session.sort) : null;
   if (playing) return { name: player.list, ids: playing.filter((id) => !session.dislikedThisVisit.has(id)), onScreen: false };
   return { name: screen, ids: visibleCardIds(), onScreen: true };
 }
@@ -157,6 +159,7 @@ async function restoreNowPlaying() {
     player.list = typeof saved.list === 'string' ? saved.list : '';
     markPlaying();
     if (player.list && /^\d+$/.test(String(saved.at)) && places.at(player.list) !== String(saved.at)) places.move(player.list, String(saved.at));
+    if (saved.at && String(saved.at) !== String(saved.id) && orderOf(player.list).includes(String(saved.id))) places.playAside(player.list, String(saved.id));
     emit(true);
   } catch { /* storage unavailable, or the album cannot be read */ }
 }
@@ -282,8 +285,9 @@ let playRequest = 0;   // the last album asked for: a slower one asked for befor
 /**
  * Plays the song of a card: the one the artist highlights (or the first). `startIndex` plays that song instead (a song of Liked Songs, or
  * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
+ * `aside`: the list does not go on from this card, but from where it was (see `early` in list-places.js).
  */
-export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen(), tries = 0) {   // (`list` is read now: the user may switch lists while the page of the album loads)
+export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen(), aside = false, tries = 0) {   // (`list` is read now: the user may switch lists while the page of the album loads)
   if (startIndex === null && player.current.id === id && audio.src && !failed) {
     if (audio.paused && context === 'list') goOnIn(list);   // (an album can be on two lists: the one where play was pressed goes on)
     togglePlay();
@@ -295,6 +299,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
   forgetFailure();
+  if (aside) places.takeEarly(list, id);
   setAlbum(album);
   player.busy = true;
   emit(true);
@@ -308,14 +313,15 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     if (context === 'list' && startIndex === null) {
       if (player.list && player.list !== list) toast('Now playing', { iconPath: LIST_ICON_PATHS[ref.view], name: title });   // (playback moved to another list)
       player.list = list;
-      places.move(list, id);
+      if (aside) { places.finish(list); places.playAside(list, id); } else places.move(list, id);
+      noteArrivals();
       savePlaces();
     }
     else if (context === 'list') places.goBack(list, id);
     playTrack(first);
   } catch (error) {
     if (request !== playRequest) return;
-    noteFailure(id, error, tries, () => playAlbum(id, startIndex, context, list, tries + 1));
+    noteFailure(id, error, tries, () => playAlbum(id, startIndex, context, list, aside, tries + 1));
   }
 }
 
@@ -338,7 +344,7 @@ export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(
 export const chooseAlbum = (id) => { noteSkip(id); return playAlbum(id); };
 
 /** A row of the queue that the user clicked: the list that plays goes on from it, also when the page is on another one. */
-export const chooseRow = (id) => { noteSkip(id); return playAlbum(id, null, 'list', sourceList().name); };
+export const chooseRow = (id) => { noteSkip(id); const { name } = sourceList(); return playAlbum(id, null, 'list', name, places.isEarly(name, id)); };
 
 /** The song of album `id` that is playing right now (with the id Bandcamp gives it), or null when another album plays. */
 export function playingSongOf(id) {
@@ -360,19 +366,31 @@ export function currentTrack() {
 const listIds = () => sourceList().ids;
 
 /** The album after the last one that played from the list, or null at the end of what is loaded. */
-const cursorOf = (name, ids) => cursorIn(ids, listOrder(session.state, name), places.at(name));
+const cursorOf = (name, ids) => cursorIn(ids, orderOf(name), places.at(name));
+/** The albums that came above that card and are still to play, the first of the page first. They play before the list goes on. */
+const earlyCards = ({ name, ids } = sourceList()) => ids.slice(0, Math.max(0, cursorOf(name, ids))).filter((id) => places.isEarly(name, id) && id !== player.current.id);
 const cardAfterCursor = () => {
-  const { name, ids } = sourceList();
-  const id = ids.slice(cursorOf(name, ids) + 1).find((next) => next !== player.current.id && !(failed && next === failed.id));   // (not the album that plays now, nor one that did not load)
-  return id ? { id, index: null, context: 'list', list: name } : null;
+  const source = sourceList();
+  const { name, ids } = source;
+  const early = earlyCards(source);
+  const id = [...early, ...ids.slice(cursorOf(name, ids) + 1)].find((next) => next !== player.current.id && !(failed && next === failed.id));   // (not the album that plays now, nor one that did not load)
+  return id ? { id, index: null, context: 'list', list: name, aside: early.includes(id) } : null;
 };
+
+/** The page was drawn with what the list that plays has now: what came above the card it is at is noted. */
+export function noteArrivals() {
+  if (player.list) places.arrived(player.list, orderOf(player.list), session.sort === NEWEST);
+}
+
+/** The lists are in another order now. */
+export const orderChanged = () => places.forgetEarly();
 
 /** Albums of the list that are still to come (the radio asks for more when this runs low). */
 const cardsLeft = ({ name, ids } = sourceList()) => {
-  return ids.length - 1 - cursorOf(name, ids);
+  return ids.length - 1 - cursorOf(name, ids) + earlyCards({ name, ids }).length;
 };
 
-/** What plays next: { id, index, context, list } (index null: the song of the card), or null at the end. In Liked Songs it is the next Liked Song. */
+/** What plays next: { id, index, context, list, aside } (index null: the song of the card), or null at the end. In Liked Songs it is the next Liked Song. */
 export function whatIsNext() {
   if (player.context === 'liked') {
     const liked = savedItems().items;
@@ -384,16 +402,16 @@ export function whatIsNext() {
 }
 
 /** Plays what whatIsNext gave. */
-const playNext = ({ id, index, context, list }) => playAlbum(id, index, context, list);
+const playNext = ({ id, index, context, list, aside }) => playAlbum(id, index, context, list, aside);
 
 const playFrom = (pick) => { const { name, ids } = sourceList(); const id = pick(name, ids); return id && playAlbum(id, null, 'list', name); };
 /** Play with nothing in the bar: the list goes on from where it stopped (see startingCard). */
-const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name)));
+const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name), orderOf(name)));
 
 /** The song in the bar is now one of the list called `name`, which goes on from it. */
 function goOnIn(name) {
   Object.assign(player, { context: 'list', list: name });
-  if (listOrder(session.state, name).includes(player.current.id)) { places.move(name, player.current.id); savePlaces(); }
+  if (!places.isAside(name, player.current.id) && orderOf(name).includes(player.current.id)) { places.move(name, player.current.id); savePlaces(); }
   markPlaying();
 }
 
@@ -413,7 +431,7 @@ export function toggleList() {
   if (isHeaderOfSong()) return togglePlay();
   const name = listOnScreen();
   const ids = visibleCardIds();
-  const id = startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name));
+  const id = startingCard(ids, places.at(name), places.ended(name), orderOf(name));
   if (!id) return togglePlay();
   if (id !== player.current.id || failed) return playAlbum(id, null, 'list', name);
   goOnIn(name);   // (the album is on both lists: its song goes on, now as one of this list)
@@ -734,6 +752,7 @@ function queueItems() {
     context,
     order: source.ids,
     cursorId: places.at(source.name),
+    early: earlyCards(source),
     current: { id: current.id, index: current.index, title: track ? track.title : '' },
     history,
     songOf: songOfCard,

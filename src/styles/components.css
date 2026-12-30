@@ -4,7 +4,7 @@
    - A screen may place a component (margin, width, order), never redraw it: a different look is a variant here (.dr-button--danger). */
 
 /* ── Button: every button with a label. Plain by default (an outline); --primary is the one main action of a screen or window, --danger removes
-   something for good, --large is for the opening screen. `is-active` is the choice of a group. An icon inside it is a .dr-icon. ── */
+   something for good, --large is for the opening screen, --small for a setting of what is under it. `is-active` is the choice of a group. An icon inside it is a .dr-icon. ── */
 .dr-button {
   box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--dr-space-xs); height: var(--dr-control-h); margin: 0;
   padding: 0 var(--dr-menu-pad-x) calc(var(--dr-label-lift) * 2); /* centred by the flex box, then raised by --dr-label-lift, so that the ink of the label (not its line box) is centred */
@@ -23,6 +23,7 @@
 .dr-button--danger:hover:not(:disabled) { filter: brightness(.9); }
 .dr-button--danger:active:not(:disabled) { filter: brightness(.8); }
 .dr-button--large { --dr-label-lift: 1px; height: 40px; padding-inline: var(--dr-space-xl); font-size: var(--dr-font-m); }
+.dr-button--small { height: 24px; padding-inline: var(--dr-space-s); }
 
 /* ── Icon button: a square with only an icon (the X of the panels, the windows and the notices). On a dark surface, --inverse ── */
 .dr-icon-button { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: var(--dr-radius); background: none; cursor: pointer; }

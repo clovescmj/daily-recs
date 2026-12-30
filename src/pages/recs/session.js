@@ -5,6 +5,8 @@ export const HOST_ORIGIN = 'https://bandcamp.com';
 export const session = {
   /** Which list the page is on: 'best' (always on open), 'surprise', 'tags' or 'artist'. The page goes to it as soon as it is picked. */
   view: 'best',
+  /** The order of the lists: 'relevance' or 'newest' (see list-places.js). */
+  sort: 'relevance',
   /** What the list on screen was asked for: the genres of a 'tags' list (normalised keys), or the id of the artist of an 'artist' one. */
   tagKeys: [],
   /** The artist of the 'artist' list on screen, { id, name, url } (null for the other lists). */

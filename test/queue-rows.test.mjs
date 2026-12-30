@@ -37,6 +37,12 @@ describe('the queue of the list', () => {
     assert.equal(played, 1);
   });
 
+  test('what came above the card the list is at plays first, then the list goes on', () => {
+    const { rows, played } = playbackQueue({ order: ['c', 'a', 'b', 'd'], cursorId: 'a', early: ['c'], current: { id: 'a', index: 0, title: 'A song' }, history: [], songOf });
+    assert.deepEqual(labels(rows), ['a0n', 'c0n', 'b2n', 'd?']);
+    assert.equal(played, 2);
+  });
+
   test('nothing plays yet: the whole list, from the top', () => {
     const { rows } = playbackQueue({ order: ['a', 'b'], cursorId: null, current: { id: null, index: 0 }, history: [], songOf });
     assert.deepEqual(labels(rows), ['a0n', 'b2n']);

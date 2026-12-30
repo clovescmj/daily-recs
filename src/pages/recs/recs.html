@@ -50,8 +50,20 @@
     <p id="landing-hint" class="landing-hint"></p>
     <button type="button" id="landing-go" class="dr-button dr-button--primary dr-button--large">Start digging</button>
   </section>
-  <div id="loading" class="loading"></div>
   <section id="status" class="dr-box status-box" hidden></section>
+  <div id="list-line" class="list-line">
+    <div id="loading" class="loading"></div>
+    <div id="list-bar" class="list-bar">
+      <span id="list-count"></span>
+      <div class="list-sort">
+        <span id="list-sort-label">Sort by</span>
+        <div id="list-sort" class="dr-segments" role="group" aria-labelledby="list-sort-label">
+          <button type="button" class="dr-button dr-button--small" data-sort="relevance" aria-pressed="true">Relevance</button>
+          <button type="button" class="dr-button dr-button--small" data-sort="newest" aria-pressed="false" title="Latest releases first">Newest</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <section id="album-grid" class="dr-grid" aria-label="Today's recommendations"></section>
   <p id="more-status" class="more-status" role="status" hidden></p>
   <nav class="page-footer" aria-label="Extension info"><span>v<span id="version">–</span></span> · <a href="../about/about.html" target="_blank" rel="noopener">About</a> · <a id="feedback-link" href="#" target="_blank" rel="noopener">Feedback</a> · <a id="bug-link" href="#" target="_blank" rel="noopener">Report a bug</a></nav>

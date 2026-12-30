@@ -87,16 +87,14 @@ const ERRORS_OF_ALL = ['not_logged_in', 'rate_limited'];   // the others say som
 /** Draws the loading line of the header, or the box under it when something went wrong. "Load more" shows its own spinner instead. */
 export function renderStatus(status) {
   const box = $('status');
-  const line = $('loading');
   session.running = Boolean(status.running);
   if (!(status.error === 'rate_limited' && status.retryAt)) clearInterval(countdownTimer);
   // (on the opening screen the day's list is built in the background: nothing to show until the user picks something)
   const loading = session.landing ? null : loadingStatus(status);
-  line.classList.toggle('is-on', Boolean(loading));   // (it closes with the text it had)
-  if (loading) {
+  if (loading) {   // (when it is over, the banner goes with the text it had: see list-bar.js)
     const determinate = [PHASE.SAMPLING, PHASE.TASTE, PHASE.RELATED].includes(loading.phase) && loading.total;
     box.hidden = true;
-    paintLoading(line, progressParts(loading), determinate ? loading : null);
+    paintLoading($('loading'), progressParts(loading), determinate ? loading : null);
   } else if (status.running || (!ERRORS_OF_ALL.includes(status.error) && !isAbout(status, here()))) {
     box.hidden = true;
   } else if (status.error === 'not_logged_in') {

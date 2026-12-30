@@ -150,6 +150,9 @@ const TAG_CACHE_DAYS = 30;                      // an album's tags are read agai
 /** A card needs its song read when it was never looked for, or when it was saved before songs had the address of their page. */
 const needsSong = (candidate) => candidate.song === undefined || (candidate.song !== null && candidate.song.url === undefined);
 
+/** The same for the date of its album, which the order "Newest" goes by. Only asked for the cards of a list in that order (see fillSongs): it is not worth a request by itself. */
+const needsDate = (candidate) => Boolean(candidate.song) && candidate.song.released === undefined;
+
 /** Gives the candidates whose tags were read in an earlier run their tags back, without a request. */
 function applyCachedTags(state, candidates = Object.values(state.pool)) {
   const cutoff = Date.now() - TAG_CACHE_DAYS * 86_400_000;
@@ -157,13 +160,13 @@ function applyCachedTags(state, candidates = Object.values(state.pool)) {
     const entry = !candidate.tags && state.tagCache[candidate.id];
     if (entry && entry.at >= cutoff) {
       candidate.tags = entry.t ? entry.t.split('|') : [];
-      if (candidate.song === undefined && 's' in entry) candidate.song = entry.s ? { title: entry.s, i: entry.i, trackId: entry.k || '', url: entry.u || '' } : null;
+      if (candidate.song === undefined && 's' in entry) candidate.song = entry.s ? { title: entry.s, i: entry.i, trackId: entry.k || '', url: entry.u || '', ...('d' in entry ? { released: entry.d } : {}) } : null;
     }
   }
 }
 
 export function rememberTags(state, candidate) {
-  state.tagCache[candidate.id] = { t: candidate.tags.join('|'), at: Date.now(), s: candidate.song ? candidate.song.title : '', i: candidate.song ? candidate.song.i : -1, k: candidate.song ? candidate.song.trackId : '', u: candidate.song ? candidate.song.url || '' : '' };
+  state.tagCache[candidate.id] = { t: candidate.tags.join('|'), at: Date.now(), s: candidate.song ? candidate.song.title : '', i: candidate.song ? candidate.song.i : -1, k: candidate.song ? candidate.song.trackId : '', u: candidate.song ? candidate.song.url || '' : '', ...(candidate.song && candidate.song.released !== undefined ? { d: candidate.song.released } : {}) };
   const ids = Object.keys(state.tagCache);
   if (ids.length <= TAG_CACHE_MAX) return;
   const oldest = ids.sort((a, b) => state.tagCache[a].at - state.tagCache[b].at).slice(0, ids.length - TAG_CACHE_MAX);
@@ -583,7 +586,7 @@ export async function extendListMany({ fetch: fetchFn, store, view = 'best', cou
 }
 
 /**
- * Reads the song of the cards that do not have one (their lists were made by an older version): one request each, two at a time, with the
+ * Reads the song of the cards that do not have one, or not the date of its album (they were read by an older version): one request each, two at a time, with the
  * pause of the other reads. It also fills their genres when those are missing. Returns how many cards were filled.
  */
 export async function fillSongs({ fetch: fetchFn, store, ids, tuning }) {
@@ -591,7 +594,7 @@ export async function fillSongs({ fetch: fetchFn, store, ids, tuning }) {
   const state = await store.load();
   if (!state || !state.pool) return 0;
   migrateState(state);
-  const queue = [...new Set(ids)].map((id) => state.pool[id]).filter((candidate) => candidate && needsSong(candidate) && isBandcampUrl(candidate.url));
+  const queue = [...new Set(ids)].map((id) => state.pool[id]).filter((candidate) => candidate && (needsSong(candidate) || needsDate(candidate)) && isBandcampUrl(candidate.url));
   let filled = 0;
   async function worker() {
     while (queue.length) {

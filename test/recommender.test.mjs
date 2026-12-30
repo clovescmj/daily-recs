@@ -514,16 +514,25 @@ describe('the song of a card', () => {
     const filled = await fillSongs({ fetch, store, ids: ['1', '2'], tuning: TUNING });
     assert.equal(filled, 2);
     const { pool } = store.peek();
-    assert.deepEqual(pool['1'].song, { title: 'First song', i: 0, trackId: '11', url: '' });
+    assert.deepEqual(pool['1'].song, { title: 'First song', i: 0, trackId: '11', url: '', released: 0 });
     assert.deepEqual(pool['2'].tags, ['ebm']);
   });
 
   test('a card that already knows its song (or has none) is not read again', async () => {
-    const store = withPool({ 1: { ...album('1'), song: { title: 'Known', i: 0, trackId: '5', url: 'https://x1.bandcamp.com/track/k' } }, 2: { ...album('2'), song: null } });
+    const store = withPool({ 1: { ...album('1'), song: { title: 'Known', i: 0, trackId: '5', url: 'https://x1.bandcamp.com/track/k', released: 0 } }, 2: { ...album('2'), song: null } });
     let calls = 0;
     const fetch = async () => { calls += 1; return { ok: true, status: 200, headers: { get: () => null }, text: async () => '' }; };
     assert.equal(await fillSongs({ fetch, store, ids: ['1', '2'], tuning: TUNING }), 0);
     assert.equal(calls, 0);
+  });
+
+  test('a card that knows its song but not the date of its album is read, once', async () => {
+    const store = withPool({ 1: { ...album('1'), tags: ['ebm'], song: { title: 'Known', i: 0, trackId: '11', url: 'https://x1.bandcamp.com/track/k' } } });
+    const fetch = fakeFetch({ 'https://x1.bandcamp.com/album/y': albumPage('Known', 11) });
+    assert.equal(await fillSongs({ fetch, store, ids: ['1'], tuning: TUNING }), 1);
+    assert.equal(store.peek().pool['1'].song.released, 0, 'the page does not say: that is known now');
+    assert.equal(store.peek().tagCache['1'].d, 0, 'and kept with its tags for the next lists');
+    assert.equal(await fillSongs({ fetch, store, ids: ['1'], tuning: TUNING }), 0);
   });
 
   test('a page without a song that streams leaves the song as "none", so it is not asked again', async () => {

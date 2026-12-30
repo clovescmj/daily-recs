@@ -279,13 +279,21 @@ describe('the song of a card', () => {
 
   test('the highlighted song, with its id; the first that streams when none is highlighted', () => {
     const tracks = [{ title: 'One', track_id: 11, file: file(1) }, { title: 'Two', track_id: 22, file: file(2) }, { title: 'Three', track_id: 33, file: file(3) }];
-    assert.deepEqual(featuredSong(page({ trackinfo: tracks, featured_track_id: 22 })), { title: 'Two', i: 1, trackId: '22', url: '' });
-    assert.deepEqual(featuredSong(page({ trackinfo: tracks })), { title: 'One', i: 0, trackId: '11', url: '' });
+    assert.deepEqual(featuredSong(page({ trackinfo: tracks, featured_track_id: 22 })), { title: 'Two', i: 1, trackId: '22', url: '', released: 0 });
+    assert.deepEqual(featuredSong(page({ trackinfo: tracks })), { title: 'One', i: 0, trackId: '11', url: '', released: 0 });
   });
 
   test('the position counts only the songs that stream (the same list the player reads)', () => {
     const tracks = [{ title: 'No file', track_id: 5 }, { title: 'Streams', track_id: 6, file: file(6) }];
-    assert.deepEqual(featuredSong(page({ trackinfo: tracks })), { title: 'Streams', i: 0, trackId: '6', url: '' });
+    assert.deepEqual(featuredSong(page({ trackinfo: tracks })), { title: 'Streams', i: 0, trackId: '6', url: '', released: 0 });
+  });
+
+  test('it says when the album came out, as the page has it', () => {
+    const trackinfo = [{ title: 'One', track_id: 11, file: file(1) }];
+    const at = Date.UTC(2026, 11, 30);
+    assert.equal(featuredSong(page({ current: { release_date: '30 Dec 2026 00:00:00 GMT' }, trackinfo })).released, at);
+    assert.equal(featuredSong(page({ current: { release_date: null }, album_release_date: '30 Dec 2026 00:00:00 GMT', trackinfo })).released, at);
+    assert.equal(featuredSong(page({ current: { release_date: 'soon' }, trackinfo })).released, 0);
   });
 
   test('the address of the song, from the address of the album', () => {

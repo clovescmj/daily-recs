@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listRef, listLabel, createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf } from '../src/lib/list-places.js';
+import { listRef, listLabel, createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf, sortIds, NEWEST, RELEVANCE } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -174,4 +174,49 @@ test('the short name of a list, for the top of the queue', () => {
   assert.equal(listLabel({ view: 'best' }), 'Best matches');
   assert.equal(listLabel({ view: 'artist', labels: ['Someone'] }), 'Artist: Someone');
   assert.equal(listLabel({ view: 'tags', labels: ['rock', 'jazz'] }), 'Tags: rock + jazz');
+});
+
+test('the newest first: by the date of the album, the unknown ones last and the ties as they were', () => {
+  const state = { pool: { 1: { song: { released: 5 } }, 2: { song: null }, 3: { song: { released: 9 } }, 4: { song: { released: 5 } }, 5: {} } };
+  const ids = ['1', '2', '3', '4', '5'];
+  assert.deepEqual(sortIds(state, ids, NEWEST), ['3', '1', '4', '2', '5']);
+  assert.deepEqual(sortIds(state, ids, RELEVANCE), ids);
+  assert.deepEqual(ids, ['1', '2', '3', '4', '5'], 'the list itself is not touched');
+});
+
+test('what comes above the card a list is at is kept to play next, and only that', () => {
+  const places = createPlaces();
+  places.move('best', '3');
+  places.arrived('best', ['1', '2', '3', '4'], true);
+  assert.equal(places.isEarly('best', '1'), false, 'the ones that were there were passed over by the user');
+  places.arrived('best', ['new', '1', '2', '3', 'below', '4'], true);
+  assert.equal(places.isEarly('best', 'new'), true);
+  assert.equal(places.isEarly('best', 'below'), false, 'it plays when the list gets there');
+  places.takeEarly('best', 'new');
+  places.playAside('best', 'new');
+  assert.equal(places.at('best'), '3', 'the list goes on from where it was');
+  places.goBack('best', 'new');
+  assert.equal(places.at('best'), '3');
+  places.move('best', 'below');
+  places.goBack('best', 'new');
+  assert.equal(places.at('best'), '3', 'back to it: what comes after is the same as the first time');
+  places.arrived('best', ['new', '1', '2', '3', 'below', '4'], true);
+  assert.equal(places.isEarly('best', 'new'), false, 'once');
+});
+
+test('nothing is kept apart in the order of relevance, before anything played, or after another order or card is chosen', () => {
+  const places = createPlaces();
+  places.arrived('best', ['1'], true);
+  places.arrived('best', ['new', '1'], true);
+  assert.equal(places.isEarly('best', 'new'), false, 'nothing played: it starts from the top');
+  places.move('best', '1');
+  places.arrived('best', ['a', 'new', '1'], false);
+  assert.equal(places.isEarly('best', 'a'), false);
+  places.arrived('best', ['b', 'a', 'new', '1'], true);
+  assert.equal(places.isEarly('best', 'b'), true);
+  places.forgetEarly();
+  assert.equal(places.isEarly('best', 'b'), false);
+  places.arrived('best', ['c', 'b', 'a', 'new', '1'], true);
+  places.move('best', 'a');
+  assert.equal(places.isEarly('best', 'c'), false);
 });

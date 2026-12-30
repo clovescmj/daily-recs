@@ -46,6 +46,7 @@
     <div class="item"><button type="button" class="dr-button dr-button--primary" disabled>Disabled</button><code>:disabled</code></div>
     <div class="item"><button type="button" class="dr-button dr-button--danger">Danger</button><code>.dr-button--danger</code></div>
     <div class="item"><button type="button" class="dr-button dr-button--primary dr-button--large">Large</button><code>.dr-button--large</code></div>
+    <div class="item"><button type="button" class="dr-button dr-button--small">Small</button><code>.dr-button--small</code></div>
   </div>
   <div class="row">
     <div class="item"><button type="button" class="dr-button"><svg class="dr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.667 6.667 9.333h10.667L12 14.667Z"/></svg>With an icon</button><code>.dr-icon</code></div>
@@ -95,8 +96,9 @@
   </div>
 
   <h2>Choice of a list</h2>
-  <p><code>.dr-segments</code> joins buttons that are one choice. The chosen one is <code>.is-active</code>.</p>
+  <p><code>.dr-segments</code> joins buttons that are one choice. The chosen one is <code>.is-active</code>. With <code>.dr-button--small</code>, a setting of the list, like its order.</p>
   <div class="row"><div class="dr-segments"><button type="button" class="dr-button is-active" aria-pressed="true">Best matches</button><button type="button" class="dr-button" aria-pressed="false">Surprise me</button><button type="button" class="dr-button" aria-pressed="false">Artists &amp; labels</button><button type="button" class="dr-button" aria-pressed="false">Tags</button></div></div>
+  <div class="row"><div class="dr-segments"><button type="button" class="dr-button dr-button--small is-active" aria-pressed="true">Relevance</button><button type="button" class="dr-button dr-button--small" aria-pressed="false">Newest</button></div></div>
 
   <h2>Play and pause of a list</h2>
   <p><code>.dr-play</code> beside the title of the page; <code>.is-playing</code> shows <code>.dr-play-pause</code> in place of <code>.dr-play-start</code>. It is <code>:disabled</code> while its list is being made.</p>
