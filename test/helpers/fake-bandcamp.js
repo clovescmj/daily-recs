@@ -8,6 +8,7 @@ export function createFakeBandcamp({
   libraryCount = 80, wishlistCount = 10, candidateCount = 300, recsPerPage = 8, firstPageSize = 20,
   sourceTags = () => [], candidateTags = () => [],
   discoverPageTags = null,   // (n) => the tags on the page of the discover album found<n> (null: those pages do not exist)
+  discoverPageRecs = false,  // true: those pages point at candidates too
   discover = () => [],   // (tag) => the albums of Bandcamp's discover page for that tag: [{ id, artistId, title, artist, url }]
 } = {}) {
   const profileUrl = 'https://bandcamp.com/tester';
@@ -93,7 +94,10 @@ export function createFakeBandcamp({
     const candidatePage = url.match(/https:\/\/cand(\d+)\.bandcamp\.com\/album\//); // liked albums are read too
     if (candidatePage) return respond(albumHtml(20000 + Number(candidatePage[1]), candidateTags(Number(candidatePage[1]))));
     const foundPage = url.match(/https:\/\/found(\d+)\.bandcamp\.com\/album\//);   // the albums of the discover page
-    if (foundPage && discoverPageTags) return respond(tagsHtml(discoverPageTags(Number(foundPage[1]))));
+    if (foundPage && discoverPageTags) {
+      const n = Number(foundPage[1]);
+      return respond(discoverPageRecs ? albumHtml(30000 + n, discoverPageTags(n)) : tagsHtml(discoverPageTags(n)));
+    }
     return respond('', { status: 404 });
   }
 

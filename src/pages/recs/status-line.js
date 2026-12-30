@@ -5,7 +5,7 @@ import { MSG } from '../../lib/messages.js';
 import { tell } from './data.js';
 import { isAbout } from '../../lib/pending.js';
 import { PHASE } from '../../lib/recommender.js';
-import { scanProgress, tagName } from '../../lib/taste-profile.js';
+import { tagName } from '../../lib/taste-profile.js';
 import { session } from './session.js';
 import { DAILY_COUNT } from '../../lib/state.js';
 
@@ -19,7 +19,6 @@ export function progressParts(status) {
   const surprise = status.mode === 'surprise';
   const genres = (status.tagLabels || []).join(' + ');
   const albums = status.total ? `${formatNumber(status.done)} of ${formatNumber(status.total)} albums` : '';
-  if (status.mode === 'tags' && status.phase === PHASE.SCANNING) return { title: `Finding your ${genres} albums`, detail: albums };
   if (status.mode === 'tags' && SAMPLING_PHASES.has(status.phase)) return { title: `Digging into ${genres}`, detail: albums };
   const artist = (status.artist || {}).name || 'the artist';
   if (SAMPLING_PHASES.has(status.phase)) {
@@ -31,7 +30,7 @@ export function progressParts(status) {
     case PHASE.LIBRARY: return { title: 'Reading your library', detail: '' };
     case PHASE.TASTE: return { title: 'Checking tags', detail: albums };
     case PHASE.RANKING: return { title: 'Ranking candidates', detail: status.candidates ? `${formatNumber(status.candidates)} found` : '' };
-    case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
+    case PHASE.DISCOVERING: return { title: 'Looking on Bandcamp Discover', detail: '' };
     case PHASE.ARTIST: return { title: `Reading ${artist}`, detail: '' };
     case PHASE.RELATED: return { title: 'Finding related music', detail: albums };
     case PHASE.PICKING: return { title: `Picking ${DAILY_COUNT} for you`, detail: '' };
@@ -106,10 +105,8 @@ export function renderStatus(status) {
       <button type="button" id="login" class="dr-button dr-button--primary">Sign in to Bandcamp</button>`;
     $('login').addEventListener('click', () => tell({ type: MSG.OPEN_MAIN }));
   } else if (status.error === 'no_seeds') {
-    const { scanned, total } = session.state ? scanProgress(session.state) : { scanned: 0, total: 0 };
     box.hidden = false;
-    box.innerHTML = `<strong>No albums found for ${esc((status.tagLabels || []).join(' + ') || 'this tag')}.</strong>
-      <p>${total ? `None of your albums has it (${formatNumber(scanned)} of ${formatNumber(total)} scanned so far) and Bandcamp has nothing under that name. Check the spelling or pick another tag.` : 'Check the spelling or pick another tag.'}</p>`;
+    box.innerHTML = `<strong>No albums found for ${esc((status.tagLabels || []).join(' + ') || 'this tag')}.</strong><p>Check the spelling or pick another tag.</p>`;
   } else if (status.error === 'no_related') {
     box.hidden = false;
     box.innerHTML = `<strong>No related music found for ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;

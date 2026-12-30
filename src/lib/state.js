@@ -42,7 +42,7 @@ export const emptyState = () => ({
   sourceLikes: {},       // hashed source url -> likes that came from it
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
-  tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres (discover: albums of Bandcamp's discover page, added when the user's own were few)
+  tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], search (see tag-list.js), done?: true }: lists of the tags the user picked
   artistLists: {},       // artist id -> { date, made (ms), ids, artist: { id, name, url, photo?, place?, genre? }, search (see related.js), done?: true }: lists of related artists. One of another day is not shown: the next one starts from what it found
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
@@ -64,6 +64,10 @@ export function migrateState(state) {
   normalizeTasteTags(state);
   splitMergedTags(state);
   markCutTags(state);
+  for (const list of Object.values(state.tagLists || {})) { // up to 1.8 the albums of the discover page were in a section of their own
+    if (list.discover) list.ids = [...new Set([...list.ids, ...list.discover])];
+    for (const legacy of ['discover', 'discoverMore', 'discoverDone', 'discoverFailed']) delete list[legacy];
+  }
   if (state.owned && state.owned.count !== undefined) { // legacy names
     state.owned.collectionCount = state.owned.count;
     state.owned.wishlistCount = state.owned.wishCount || 0;
@@ -146,8 +150,8 @@ export function forgetOldLists(state, today) {
 /** Whether what is known of an artist now (`artist`) has a photo, a place or a genre that their list does not have. */
 export const knowsMore = (artist, list) => ['photo', 'place', 'genre'].some((detail) => artist[detail] && artist[detail] !== list.artist[detail]);
 
-/** True when everything related to the artist of `list` was found. One that an older version ended still has where to look (see artist-list.js). */
-export const isFinished = (list) => Boolean(list && list.done && list.search && list.search.sources);
+/** True when nothing more can come to a Tags or Artist list today. An Artist one that an older version ended still has where to look (see artist-list.js). */
+export const isFinished = (list) => Boolean(list && list.done && (list.tags || (list.search && list.search.sources)));
 
 /** The artists that have a list of `today`, the latest first. */
 export const artistsOfToday = (state, today = todayKey()) => Object.values(searchLists(state || {}, 'artist'))
@@ -191,7 +195,7 @@ export function hiddenIn(state, id, list) {
 }
 
 /** Album ids on any of today's lists (their cards need the candidate data kept in the pool). */
-export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => [...list.ids, ...(list.discover || [])]);
+export const idsOfTodaysLists = (state, today) => todaysLists(state, today).flatMap(({ list }) => list.ids);
 
 /** ...and on the Artist lists, those of other days too: what did not play from them comes back in the next one. */
 export const idsOfArtistLists = (state) => Object.values(searchLists(state, 'artist')).flatMap((list) => list.ids);

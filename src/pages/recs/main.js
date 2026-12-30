@@ -6,7 +6,6 @@ import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, w
 import { listenToHost, postToHost } from './host-bridge.js';
 import { chooseAlbum, initPlayer, toggleList } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
-import { needsDiscover } from '../../lib/recommender.js';
 import { knowsMore, listFor } from '../../lib/state.js';
 import { render } from './render.js';
 import { session } from './session.js';
@@ -77,7 +76,6 @@ async function chooseView(view, keys = [], artist = null) {
   if (list) {
     session.pending = null;
     await refreshView();
-    if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
     if (artist && (knowsMore(artist, list) || !list.ids.length)) await tell(refreshMessage({ view, keys, artist })); // their photo and details, for the menu
     return;
   }
@@ -111,23 +109,6 @@ function onGridClick(event) {
   }
 }
 
-/** "Load more albums" under the discovery section: asks for the next batch, and the cards arrive through the storage change. */
-async function loadMoreDiscover() {
-  const button = $('discover-more');
-  if (button.disabled) return;
-  button.disabled = true;
-  button.textContent = 'Loading…';
-  try {
-    const reply = await send({ type: MSG.MORE_DISCOVER, tags: session.tagKeys });
-    if (!reply || !reply.ok || !(reply.ids || []).length) toast('No more albums found for now.');
-  } catch {
-    toast("Couldn't load more albums. Try again.");
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Load more albums';
-  }
-}
-
 /** This page only works inside the Bandcamp profile (the player bar and wishlist live there): if it was opened on its own, go there. */
 async function leaveToProfile() {
   document.body.textContent = 'Opening your Bandcamp profile…';
@@ -148,8 +129,6 @@ async function init() {
   initNewDay(chooseView);
   $('play-all').addEventListener('click', () => toggleList());
   $('album-grid').addEventListener('click', onGridClick);
-  $('discover-grid').addEventListener('click', onGridClick);
-  $('discover-more').addEventListener('click', loadMoreDiscover);
 
   replaceBrokenCovers();
   initPlayer();

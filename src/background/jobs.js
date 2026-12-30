@@ -1,7 +1,8 @@
 // Everything that reads or writes the state goes through one queue, so a like clicked during a refresh is never lost.
 // The service worker can be terminated at any time, so nothing here is kept only in memory in a way that matters:
 // the queue and the in-flight map are just coordination for the current worker instance.
-import { applyFeedback, extendList, extendListMany, fillSongs, moreDiscover, refresh, refreshTags } from '../lib/recommender.js';
+import { applyFeedback, extendList, extendListMany, fillSongs, refresh } from '../lib/recommender.js';
+import { extendTags, refreshTags } from '../lib/tag-list.js';
 import { extendArtist, refreshArtist } from '../lib/artist-list.js';
 import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
@@ -107,11 +108,8 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
     await syncNow();
     const common = { fetch: (...args) => fetch(...args), store };
     if (mode === 'artist') await refreshArtist({ ...common, artist });
-    else {
-      const waits = !(await isLastTry());
-      if (mode === 'tags') await refreshTags({ ...common, tags, labels, force, waits });
-      else await refresh({ ...common, force, mode, waits });
-    }
+    else if (mode === 'tags') await refreshTags({ ...common, tags, labels, force });
+    else await refresh({ ...common, force, mode, waits: !(await isLastTry()) });
     await planRetry();
   }).finally(() => inFlight.delete(key));
   inFlight.set(key, job);
@@ -154,18 +152,13 @@ export const runExtend = ({ view, tags, artist, count = 1 }) => enqueue(async ()
   };
   const extend = async () => {
     if (view === 'artist') return extendArtist({ fetch: fetchFn, store, id: artist.id, count });
-    if (count > 1) return extendListMany({ fetch: fetchFn, store, view, tags, count });
-    const id = await extendList({ fetch: fetchFn, store, view, tags });
+    if (view === 'tags') return extendTags({ fetch: fetchFn, store, tags, count });
+    if (count > 1) return extendListMany({ fetch: fetchFn, store, view, count });
+    const id = await extendList({ fetch: fetchFn, store, view });
     return id ? [id] : [];
   };
   const ids = await extend();
   return slowDown && !ids.length ? null : ids;
-});
-
-/** More albums for the last section of a genre list ("Load more albums"). Resolves with the ids that were added. */
-export const runMoreDiscover = ({ tags }) => enqueue(async () => {
-  if (await isCoolingDown()) return [];
-  return moreDiscover({ fetch: (...args) => fetch(...args), store, tags });
 });
 
 /** The song of some cards that do not have one (a list made by an older version): their pages are read, at a polite pace. */

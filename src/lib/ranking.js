@@ -170,7 +170,7 @@ function takeWeightedTurns(queues, count, usable = () => true, onTake = () => {}
 }
 
 /**
- * The albums of the discover page that may be shown in a genre list: the same rules as the other lists (nothing owned, seen or hidden,
+ * The albums of the discover page that may be shown in a list: the same rules as the other lists (nothing owned, seen or hidden,
  * one album per artist), `count` of them at most. Each tag's albums are taken in turn, so no tag takes over. `found` is { tag: [candidates] }.
  */
 export function pickDiscover(state, found, keys, count, exclude = {}) {
@@ -420,6 +420,7 @@ export function markShown(state, ids) {
 
 export const TIED_ENOUGH = 0.3;   // an album below this only touches the genres of the list (see genreTies)
 const TIE_MIN_SEEN = 4;           // a genre on fewer albums than this, the one being judged left out, says nothing yet
+const MAX_USUAL = 0.5;            // most of the albums known may be of the tags, since those are what the list reads: then what often comes with them would seem no news
 const TIE_PRIOR = 3;              // albums' worth of doubt: a genre seen a few times is pulled to what is common for any album
 
 /**
@@ -445,9 +446,10 @@ export function genreTies(state, keys) {
       seen.set(tag, entry);
     }
   }
-  const usual = albums.length ? carrying / albums.length : 1;
+  const share = albums.length ? carrying / albums.length : 1;
+  const usual = Math.min(share, MAX_USUAL);
   return (candidate) => {
-    if (usual >= 1) return 1;   // every known album carries them: nothing to compare with
+    if (share >= 1) return 1;   // every known album carries them: nothing to compare with
     const listed = new Set((candidate.tags || []).map(normalizeTag).filter((tag) => wanted.has(tag))).size;
     const itself = known[candidate.id] ? 1 : 0;   // (an album is no evidence for itself)
     let sum = listed;
@@ -455,8 +457,8 @@ export function genreTies(state, keys) {
     for (const genre of genresOf(candidate)) {
       const { all, tied } = seen.get(genre) || { all: 0, tied: 0 };
       if (wanted.has(genre) || all - itself < TIE_MIN_SEEN) continue;
-      const share = (tied - (listed ? itself : 0) + TIE_PRIOR * usual) / (all - itself + TIE_PRIOR);
-      sum += Math.max(0, (share - usual) / (1 - usual));
+      const together = (tied - (listed ? itself : 0) + TIE_PRIOR * usual) / (all - itself + TIE_PRIOR);
+      sum += Math.max(0, (together - usual) / (1 - usual));
       count += 1;
     }
     return count ? sum / count : 0;
@@ -464,34 +466,22 @@ export function genreTies(state, keys) {
 }
 
 /**
- * List for a set of genres the user picked ("what do I want to hear today?"): albums that carry at least one of those tags,
- * the ones with more of them first. Among those, the most tied to the genres come first (see genreTies), and among equals the closest to the
- * taste (see score). `tied`: true takes only the ones tied enough, false only the others, undefined both. With several genres they take turns, so the one with more albums does not leave
- * the others out. Albums whose tags weren't read still come from the user's albums of that genre, so they fill the end of the list.
+ * What a list of the tags `keys` makes of an album whose tags are known: `carries` one of them at all, `fits` (tied enough to them, see genreTies: not as a
+ * detail among other genres), and `order(albums)`, best first: the ones with more of the tags, and among those the closest to the taste (see score), which
+ * leaves nothing out. With several tags they take turns, so the one with more albums does not leave the others behind.
  */
-export function pickFocused(state, count, keys, exclude, { allowUnknown = true, tied } = {}) {
+export function tagJudge(state, keys) {
   const wanted = new Set(keys.map(normalizeTag));
-  const ranked = rankedCandidates(state, { ...exclude, keys: [...wanted] });
-  // The genre counts wherever it is among the tags (see genresOf); what is only loosely of the genre goes last, by its score.
-  // What comes only from albums the user doesn't own (`hop`, see recommender.js) goes after what comes from theirs.
-  const weigh = createSourceWeigher(state);
-  const fitOf = createTagFit(state);
-  const tieOf = genreTies(state, keys);
-  const tagged = shuffle(ranked).map((candidate) => { // ties are broken at random, so lists are not always the same
-    const matching = [...new Set((candidate.tags || []).map(normalizeTag))].filter((tag) => wanted.has(tag));
-    const tie = matching.length ? tieOf(candidate) : 0;
-    return { candidate, genre: matching[0], matches: matching.length, tie: Math.round(tie * 10), enough: tie >= TIED_ENOUGH, points: score(candidate, state, weigh, fitOf) };
-  }).filter(({ matches, enough }) => matches > 0 && (tied === undefined || enough === tied))
-    .sort((a, b) => Boolean(a.candidate.hop) - Boolean(b.candidate.hop) || b.matches - a.matches || b.tie - a.tie || b.points - a.points);
-  const groups = groupBy(tagged, (entry) => `${Boolean(entry.candidate.hop)}|${entry.matches}`);
-  const artists = new Set();
-  const usable = (candidate) => !artists.has(candidate.artistId);
-  const onTake = (candidate) => artists.add(candidate.artistId);
-  const picks = [];
-  for (const group of groups) {
-    const queues = groupBy(group, (entry) => entry.genre).map((queue) => queue.map(({ candidate }) => candidate));
-    picks.push(...takeTurns(queues, count - picks.length, usable, onTake));
-  }
-  if (allowUnknown) picks.push(...takeTurns([ranked.filter((candidate) => !candidate.tags)], count - picks.length, usable, onTake));
-  return picks.map((candidate) => candidate.id);
+  const matching = (album) => [...new Set((album.tags || []).map(normalizeTag))].filter((tag) => wanted.has(tag));
+  const carries = (album) => matching(album).length > 0;
+  let tieOf = null;   // (it goes over every album known: worked out when needed)
+  const fits = (album) => { tieOf ||= genreTies(state, keys); return carries(album) && tieOf(album) >= TIED_ENOUGH; };
+  const order = (albums) => {
+    const weigh = createSourceWeigher(state);
+    const fitOf = createTagFit(state);
+    const entries = shuffle([...albums]).map((album) => ({ album, tags: matching(album), points: score(album, state, weigh, fitOf) })) // equals are in random order, so lists are not always the same
+      .sort((a, b) => b.tags.length - a.tags.length || b.points - a.points);
+    return groupBy(entries, ({ tags }) => tags.length).flatMap((group) => takeTurns(groupBy(group, ({ tags }) => tags[0]), group.length)).map(({ album }) => album);
+  };
+  return { carries, fits, order };
 }

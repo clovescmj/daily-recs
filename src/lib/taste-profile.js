@@ -138,15 +138,6 @@ export function scanProgress(state) {
   return { scanned: sources.filter((source) => hashSource(source.url) in index).length, total: sources.length };
 }
 
-/**
- * Why the section of the collection of a genre list is empty, for the note that says so: does the user have albums of the tag (`hasAlbums`),
- * and, if not, is the scan still going (`scanning`, with how far it is). Once every album was read, "not yet" and a count would be false.
- */
-export function emptyCollectionCase(state, keys) {
-  const { scanned, total } = scanProgress(state);
-  return { hasAlbums: knownTags(state).some((tag) => keys.includes(tag.key)), scanning: total > 0 && scanned < total, scanned, total };
-}
-
 const OLD_MAX_TAGS = 8;
 
 /**

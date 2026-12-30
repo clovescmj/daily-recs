@@ -154,11 +154,6 @@ dialog.dr-window:not([open]) { display: none; }
 @keyframes dr-skeleton-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dr-skeleton, .dr-skeleton-cover, .dr-skeleton-line { animation: none; } }
 
-/* ── Heading of a section, with a .dr-icon ── */
-.dr-section-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0 0 var(--dr-space-m); font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); }
-.dr-section-title > span:first-child { display: contents; }
-.dr-section-title .dr-icon { color: var(--dr-text-muted); }
-
 /* ── Empty: nothing to show here, and what to do about it. The icon and the title are optional ── */
 .dr-empty { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: var(--dr-space-xl) 0; list-style: none; text-align: center; white-space: normal; cursor: default; color: var(--dr-text-muted); font-size: var(--dr-font-base); line-height: var(--dr-line-body); }
 .dr-empty-icon { width: 48px; height: 48px; margin-bottom: var(--dr-space-m); fill: var(--dr-icon); }

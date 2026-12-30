@@ -206,7 +206,7 @@ function libraryFingerprint(blob) {
 // Bandcamp's discover page: the albums that carry a tag, whoever owns them
 // ---------------------------------------------------------------------------------------------------------------------
 
-const DISCOVER_SLICES = Object.freeze(['top', 'new']);   // best sellers, and the newest
+export const DISCOVER_SLICES = Object.freeze(['top', 'new']);   // best sellers, and the newest
 const DISCOVER_BATCH = 60;                         // albums asked for at once (a few of them are picked at random)
 
 /** One album of a discover answer as a candidate of the pool (marked `discover`: it never feeds the other lists). Null when it is not usable. */

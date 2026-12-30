@@ -4,7 +4,7 @@ import { emptyState, markPlayed, migrateState, rollShownOver } from '../src/lib/
 import { hashSource } from '../src/lib/taste-sync.js';
 import { createSourceWeigher } from '../src/lib/taste-profile.js';
 import {
-  TIED_ENOUGH, candidateNet, genreTies, isOwned, markShown, pickBest, pickDiscover, pickFocused, pickSources, pickSurprise, score, sourceNet, spreadByGenre,
+  TIED_ENOUGH, candidateNet, genreTies, isOwned, markShown, mayShow, pickBest, pickDiscover, pickSources, pickSurprise, score, sourceNet, spreadByGenre, tagJudge,
 } from '../src/lib/ranking.js';
 
 const candidate = (id, artistId, srcs) => ({ id, artistId, title: `T${id}`, artist: `A${artistId}`, url: `https://c.bandcamp.com/album/${id}`, srcs });
@@ -206,18 +206,19 @@ describe('a page with several artists (a label)', () => {
   });
 });
 
-describe('pickFocused', () => {
+/** The albums of the pool that carry a tag of `keys`, in the order a Tags list puts them. */
+const ordered = (state, keys) => { const judge = tagJudge(state, keys); return judge.order(Object.values(state.pool).filter(judge.carries)).map(({ id }) => id); };
+
+describe('tagJudge', () => {
   const album = (n, tags, srcs = { s: 1 }) => ({ id: String(n), artistId: `a${n}`, title: `T${n}`, artist: `A${n}`, url: `https://c.bandcamp.com/album/${n}`, srcs, tags });
-  test('keeps albums of the chosen genres, more matching tags first, then albums whose tags are unknown', () => {
+  test('an album carries the tags or not, and the ones with more of them come first', () => {
     const state = stateWith([
       album(1, ['pop'], { s: 9, t: 9 }), album(2, ['metal'], { s: 1 }), album(3, ['metal', 'doom'], { s: 1 }),
       album(4, undefined, { s: 1 }), album(5, ['doom'], { s: 2 }),
     ]);
-    const picks = pickFocused(state, 10, ['metal', 'doom']);
+    const picks = ordered(state, ['metal', 'doom']);
     assert.equal(picks[0], '3', 'the one with both genres first');
-    assert.deepEqual(picks.slice(1, 3).sort(), ['2', '5'], 'then those with one (their order between them is random)');
-    assert.equal(picks[3], '4', 'and the unknown last');
-    assert.ok(!pickFocused(state, 10, ['metal']).includes('1'), 'an album of another genre is never picked');
+    assert.deepEqual(picks.slice(1).sort(), ['2', '5'], 'then those with one; not the one of another genre, nor the one with no tags known');
   });
   test('among albums of the genre, the closest to the taste come first: sources, fans, thermometer and the other tags', () => {
     const state = stateWith([]);
@@ -228,19 +229,20 @@ describe('pickFocused', () => {
       state.pool[`rejected${i}`] = album(`rejected${i}`, ['metal', 'doom'], { bad: 15 });             // from an album whose suggestions were turned down
     }
     state.sourceDislikes[hashSource('bad')] = 6;
-    const picks = pickFocused(state, 10, ['metal']);
-    assert.ok(picks.every((id) => id.startsWith('strong')), picks.join(' '));
+    const picks = ordered(state, ['metal']);
+    assert.equal(picks.length, 30, 'the taste only orders: nothing is left out');
+    assert.ok(picks.slice(0, 10).every((id) => id.startsWith('strong')), picks.join(' '));
   });
   test('with several genres each one gets its turn: the one with more albums does not leave the others out', () => {
     const state = stateWith([]);
     for (let i = 0; i < 80; i++) state.pool[`i${i}`] = album(`i${i}`, ['industrial'], { s: 9, t: 9 });
     for (let i = 0; i < 40; i++) state.pool[`g${i}`] = album(`g${i}`, ['goth'], { s: 1 });
-    const picks = pickFocused(state, 50, ['industrial', 'goth']);
+    const picks = ordered(state, ['industrial', 'goth']).slice(0, 50);
     assert.equal(picks.filter((id) => id.startsWith('g')).length, 25);
   });
   test('the genre counts wherever it is among the tags', () => {
     const state = stateWith([album(11, ['alternative', 'coldwave', 'darkwave', 'ebm', 'goth', 'shoegaze']), album(12, ['alternative', 'coldwave'])]);
-    assert.deepEqual(pickFocused(state, 10, ['shoegaze']), ['11']);
+    assert.deepEqual(ordered(state, ['shoegaze']), ['11']);
   });
   describe('how tied an album is to the genres of the list', () => {
     // ebm usually comes with industrial; sludge, hardcore and doom with metal
@@ -258,13 +260,15 @@ describe('pickFocused', () => {
       const tied = genreTies(state, ['industrial']);
       assert.ok(tied(close) > 0.7, String(tied(close)));
       assert.ok(tied(loose) < TIED_ENOUGH, String(tied(loose)));
-      assert.deepEqual(pickFocused(state, 10, ['industrial']), ['close', 'loose'], 'however many albums point at the loose one');
+      const { fits } = tagJudge(state, ['industrial']);
+      assert.ok(fits(close) && !fits(loose), 'however many albums point at the loose one');
     });
-    test('`tied` takes only the ones tied enough, or only the others', () => {
+    test('when nearly every album known has the tag, the genres that come with it still tie an album to it', () => {
       const state = mixed();
-      Object.assign(state.pool, { close, loose });
-      assert.deepEqual(pickFocused(state, 10, ['industrial'], {}, { tied: true }), ['close']);
-      assert.deepEqual(pickFocused(state, 10, ['industrial'], {}, { tied: false }), ['loose']);
+      for (let i = 0; i < 200; i++) state.albumTags[`read-${i}`] = i % 4 ? 'industrial|ebm' : 'industrial';
+      const { fits } = tagJudge(state, ['industrial']);
+      assert.ok(fits(close));
+      assert.ok(!fits(loose));
     });
     test('an umbrella tag and a tag that is no known genre can be the one of the list too', () => {
       const state = mixed();
@@ -284,10 +288,6 @@ describe('pickFocused', () => {
       single.pool.a = album('a', ['metal', 'sludge', 'doom', 'hardcore']);
       assert.equal(genreTies(single, ['metal'])(single.pool.a), 1);
     });
-  });
-  test('one album per artist', () => {
-    const state = stateWith([album(1, ['metal']), { ...album(2, ['metal']), artistId: 'a1' }]);
-    assert.equal(pickFocused(state, 10, ['metal']).length, 1);
   });
 });
 
@@ -361,9 +361,10 @@ describe('how much each album counts', () => {
     const tagged = (id, artist, tags) => ({ ...candidate(id, artist, { u: 3 }), tags });
     const state = stateWith([tagged('a', 'x', ['ebm']), tagged('b', 'y', ['ebm']), tagged('c', 'z', ['ebm']), tagged('d', 'x', ['ebm', 'metal'])]);
     state.scoped = { 99: { keys: ['ebm'], artistId: 'x', near: ['b'] } };
-    assert.deepEqual(pickFocused(state, 4, ['ebm']), ['c'], 'artist x and the neighbour b are out of the ebm list');
-    assert.deepEqual(pickFocused(state, 4, ['ebm', 'industrial']).sort(), ['c'], 'and of a list that shares ebm');
-    assert.ok(pickFocused(state, 4, ['metal']).includes('d'), 'but not of a list of another genre');
+    const shown = (keys) => ordered(state, keys).filter((id) => mayShow(state, { keys })(state.pool[id])).sort();
+    assert.deepEqual(shown(['ebm']), ['c'], 'artist x and the neighbour b are out of the ebm list');
+    assert.deepEqual(shown(['ebm', 'industrial']), ['c'], 'and of a list that shares ebm');
+    assert.ok(shown(['metal']).includes('d'), 'but not of a list of another genre');
     assert.deepEqual(pickBest(state, 4).sort(), ['a', 'b', 'c', 'd'], 'nor of the daily lists');
   });
 
@@ -371,7 +372,7 @@ describe('how much each album counts', () => {
     const one = { ...candidate('a', 'a', { u: 3 }), tags: ['ebm'] };
     const three = { ...candidate('b', 'b', { u: 3, v: 3, w: 3 }), tags: ['ebm'] };
     const state = stateWith([one, three]);
-    assert.deepEqual(pickFocused(state, 2, ['ebm']), ['b', 'a']);
+    assert.deepEqual(ordered(state, ['ebm']), ['b', 'a']);
   });
 
   test('pickSources never picks pages the extension cannot read (labels on their own domain)', () => {

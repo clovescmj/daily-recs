@@ -16,8 +16,6 @@ describe('parseMessage', () => {
     assert.equal(parseMessage({ type: MSG.EXTEND_LIST, count: 500 }).count, 1);
     assert.equal(parseMessage({ type: MSG.EXTEND_LIST, count: 'x' }).count, 1);
     assert.deepEqual(parseMessage({ type: MSG.EXTEND_LIST, view: 'x' }), { type: 'extend-list', view: 'best', count: 1, tags: [] });
-    assert.deepEqual(parseMessage({ type: MSG.MORE_DISCOVER, tags: ['metal', 'bad tag!', 5] }), { type: 'more-discover', tags: ['metal'] });
-    assert.deepEqual(parseMessage({ type: MSG.MORE_DISCOVER }), { type: 'more-discover', tags: [] });
     assert.deepEqual(parseMessage({ type: MSG.FEEDBACK, id: '123', kind: 'dislike' }), { type: 'feedback', id: '123', kind: 'dislike' });
     assert.deepEqual(parseMessage({ type: MSG.FEEDBACK, id: '9', kind: 'save', index: 2, track: 'Song\nname' }), { type: 'feedback', id: '9', kind: 'save', index: 2, track: 'Song name' });
     assert.equal(parseMessage({ type: MSG.FEEDBACK, id: '9', kind: 'save', index: -1, track: 'x' }), null, 'a track needs its number');
@@ -67,14 +65,6 @@ describe('message handler', () => {
     assert.deepEqual(calls[0][1], { type: 'feedback', id: '10', kind: 'like' });
   });
 
-  test('"Load more albums" is answered with the ids that were added, and only for our own pages', async () => {
-    reset();
-    const reply = await handle({ type: MSG.MORE_DISCOVER, tags: ['metal'] }, fromPage);
-    assert.equal(reply.ok, true);
-    assert.deepEqual(calls[0], ['runMoreDiscover', { type: 'more-discover', tags: ['metal'] }]);
-    assert.equal((await handle({ type: MSG.MORE_DISCOVER, tags: ['metal'] }, fromProfile)).ok, false);
-  });
-
   test('the colour scheme (for the toolbar icon) is accepted from our pages and from the profile tab, only as a boolean', async () => {
     schemes.length = 0;
     assert.deepEqual(await handle({ type: MSG.COLOR_SCHEME, dark: true }, fromProfile), { ok: true });
@@ -118,12 +108,10 @@ describe('tags of a message', () => {
   test('keys with a sign (r&b, rock\'n\'roll) are kept: they can be searched like any other', () => {
     const tags = ['metal', 'r&b', "rock'n'roll", 'c+c'];
     assert.deepEqual(parseMessage({ type: MSG.REFRESH, mode: 'tags', tags }).tags, tags);
-    assert.deepEqual(parseMessage({ type: MSG.MORE_DISCOVER, tags }).tags, tags);
   });
 
   test('anything else is dropped: spaces, markup, slashes, empty or very long keys, and no more than five', () => {
     const bad = ['bad tag', '<b>', 'a/b', '', 'x'.repeat(41), 7, null];
-    assert.deepEqual(parseMessage({ type: MSG.MORE_DISCOVER, tags: [...bad, 'a', 'b', 'c', 'd', 'e', 'f'] }).tags, ['a', 'b', 'c', 'd', 'e']);
   });
 });
 

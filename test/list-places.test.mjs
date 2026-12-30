@@ -42,14 +42,14 @@ const stateWith = () => ({
   pool: Object.fromEntries(['1', '2', '3', '4', '5', '6'].map((id) => [id, { id }])),
   surprise: { date: day, ids: ['1', '2', '3'] },
   today: { date: day, ids: ['4', '5'] },
-  tagLists: { 'doom+metal': { date: day, tags: ['doom', 'metal'], ids: ['6'], discover: ['1'] } },
+  tagLists: { 'doom+metal': { date: day, tags: ['doom', 'metal'], ids: ['6', '1'] } },
 });
 
 test('the albums of a list are found by its name, as the page shows them', () => {
   const state = stateWith();
   assert.deepEqual(listAlbums(state, listName({ view: 'surprise', day })), ['1', '2', '3']);
   assert.deepEqual(listAlbums(state, listName({ view: 'best', day })), ['4', '5']);
-  assert.deepEqual(listAlbums(state, listName({ view: 'tags', tagKeys: ['metal', 'doom'], day })), ['6', '1'], 'the discovery section comes after');
+  assert.deepEqual(listAlbums(state, listName({ view: 'tags', tagKeys: ['metal', 'doom'], day })), ['6', '1']);
   state.dismissed = ['2'];
   delete state.pool[3];
   assert.deepEqual(listAlbums(state, listName({ view: 'surprise', day })), ['1'], 'not the hidden ones, nor the ones that are gone');

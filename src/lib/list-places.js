@@ -100,7 +100,7 @@ export function listAlbums(state, name) {
 /** Every album of the list called `name`, the hidden ones too (see cursorIn). */
 export function listOrder(state, name) {
   const list = listCalled(state, name);
-  return list ? [...list.ids, ...(list.discover || [])] : [];
+  return list ? [...list.ids] : [];
 }
 
 /** What the list called `name` is: { view, keys, artist, list }. `list` is null when it was not made, and `artist` is the one of that list. */

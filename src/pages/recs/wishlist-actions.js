@@ -128,7 +128,7 @@ export async function dislikeAlbum(id) {
   // "Don't show music like this": the album, its artist and what is closely tied to it stop coming. Inside a genre list that holds only for lists
   // of those genres (the genres go along); anywhere else it holds everywhere. The wishlist is not touched: only the heart changes it.
   const feedback = send({ type: MSG.FEEDBACK, id, kind: 'dislike', ...(from.view === 'tags' ? { tags: from.keys } : {}) }).catch(() => undefined);
-  const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(from); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
+  const replacement = requestReplacement(from); // a new album takes its place
   if (wasPlaying) {
     continueAfterRemoval(next);
     if (!next) replacement.then((newId) => newId && playAlbum(newId, null, 'list', from.name)); // it was the last one: the new album plays when it arrives

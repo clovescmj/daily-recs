@@ -5,10 +5,12 @@ a small adjustment raises the patch number.
 
 ## Unreleased
 - The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.
+- Tags lists were made again, and they go much further. They start from your albums with the tag and from Bandcamp Discover at the same time, and follow what all of those albums point at, in one list: the section "From Bandcamp Discover" and its button are gone. An album still has to be really of the genre, and the ones that only touch it no longer complete a short list. Your taste orders the list and leaves nothing out. It keeps growing while you listen, up to 300 albums a day, and says so when there is nothing left.
 - Lists of artists and labels have one title, "Music related to…", and the texts for loading, the end and nothing found say the same.
 - Artist lists: an album that shares a single style with the artist, and is mostly of others, no longer gets in through links alone. Very popular albums used to show up in lists they had little to do with.
 - The button "Play a song while waiting" of the first load is gone.
 - When Bandcamp asks to slow down while a list looks for more albums, the line under the list says so and it tries again by itself in 5 minutes. It used to stop without a word, and to try again only when another song played.
+- Fixed: when you went to another list while the one before was still looking for more albums, the new one stayed at the few it opened with, without a word, until a song played. Now it looks for more as soon as the other one ends.
 - The top bar no longer moves 1px down on Artist and Tags lists.
 
 ## 1.8.1

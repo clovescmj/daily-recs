@@ -30,7 +30,7 @@ const LABEL_BATCH = 8;           // ...and each time it grows
 const MAX_CATALOG = 200;         // albums of a label kept to be read
 
 /** Runs `read` on each item, READERS at a time and at a polite pace. Returns the error that stopped it (Bandcamp asked to slow down, or keeps failing), or null. */
-async function readEach(items, pacing, read) {
+export async function readEach(items, pacing, read) {
   const queue = [...items];
   let failures = 0;
   let stopped = null;

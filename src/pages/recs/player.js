@@ -8,7 +8,8 @@ import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
-import { isFinished } from '../../lib/state.js';
+import { isFinished, isSearchView } from '../../lib/state.js';
+import { tagName } from '../../lib/taste-profile.js';
 import { esc } from './dom.js';
 import { renderViewSwitch, titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
@@ -507,33 +508,28 @@ function setMoreStatus(kind, n = 0) {
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
   } else if (kind === 'slow') line.innerHTML = '<span>Bandcamp asked us to slow down</span><span class="more-status-sub">More albums will come by themselves in a few minutes.</span>';
   else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more music related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
+  else if (kind === 'end' && session.view === 'tags') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more ${esc(session.tagKeys.map((key) => tagName(session.state, key)).join(' + '))} albums for now.</span>`;
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
 /** Called on every render: while a batch is being found, its albums arrive round by round; the line counts them. */
 function syncMoreStatus() {
   if (more.kind === 'off' || more.kind === 'added') return;
-  if (more.key !== radioListKey() || radioOff()) { setMoreStatus('off'); return; }   // another list is on screen
+  if (more.key !== radioListKey()) { setMoreStatus('off'); return; }   // another list is on screen
   if (more.kind !== 'finding') return;
   const found = Math.max(0, visibleCardIds().length - more.base);
   if (found !== more.found) setMoreStatus('finding', found);
 }
 
-/** A Tags list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. */
-const radioOff = (name = listOnScreen()) => {
-  const { view, list } = listRef(session.state, name);
-  return view === 'tags' && Boolean(list && list.discover);
-};
-
-/** True when the list called `name` is of an artist and everything related was found: nothing more can come today. */
-const artistEnded = (name, state = session.state) => { const { view, list } = listRef(state, name); return view === 'artist' && isFinished(list); };
+/** True when everything of a Tags or Artist list was found: nothing more can come today. */
+const listEnded = (name, state = session.state) => isFinished(listRef(state, name).list);
 
 /** Asks for the next batch of the list called `name` in the background. Resolves with the ids that were added (none when nothing more fits). Only the list on the page has the line that says so. */
 async function loadMoreAlbums(name) {
   const onPage = () => name === listOnScreen();
-  if (radioBusy || radioOff(name) || (onPage() && session.pending)) return [];
+  if (radioBusy || (onPage() && session.pending)) return [];
   const { view, keys, artist } = listRef(session.state, name);
-  if (artistEnded(name)) { if (onPage()) { more.key = name; setMoreStatus('end'); } return []; }
+  if (listEnded(name)) { if (onPage()) { more.key = name; setMoreStatus('end'); } return []; }
   radioBusy = true;
   const shown = onPage();
   if (shown) { Object.assign(more, { key: name, base: visibleCardIds().length }); setMoreStatus('finding'); }
@@ -550,13 +546,14 @@ async function loadMoreAlbums(name) {
     if (slow) waitForBandcamp(name);
     else if (ids.length) await waitForAlbums(name, ids);
     else pause();
-    if (artist && !ids.length) answered = artistEnded(name, await loadState());   // (Bandcamp may have asked to slow down: that is not the end)
+    if (isSearchView(view) && !ids.length) answered = listEnded(name, await loadState());   // (one that did not get to the end may have more later)
   } catch {
     pause();
   } finally {
     radioBusy = false;
   }
-  if (shown && more.key === name) setMoreStatus(!onPage() || radioOff(name) ? 'off' : ids.length ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', ids.length);
+  if (shown && more.key === name) setMoreStatus(!onPage() ? 'off' : ids.length ? 'added' : slow ? 'slow' : answered ? 'end' : 'off', ids.length);
+  if (!onPage() || sourceList().name !== name) maintainRadio();   // the list on the page, or the one that plays, had to wait for this one
   return ids;
 }
 
@@ -590,8 +587,8 @@ export function maintainRadio() {
 
 function keepAhead(source) {
   const { name, ids, onScreen } = source;
-  if (radioBusy || radioOff(name)) return;
-  if (artistEnded(name)) {   // (nothing to ask for: the line under the list says so)
+  if (radioBusy) return;
+  if (listEnded(name)) {   // (nothing to ask for: the line under the list says so)
     if (onScreen && more.kind === 'off' && ids.length) { more.key = name; setMoreStatus('end'); }
     return;
   }
@@ -772,7 +769,7 @@ function trackUrl(album, track) {
 const canGoBack = () => history.length > 1;
 
 /** The next button: always on while the radio can still bring albums (at the end of what is loaded it asks for more, or says there are none). */
-const canGoForward = () => Boolean(whatIsNext()) || (!radioOff() && listIds().length < RADIO_MAX);
+const canGoForward = () => Boolean(whatIsNext()) || (!listEnded(sourceList().name) && listIds().length < RADIO_MAX);
 
 function snapshot() {
   const { current, album } = player;

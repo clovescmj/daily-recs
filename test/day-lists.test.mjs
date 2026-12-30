@@ -2,7 +2,8 @@
 // date, no page read twice for nothing, and nothing lost when Bandcamp asks to slow down.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { refresh, refreshTags, extendList, extendListMany, moreDiscover, applyFeedback, fillSongs } from '../src/lib/recommender.js';
+import { refresh, extendList, extendListMany, applyFeedback, fillSongs } from '../src/lib/recommender.js';
+import { extendTags, refreshTags } from '../src/lib/tag-list.js';
 import { DAILY_COUNT, markPlayed } from '../src/lib/state.js';
 import { createFakeBandcamp } from './helpers/fake-bandcamp.js';
 import { createMemoryStore } from './helpers/memory-store.js';
@@ -21,7 +22,7 @@ function setup(options) {
     tags: (keys, extra) => refreshTags({ ...common, tags: keys, ...extra }),
     radio: (view, extra) => extendListMany({ ...common, view, count: 50, ...extra }),
     one: (view) => extendList({ ...common, view }),
-    more: (keys) => moreDiscover({ ...common, tags: keys }),
+    moreTags: (keys) => extendTags({ ...common, tags: keys, count: 50 }),
   };
 }
 const play = async (store, ids) => { const state = await store.load(); for (const id of ids) markPlayed(state, id); await store.save(state); };
@@ -70,7 +71,7 @@ describe('between the lists of a day, new albums come first', () => {
     await ctx.run({ mode: 'surprise' });
     await ctx.tags(['metal']);
     await ctx.radio('surprise');
-    await ctx.radio('tags', { tags: ['metal'] });
+    await ctx.moreTags(['metal']);
     await ctx.one('surprise');
     const { surprise, tagLists, today: best } = await ctx.store.load();
     assert.ok(surprise.ids.length && tagLists.metal.ids.length);
@@ -78,15 +79,16 @@ describe('between the lists of a day, new albums come first', () => {
     assert.deepEqual(best.ids.slice(0, 12), played, 'the list where they played keeps them');
   });
 
-  test('the discovery section of a Tags list leaves out what was played today too', async () => {
-    const albums = Array.from({ length: 25 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `Found ${i}`, artist: `Found Artist ${i}`, url: `https://found${i}.bandcamp.com/album/found-${i}` }));
-    const ctx = setup({ libraryCount: 40, wishlistCount: 0, sourceTags: () => ['pop'], candidateTags: () => ['pop'], discover: () => albums });
-    const first = (await ctx.tags(['metal'])).tagLists.metal.discover;
+  test('the albums of the discover page in a Tags list leave out what was played today too', async () => {
+    const albums = Array.from({ length: 80 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `Found ${i}`, artist: `Found Artist ${i}`, url: `https://found${i}.bandcamp.com/album/found-${i}` }));
+    const ctx = setup({ libraryCount: 40, wishlistCount: 0, sourceTags: () => ['pop'], candidateTags: () => ['pop'], discover: () => albums, discoverPageTags: () => ['metal', 'goth'] });
+    const first = (await ctx.tags(['metal'])).tagLists.metal.ids;
     await play(ctx.store, first.slice(0, 10));
-    const second = (await ctx.tags(['goth'])).tagLists.goth.discover;
+    const second = (await ctx.tags(['goth'])).tagLists.goth.ids;
     assert.deepEqual(second.filter((id) => first.slice(0, 10).includes(id)), []);
-    assert.equal(second.length, 15);
-    assert.ok(second.slice(0, 5).every((id) => !first.includes(id)), 'the ones not shown yet come first');
+    const repeated = second.map((id) => first.includes(id));
+    assert.ok(repeated.includes(false));
+    assert.ok(!repeated.includes(true) || repeated.lastIndexOf(false) < repeated.indexOf(true), 'the ones not shown yet come first');
   });
 });
 
@@ -101,6 +103,7 @@ describe('the albums that were bought since the last list', () => {
 
   test('a Tags list still comes when the profile page cannot be read: with the library of the last time', async () => {
     const ctx = setup({ libraryCount: 40, wishlistCount: 0, ...metal });
+    await ctx.run();
     await ctx.tags(['metal']);
     ctx.fake.failures.push({ match: /bandcamp\.com\/tester$/, status: 500 });
     const state = await ctx.tags(['metal'], { force: true });
@@ -130,25 +133,6 @@ describe('a small collection', () => {
     ctx.fake.calls.length = 0;
     await ctx.radio('best');
     assert.deepEqual(reads(ctx.fake).sort(), own.slice(0, 3).sort());
-  });
-});
-
-describe('Bandcamp asks to slow down while more albums of the discover page load', () => {
-  test('the pages that were not read are kept for the next time, and the list is not marked as done', async () => {
-    const albums = Array.from({ length: 200 }, (_, i) => ({ id: 700000 + i, artistId: 710000 + i, title: `Found ${i}`, artist: `Found Artist ${i}`, url: `https://found${i}.bandcamp.com/album/found-${i}` }));
-    const ctx = setup({ libraryCount: 40, wishlistCount: 0, sourceTags: (n) => (n < 3 ? ['metal'] : ['pop']), candidateTags: () => ['pop'], discover: () => albums });
-    await ctx.tags(['metal']);
-    const state = await ctx.store.load();
-    const list = state.tagLists.metal;
-    list.discoverMore = { items: [], next: [{ tag: 'metal', slice: 'top', cursor: 'c:60' }, { tag: 'heavy-metal', slice: 'top', cursor: 'c:60' }] };
-    await ctx.store.save(state);
-    ctx.fake.failures.push({ match: /discover_web/, status: 429 });
-    assert.deepEqual(await ctx.more(['metal']), []);
-    const after = (await ctx.store.load()).tagLists.metal;
-    assert.equal(after.discoverMore.next.length, 2);
-    assert.equal(after.discoverDone, undefined);
-    ctx.fake.failures.length = 0;
-    assert.ok((await ctx.more(['metal'])).length, 'and the next click goes on from there');
   });
 });
 

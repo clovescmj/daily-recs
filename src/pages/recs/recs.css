@@ -53,10 +53,10 @@
 .artist-message:empty { padding: 0 0 var(--dr-space-xs); }
 
 /* Until the page knows what to show (the opening screen or a list), it stays blank: no flash of the wrong state. main.js lifts it. */
-.is-booting .page-header, .is-booting .loading, .is-booting .dr-grid, .is-booting .dr-section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
+.is-booting .page-header, .is-booting .loading, .is-booting .dr-grid, .is-booting .status-box { visibility: hidden; }
 
 /* ── Opening screen ──────────────────────────────────────────────────────────────────────────────────────────────── */
-.is-landing .page-header, .is-landing .loading, .is-landing .dr-grid, .is-landing .dr-section-title, .is-landing .discover { display: none; }
+.is-landing .page-header, .is-landing .loading, .is-landing .dr-grid { display: none; }
 .landing { text-align: center; padding: var(--dr-space-2xl) 0 var(--dr-space-xl); min-height: 380px; transition: opacity var(--dr-dur-base) var(--dr-ease); } /* min-height: room for the menus (landing.js measures it): no jump when it opens */
 .landing.is-leaving { opacity: 0; pointer-events: none; }  /* "Start digging": it fades out, then the list fades in (is-revealing) */
 .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: dr-fade-in var(--dr-dur-base) var(--dr-ease); }
@@ -94,13 +94,10 @@
 @media (prefers-reduced-motion: reduce) { .landing, .loading { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
-.dr-section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }
-.discover { margin-top: var(--dr-space-xl); padding-top: var(--dr-space-xl); border-top: 1px solid var(--dr-line); }   /* the line above "From Bandcamp Discover" is what tells it apart from the albums of the collection */
-.discover-more { display: flex; justify-content: center; margin: var(--dr-space-xl) 0 var(--dr-space-s); }
+.status-box--icon .dr-icon { color: var(--dr-text-muted); }
 .dr-grid > .status-box--icon { grid-column: 1 / -1; margin-bottom: 0; }   /* the note of a list with nothing from the collection: the status box, with an icon */
 .status-box--icon { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-space-m); }
 .status-box--icon strong { display: inline; white-space: normal; }
-.status-box--icon .note-aside { margin-left: auto; padding-left: var(--dr-space-m); color: var(--dr-text-muted); white-space: nowrap; }
 .dr-grid > .dr-empty { grid-column: 1 / -1; }
 /* ── Footer ───────────────────────────────────────────────────────────────────────────────────────────── */
 .page-footer { margin: var(--dr-space-2xl) 0 var(--dr-space-s); padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-line); font-size: var(--dr-font-s); color: var(--dr-text-faint); }
