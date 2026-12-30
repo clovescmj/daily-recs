@@ -66,7 +66,7 @@
         <div class="transport"><div class="prev"><div class="icon prev-icon" role="button" tabindex="0" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M4 2h4v20H4zM8 12 24 2v20zM22 12 38 2v20z"/></svg></div></div><div class="next"><div class="icon next-icon" role="button" tabindex="0" aria-label="Next track" title="Next track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M34 2h4v20h-4zM4 2l16 10L4 22zM18 2l16 10L18 22z"/></svg></div></div></div>
       </div>
       <div class="col col-4-15 controls-extra">
-        <a href="#" class="x-btn x-queue" role="button" aria-haspopup="dialog" aria-expanded="false" title="Recommendations queue" aria-label="Recommendations queue">${svg(P.queue, 'x-icon', '', 'Recommendations queue')}</a>
+        <a href="#" class="x-btn x-queue" role="button" aria-haspopup="dialog" aria-expanded="false" title="Queue" aria-label="Queue">${svg(P.queue, 'x-icon', '', 'Queue')}</a>
         <a href="#" class="x-btn x-saved" role="button" aria-haspopup="dialog" aria-expanded="false" title="Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
         <span class="dr-sep" aria-hidden="true"></span>
         <div class="vol">
@@ -75,8 +75,8 @@
             <div class="vol-control-outer"><div class="vol-control"></div></div></div>
         </div>
       </div></div>
-      <div class="queue" role="dialog" aria-label="Recommendations queue">
-        <div class="queue-header"><div class="queue-title"><h2>Recommendations queue</h2><span class="q-count"></span></div><button type="button" class="dr-icon-button q-close" aria-label="Close queue" title="Close queue">${svg(P.close, '', '', 'Close queue')}</button></div>
+      <div class="queue" role="dialog" aria-label="Queue">
+        <div class="queue-header"><div class="queue-title"><h2>Queue</h2><span class="q-count"></span></div><button type="button" class="dr-icon-button q-close" aria-label="Close queue" title="Close queue">${svg(P.close, '', '', 'Close queue')}</button></div>
         <ol></ol>
         <div class="queue-foot"><span class="q-foot"></span></div>
       </div>

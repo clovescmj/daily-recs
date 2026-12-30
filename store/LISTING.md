@@ -51,7 +51,7 @@ New music on Bandcamp every day, picked for your taste, from artists who aren't 
   1. `store/images/screenshot-1-daily-1280x800.png`: the recommendations list ("New music every day, for your taste"). The bar of the lists is drawn over the capture, which is of an older version.
   2. `store/images/screenshot-2-modes-1280x800.png`: Best matches, Surprise me, Artist and Tags ("Start where you want").
   3. `store/images/screenshot-3-liked-1280x800.png`: Liked Songs and its Backup & export link ("Keep the songs you love").
-  4. `store/images/screenshot-4-queue-1280x800.png`: the recommendations queue ("Always know what's next").
+  4. `store/images/screenshot-4-queue-1280x800.png`: the queue ("Always know what's next").
   5. `store/images/screenshot-5-wishlist-1280x800.png`: the heart adds to the Bandcamp wishlist ("Straight to your wishlist").
 - Small promo tile 440×280 (required) and marquee 1400×560: already in `store/images/`.
 
