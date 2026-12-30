@@ -1,5 +1,6 @@
 // The switch between the lists (Best matches, Surprise me, Artist, Tags), the pickers behind the last two, and the heading that says which list is on the page.
 import { listTitle, titleTags } from '../../lib/list-places.js';
+import { artistsOfToday } from '../../lib/state.js';
 import { createArtistPicker } from './artist-picker.js';
 import { $, alignDropdown, esc } from './dom.js';
 import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
@@ -90,11 +91,14 @@ function toggleMenu(button) {
   (button === 'view-tags' ? picker : artists).focus();
 }
 
+/** The artists that have a list of today, but not the one on the page. */
+const otherArtists = () => artistsOfToday(session.state).filter(({ id }) => session.view !== 'artist' || id !== session.tagKeys[0]);
+
 /** Wires the switch. `onChoose(view, keys, artist)` is called when the user picks a list. */
 export function initViewSwitch(onChoose) {
   const choose = (...choice) => { closeMenus(); onChoose(...choice); };
   picker = createTagPicker($('tags-menu'), { withButton: true, onGo: (keys) => choose('tags', keys) });
-  artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist));
+  artists = createArtistPicker($('artist-menu'), (artist) => choose('artist', [artist.id], artist), otherArtists);
   $('view-best').addEventListener('click', () => choose('best'));
   $('view-surprise').addEventListener('click', () => choose('surprise'));
   for (const button of Object.keys(MENUS)) $(button).addEventListener('click', () => toggleMenu(button));

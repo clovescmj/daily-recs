@@ -43,7 +43,7 @@ export const emptyState = () => ({
   sourceDislikes: {},    // hashed source url -> dislikes that came from it
   today: null,           // { date, ids } – best matches, built first
   tagLists: {},          // "metal+noise" -> { date, ids, tags: [keys], discover?: [ids], discoverFailed?: true }: lists built around the user's own genres (discover: albums of Bandcamp's discover page, added when the user's own were few)
-  artistLists: {},       // artist id -> { date, ids, artist: { id, name, url }, search (see related.js), done?: true, styles?, discover?, discoverMore?, discoverDone?, discoverFailed? }: lists of related artists. One of another day is not shown: the next one starts from what it found
+  artistLists: {},       // artist id -> { date, made (ms), ids, artist: { id, name, url, photo? }, search (see related.js), done?: true, styles?, discover?, discoverMore?, discoverDone?, discoverFailed? }: lists of related artists. One of another day is not shown: the next one starts from what it found
   surprise: null,        // { date, ids } – built only when asked; the best list stays saved next to it
   owned: null,           // snapshot of the user's library (see loadLibrary)
   wishQueue: [],         // wishlist operations waiting for the profile tab: [{ op, id, bandId }]
@@ -142,6 +142,10 @@ export function forgetOldLists(state, today) {
   const artists = old(state.artistLists).sort((a, b) => state.artistLists[b].date.localeCompare(state.artistLists[a].date));
   for (const key of artists.slice(MAX_REMEMBERED_ARTISTS)) delete state.artistLists[key];
 }
+
+/** The artists that have a list of `today`, the latest first. */
+export const artistsOfToday = (state, today = todayKey()) => Object.values(searchLists(state || {}, 'artist'))
+  .filter((list) => list.date === today).sort((a, b) => (b.made || 0) - (a.made || 0)).map((list) => list.artist);
 
 /** The list of a view for `today`, or null. `keys`: what a Tags or Artist list was asked for, its tags or the id of its artist. */
 export function listFor(state, view, keys = [], today = todayKey()) {

@@ -6,6 +6,8 @@ a small adjustment raises the patch number.
 ## 1.8.0
 - New list: **Artist**. Search for any artist on Bandcamp (with photo, city and genre, so you pick the right one) and get "Artists related to {artist}": albums linked to theirs, and to each other, that also share their genres, one for each artist. It does not depend on your collection. Like the other lists it is new every day, without what you already played: the search goes on from where it stopped the day before (the last ten artists are remembered). It grows while you listen. When there are few related albums, or the list ends, a second section, "More in this style", brings albums of Bandcamp's discover page with the artist's styles.
 - Tags lists stay closer to the genre: albums that only carry the tag among many of other genres are left out, and come in, at the end, only while the list has fewer than 20. The ones most tied to the genre come first.
+- The menu of the Artist button shows "Today's artists" while the field is empty: the artists whose list you already made today, but not the one on the page. A click opens the list at once.
+- A text field with the focus has a single blue border.
 - Each list goes on from where it stopped when you come back to it during the day, also after a reload.
 - A Tags list waits when Bandcamp asks to slow down, instead of coming out shorter.
 - The four list buttons are one group, in the order Best matches, Surprise me, Artist, Tags. The title says which list is on the page, with the artist or the tags in bold, under a small "Today's recommendations". The descriptions of the lists (on the opening screen and when you point at a button) and of the extension were rewritten.

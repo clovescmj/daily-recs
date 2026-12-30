@@ -253,7 +253,7 @@ export async function refreshArtist({ fetch: fetchFn, store, artist, now = new D
     const albums = onePerArtist([...related.order(got), ...left], [], allowed);
     if (stopped && !albums.length) throw stopped;   // (with something to show, the list is made and goes on from there later)
 
-    const list = { date: today, artist: wanted, ids: addRelated(state, albums), ...(!stopped && !related.toRead().length ? { done: true } : {}) };
+    const list = { date: today, made: now.getTime(), artist: wanted, ids: addRelated(state, albums), ...(!stopped && !related.toRead().length ? { done: true } : {}) };
     if (before && before.discover) {
       const section = onePerArtist(unheard(before.discover), albums).map((album) => album.id);
       const { styles, discoverMore, discoverDone, discoverFailed } = before;

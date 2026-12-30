@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanArtist, parseMusicLinks, searchArtists } from '../src/lib/bandcamp.js';
+import { artistsOfToday } from '../src/lib/state.js';
 import { MSG, parseMessage } from '../src/lib/messages.js';
 import { listName, listTitle } from '../src/lib/list-places.js';
 import { rankArtists } from '../src/pages/recs/artist-picker.js';
@@ -22,6 +23,13 @@ test('the search sends only the text, and drops labels and what is not usable', 
   await assert.rejects(searchArtists(async () => ({ ok: true, json: async () => ({}) }), 'nov'));
 });
 
+test('an artist without a photo shows the cover the search gives', async () => {
+  const band = (extra) => ({ type: 'b', id: 71, name: 'Nova', item_url_root: 'https://nova.bandcamp.com', ...extra });
+  const results = [band({ img: 'https://f4.bcbits.com/img/12_23.jpg', art_id: 12, img_id: null }), band({ id: 72, img: 'https://f4.bcbits.com/img/0034_23.jpg', art_id: null, img_id: 34 })];
+  const found = await searchArtists(async () => ({ ok: true, json: async () => ({ auto: { results } }) }), 'nov');
+  assert.deepEqual(found.map(({ photo }) => photo), ['https://f4.bcbits.com/img/a12_23.jpg', 'https://f4.bcbits.com/img/0034_23.jpg']);
+});
+
 test('the same name comes first, and what still matches stays', () => {
   const found = [named('1', 'Supernova'), named('2', 'Someone Else'), named('3', 'Nova Twins'), named('4', 'Nóva')];
   const previous = [named('5', 'Novak'), named('6', 'Noir'), named('3', 'Nova Twins')];
@@ -37,6 +45,16 @@ test('messages carry a clean artist, and a list of an artist without one is refu
   assert.equal(parseMessage({ type: MSG.REFRESH, mode: 'artist' }), null);
   assert.equal(parseMessage({ type: MSG.EXTEND_LIST, view: 'artist', artist: { ...NOVA, url: 'https://evil.example/' } }), null);
   assert.equal(cleanArtist({ ...NOVA, id: '7;1' }), null);
+});
+
+test('the artists that have a list of today, the latest first, with their photo', () => {
+  const photo = 'https://f4.bcbits.com/img/1_3.jpg';
+  assert.deepEqual(cleanArtist({ ...NOVA, photo }), { ...NOVA, photo });
+  assert.deepEqual(cleanArtist({ ...NOVA, photo: 'https://evil.example/a.jpg' }), NOVA);
+  const of = (id, date, made) => ({ date, made, ids: [], artist: named(id, `Artist ${id}`) });
+  const state = { artistLists: { 1: of('1', '2026-02-02', 5), 2: of('2', '2026-02-01', 9), 3: of('3', '2026-02-02', 8) } };
+  assert.deepEqual(artistsOfToday(state, '2026-02-02').map(({ id }) => id), ['3', '1']);
+  assert.deepEqual(artistsOfToday(null, '2026-02-02'), []);
 });
 
 test('the albums of an artist page', () => {

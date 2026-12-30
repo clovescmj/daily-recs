@@ -22,13 +22,18 @@ export function rankArtists(text, found, previous = []) {
 
 let pickers = 0;
 
-/** Fills `root` with the picker. `onPick(artist)` runs with { id, name, url }. Returns { focus, clear }. */
-export function createArtistPicker(root, onPick, search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
+/**
+ * Fills `root` with the picker. `onPick(artist)` runs with { id, name, url, photo? }. `recent()` gives the artists to offer while the field is empty:
+ * those whose list of today is a click away. Returns { focus, clear }.
+ */
+export function createArtistPicker(root, onPick, recent = () => [], search = (text) => searchArtists((...args) => fetch(...args), text, { retries: 0 })) {
   const listId = `artist-results-${pickers += 1}`;
   root.innerHTML = `<input class="dr-field" type="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="${listId}" placeholder="Search for an artist" aria-label="Search for an artist" autocomplete="off" spellcheck="false">
+    <div class="dr-menu-head" hidden><b>Today's artists</b></div>
     <div class="artist-results" id="${listId}" role="listbox" aria-label="Artists"></div><p class="artist-message" role="status"></p>`;
   const field = root.querySelector('.dr-field');
   const box = root.querySelector('.artist-results');
+  const head = root.querySelector('.dr-menu-head');
   const message = root.querySelector('.artist-message');
   let results = [];
   let active = -1;      // the row the arrows are on
@@ -47,7 +52,14 @@ export function createArtistPicker(root, onPick, search = (text) => searchArtist
     results = artists;
     active = -1;
     message.textContent = text;
+    head.hidden = true;
     draw();
+  }
+
+  /** Nothing is typed: the artists of today, if any. */
+  function showRecent() {
+    show(recent().slice(0, MAX_RESULTS));
+    head.hidden = !results.length;
   }
 
   async function ask() {
@@ -57,7 +69,7 @@ export function createArtistPicker(root, onPick, search = (text) => searchArtist
     try {
       const found = await search(text);
       if (mine !== asked) return;
-      const artists = rankArtists(text, found, results);
+      const artists = rankArtists(text, found, head.hidden ? results : []);
       show(artists, artists.length ? '' : 'No artists found. Try the full name.');
     } catch {
       if (mine !== asked) return;
@@ -71,21 +83,22 @@ export function createArtistPicker(root, onPick, search = (text) => searchArtist
     asked += 1;
     settled = true;
     field.value = '';
-    show([]);
+    showRecent();
   }
 
   function pick(artist) {
     if (!artist) return;
     clear();
-    onPick({ id: artist.id, name: artist.name, url: artist.url });
+    onPick({ id: artist.id, name: artist.name, url: artist.url, ...(artist.photo ? { photo: artist.photo } : {}) });
   }
 
   function onType() {
     clearTimeout(timer);
     asked += 1;
-    const long = field.value.trim().length >= MIN_LETTERS;
+    const typed = field.value.trim();
+    const long = typed.length >= MIN_LETTERS;
     settled = !long;
-    if (long) timer = setTimeout(ask, TYPING_PAUSE_MS); else show([]);
+    if (long) timer = setTimeout(ask, TYPING_PAUSE_MS); else if (typed) show([]); else showRecent();
   }
 
   function onKey(event) {
@@ -97,7 +110,7 @@ export function createArtistPicker(root, onPick, search = (text) => searchArtist
     } else if (event.key === 'Enter') {
       event.preventDefault();
       if (active >= 0) pick(results[active]);
-      else if (settled && results.length) pick(results[0]);
+      else if (settled && results.length && head.hidden) pick(results[0]);   // (never one of the artists of today by a stray Enter)
       else if (field.value.trim().length >= MIN_LETTERS) ask();   // (what is shown may be for an older text: nothing is picked for the user)
     }
   }

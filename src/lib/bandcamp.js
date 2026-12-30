@@ -270,23 +270,26 @@ async function searchSuggestions(fetchFn, text, filter, options) {
   return json.auto.results.filter((item) => item && item.type === filter);
 }
 
-/** An artist as the search and the messages carry it, { id, name, url }, or null when it is not one we can use. */
+/** An artist as the search and the messages carry it, { id, name, url, photo? }, or null when it is not one we can use. */
 export function cleanArtist(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = toNumericId(raw.id);
   const name = (typeof raw.name === 'string' ? raw.name : '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, MAX_NAME_LENGTH);
   const url = stripQuery(toHttpsUrl(raw.url));
-  return id && name && isBandcampUrl(url) ? { id, name, url } : null;
+  const photo = toMediaUrl(raw.photo);
+  return id && name && isBandcampUrl(url) ? { id, name, url, ...(photo ? { photo } : {}) } : null;
 }
 const MAX_NAME_LENGTH = 100;
+
+/** The photo of an artist in the search. One without a photo gets the cover of an album, whose address comes without the "a" that covers have. */
+const artistPhoto = ({ img, art_id: artId, img_id: imgId }) => (artId && !imgId && typeof img === 'string' ? img.replace(/\/img\/(?=\d)/, '/img/a') : img);
 
 /** The artists Bandcamp suggests for a text, labels left out: { id, name, url, place, genre, photo }. Throws when the search does not answer. */
 export async function searchArtists(fetchFn, text, options) {
   const results = await searchSuggestions(fetchFn, text, 'b', options);
   return results.filter((item) => !item.is_label).map((item) => {
-    const artist = cleanArtist({ id: item.id, name: item.name, url: item.item_url_root });
-    const photo = toMediaUrl(item.img);
-    return artist && { ...artist, place: toLabel(item.location), genre: toLabel(item.genre_name), photo };
+    const artist = cleanArtist({ id: item.id, name: item.name, url: item.item_url_root, photo: artistPhoto(item) });
+    return artist && { ...artist, place: toLabel(item.location), genre: toLabel(item.genre_name) };
   }).filter(Boolean);
 }
 
