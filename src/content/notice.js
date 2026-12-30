@@ -134,12 +134,12 @@ window.DRNotice = (() => {
   }
 
   /**
-   * A modal window over the page (what's new after an update): the title (with a caption), a text, a list (with a subtitle) and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
+   * A modal window over the page (what's new after an update): the title (with a caption), a name and its text, a button (it closes the window), a list (with a subtitle) and the X at the top. It closes with the X, Escape or a click on the veil, and then calls onClose once. Text only. Only one at a time (the same id replaces it).
    * `actions` is a list of rows with a button: { id, title, text, strong, label, primary, onClick } (`strong` goes after the text, in bold).
-   * DRNotice.modal({ id, title, caption, lead, subtitle, items, actions, rate: { text, label, url, onClick }, onClose })
+   * DRNotice.modal({ id, title, caption, name, lead, go: { label, onClick }, subtitle, items, actions, rate: { text, label, url, onClick }, onClose })
    * Returns say(id, text), which writes how the action of a row went, under its text.
    */
-  function modal({ id, title, caption = '', lead = '', subtitle = '', items = [], actions = [], rate = null, onClose = () => {} }) {
+  function modal({ id, title, caption = '', name = '', lead = '', go = null, subtitle = '', items = [], actions = [], rate = null, onClose = () => {} }) {
     document.querySelectorAll(`.dr-modal[data-modal="${CSS.escape(id)}"]`).forEach((old) => old.remove());
     const veil = document.createElement('div');
     veil.className = 'dr-modal';
@@ -192,11 +192,25 @@ window.DRNotice = (() => {
     const x = closeButton(close);
     head.appendChild(x);
     dialog.appendChild(head);
+    if (name) {
+      const what = document.createElement('h3');
+      what.className = 'dr-window-name';
+      what.textContent = name;
+      dialog.appendChild(what);
+    }
     if (lead) {
       const intro = document.createElement('p');
       intro.className = 'dr-window-lead';
       intro.textContent = lead;
       dialog.appendChild(intro);
+    }
+    if (go) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dr-button dr-button--primary';
+      button.textContent = go.label;
+      button.addEventListener('click', () => { close(); go.onClick(); });
+      dialog.appendChild(button);
     }
     if (subtitle && items.length) {
       const sub = document.createElement('h3');

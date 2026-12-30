@@ -152,7 +152,7 @@
         else if (message.kind === 'newday') showNewDayNotice();
         else if (message.kind === 'newday-over') DRNotice.hide('newday');
         else if (message.kind === 'review') showReviewNotice();
-        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), typeof message.text === 'string' ? message.text.slice(0, 240) : '', Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : []);
+        else if (message.kind === 'news' && typeof message.key === 'string' && typeof message.title === 'string') showNewsNotice(message.key.slice(0, 200), message.title.slice(0, 240), typeof message.text === 'string' ? message.text.slice(0, 240) : '', Array.isArray(message.items) ? message.items.filter((i) => typeof i === 'string').slice(0, 8).map((i) => i.slice(0, 240)) : [], message.action);
         break;
       case 'toast':
         if (typeof message.msg === 'string') showToast(message.msg.slice(0, MAX_TOAST_LENGTH), typeof message.icon === 'string' && ICON_PATH.test(message.icon) ? message.icon : '', typeof message.name === 'string' ? message.name.slice(0, MAX_TOAST_LENGTH) : '');
@@ -323,19 +323,22 @@
   let reloadNeeded = false;     // the extension was updated under this tab: its notice replaces the others
 
   /**
-   * There is news in this version: a modal with what the newest block of What's new says (its name is the title), and an X. Closing it (X, Escape, the veil) marks the block as seen (it is not shown again until there is a new one) and
+   * There is news in this version: a modal with what the newest block of What's new says (its name, its text, a button to try it when it has one, and the improvements), and an X. Closing it (X, Escape, the veil) marks the block as seen (it is not shown again until there is a new one) and
    * takes the dot off the toolbar icon.
    */
-  function showNewsNotice(key, title, text, items) {
-    const [version, ...rest] = title.split(' · ');   // "1.8 · Artist lists": the number and what is new
+  function showNewsNotice(key, title, text, items, action) {
+    const [version, ...rest] = title.split(' · ');   // "1.8 · Start from any artist": the number and what is new
     const name = rest.join(' · ');
     if (reloadNeeded) return;   // the page needs a reload first: the news come back with the new code, if they were not seen
     const markSeen = () => chrome.storage.local.set({ newsSeen: key }).then(() => chrome.storage.local.remove('whatsNew')).catch(() => {});
+    const canTry = Boolean(action && action.open === 'artist' && typeof action.label === 'string' && action.label);
     DRNotice.modal({
       id: 'news',
-      title: name || "What's new",
-      caption: `New in version ${version}`,
+      title: "What's new",
+      caption: `Version ${version}`,
+      name,
       lead: text,
+      go: canTry ? { label: action.label.slice(0, 40), onClick: () => { state.frame.focus(); sendCommand('openMenu', action.open); } } : null,
       subtitle: 'Improvements',
       items,
       rate: chrome.runtime && chrome.runtime.id

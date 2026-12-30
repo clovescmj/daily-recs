@@ -274,12 +274,13 @@ a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
 .dr-window-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--dr-space-m); margin-bottom: var(--dr-space-s); }
 .dr-window-head .dr-window-title { padding-top: var(--dr-space-2xs); }
 .dr-window-caption { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.dr-window-name { margin: var(--dr-space-l) 0 var(--dr-space-xs); font: var(--dr-weight-bold) var(--dr-font-l)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }   /* what the window is about, over its text */
 .dr-window-subtitle { margin: var(--dr-space-l) 0 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }   /* the name of the list under it */
 .dr-window-foot { margin: var(--dr-space-l) 0 0; padding-top: var(--dr-space-m); border-top: 1px solid var(--dr-divider); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
 .dr-window-foot a { color: var(--dr-link); font-weight: var(--dr-weight-bold); text-decoration: none; }   /* the action of the notice of the same request is bold too */
 .dr-window-foot a:hover { text-decoration: underline; }
 /* rows with a button (Backup & export) */
-.dr-window-lead { margin: 0 var(--dr-space-s) var(--dr-space-m) 0; }
+.dr-window-lead { margin: 0 var(--dr-space-s) var(--dr-space-m) 0; text-wrap: pretty; }   /* (no word alone on the last line) */
 .dr-window-row { display: flex; align-items: center; justify-content: space-between; gap: var(--dr-space-xl); margin-right: var(--dr-space-s); padding: var(--dr-space-l) 0; border-top: 1px solid var(--dr-divider); }
 .dr-window-row:last-child { padding-bottom: 0; }
 .dr-window-row h3 { margin: 0; font: var(--dr-weight-bold) var(--dr-font-m)/var(--dr-line-body) var(--dr-font-family); color: var(--dr-text); }

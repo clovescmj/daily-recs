@@ -19,11 +19,17 @@ describe('latestNews', () => {
       title: '1.5 · Songs, not albums',
       text: 'Every card is a song.',
       items: ['A card is one song, with its "artist" & album.', 'The next song is the next card.'],
+      action: null,
     });
   });
 
   test('a block with only the text: nothing comes from the next one', () => {
-    assert.deepEqual(latestNews('<h2>1.6 · A</h2><p>One thing.</p><h2>1.5 · B</h2><p>Two.</p><ul><li>Old</li></ul>'), { title: '1.6 · A', text: 'One thing.', items: [] });
+    assert.deepEqual(latestNews('<h2>1.6 · A</h2><p>One thing.</p><h2>1.5 · B</h2><p>Two.</p><ul><li>Old</li></ul>'), { title: '1.6 · A', text: 'One thing.', items: [], action: null });
+  });
+
+  test('the button to try it: what it opens and its label', () => {
+    assert.deepEqual(latestNews('<h2 data-open="artist" data-label="Choose one">1.6 · A</h2><p>One.</p><h2 data-open="x" data-label="y">1.5 · B</h2>'), { title: '1.6 · A', text: 'One.', items: [], action: { open: 'artist', label: 'Choose one' } });
+    assert.equal(latestNews('<h2 data-open="artist">1.6 · A</h2><p>One.</p>').action, null, 'without a label there is no button');
   });
 
   test('null when there is no block', () => {

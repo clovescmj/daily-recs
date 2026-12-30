@@ -11,14 +11,19 @@ const MAX_LENGTH = 240;
 
 const cut = (html) => decode(html).slice(0, MAX_LENGTH);
 
-/** `{ title, text, items }` of the first block of the page (what is new, the sentence under it and the improvements), or null when there is none. */
+/**
+ * `{ title, text, items, action }` of the first block of the page (what is new, the sentence under it, the improvements and the button to try it,
+ * { open, label } or null), or null when there is none.
+ */
 export function latestNews(html) {
-  const block = /<h2>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2>|<p class="links">|$)/.exec(String(html || ''));
+  const block = /<h2([^>]*)>([\s\S]*?)<\/h2>([\s\S]*?)(?=<h2[ >]|<p class="links">|$)/.exec(String(html || ''));
   if (!block) return null;
-  const title = cut(block[1]);
-  const text = cut((/<p>([\s\S]*?)<\/p>/.exec(block[2]) || [])[1] || '');
-  const items = [...block[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => cut(m[1])).filter(Boolean).slice(0, MAX_ITEMS);
-  return title && (text || items.length) ? { title, text, items } : null;
+  const title = cut(block[2]);
+  const text = cut((/<p>([\s\S]*?)<\/p>/.exec(block[3]) || [])[1] || '');
+  const items = [...block[3].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => cut(m[1])).filter(Boolean).slice(0, MAX_ITEMS);
+  const attribute = (name) => cut((new RegExp(`${name}="([^"]*)"`).exec(block[1]) || [])[1] || '');
+  const [open, label] = [attribute('data-open'), attribute('data-label')];
+  return title && (text || items.length) ? { title, text, items, action: open && label ? { open, label } : null } : null;
 }
 
 /**

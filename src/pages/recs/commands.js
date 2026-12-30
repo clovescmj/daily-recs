@@ -4,6 +4,7 @@ import * as player from './player.js';
 import { exportBackupFile, exportLikedSongs, importBackupFile } from './export.js';
 import { newDayAccepted } from './new-day.js';
 import { answerReview } from './review.js';
+import { openArtistSearch } from './views.js';
 import { dislikeAlbum, saveAlbumSong, setSave, setWish, undoDislike } from './wishlist-actions.js';
 
 const isFraction = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -35,6 +36,7 @@ const COMMANDS = {
   exportLiked: () => exportLikedSongs(),
   exportBackup: () => exportBackupFile(),
   importBackup: (v) => v instanceof Blob && importBackupFile(v),
+  openMenu: (v) => v === 'artist' && openArtistSearch(),   // the button of the news
   reviewAnswer: (v) => (v === 'accepted' || v === 'dismissed') && answerReview(v),   // the review notice: its link was opened, or its X pressed
   newDay: () => newDayAccepted(),                                            // the button of the "new day" notice
   playLiked: (v) => isTrack(v) && player.playSavedTrack(String(v.id), v.i),     // a song of Liked Songs: playback goes on with the Liked Songs

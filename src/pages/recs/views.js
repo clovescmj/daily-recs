@@ -87,6 +87,12 @@ function toggleMenu(button) {
   (button === 'view-tags' ? picker : artists).focus();
 }
 
+/** The button of the news: opens the search for an artist, on the opening screen or on the list. */
+export function openArtistSearch() {
+  const [button, menu] = session.landing ? ['landing-artist-option', 'landing-artist'] : ['view-artist', 'artist-menu'];
+  if ($(menu).hidden) $(button).click();
+}
+
 /** The artists that have a list of today, but not the one on the page. */
 const otherArtists = () => artistsOfToday(session.state).filter(({ id }) => session.view !== 'artist' || id !== session.tagKeys[0]);
 
