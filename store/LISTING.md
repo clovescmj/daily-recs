@@ -22,7 +22,7 @@ New music on Bandcamp every day, picked for your taste, from artists who aren't 
 > PICK WHERE TO START
 > • Best matches: the closest to what you own.
 > • Surprise me: less obvious, still in your genres.
-> • Artist: music related to any artist you choose.
+> • Artist: music related to any artist or label you choose.
 > • Tags: music in the genres you choose.
 >
 > PRESS PLAY AND LISTEN
@@ -66,7 +66,7 @@ Show a daily list of new music recommendations (one song per album) on the user'
 - `offscreen`: opens a hidden page that only checks whether the browser is in dark or light mode, so the toolbar icon can use the symbol that is visible on the user's toolbar (the service worker cannot check this itself). It reads and sends no other data.
 - `contextMenus`: adds the right-click menu on the toolbar icon (Open Daily Recs, Feedback, Report a bug, What's new, About).
 - `scripting`: when the user clicks the heart, runs Bandcamp's own "add to wishlist" function in the user's Bandcamp tab, so the wishlist changes exactly as if they had clicked Bandcamp's button.
-- Host access `https://*.bandcamp.com/*`: reads the user's collection and wishlist, and the "you may also like" section, tags and songs of album pages (these live on artists' subdomains). When the user searches for an artist, it also asks Bandcamp's search and reads the pages of that artist, of related albums and of the artists who made them. Nothing else is accessed. The audio and covers it plays come from Bandcamp's own media servers (`bcbits.com`), loaded by the page as any image or audio; no access is needed for that.
+- Host access `https://*.bandcamp.com/*`: reads the user's collection and wishlist, and the "you may also like" section, tags and songs of album pages (these live on artists' subdomains). When the user searches for an artist or a label, it also asks Bandcamp's search and reads the pages of that artist or label, of related albums and of the artists who made them. Nothing else is accessed. The audio and covers it plays come from Bandcamp's own media servers (`bcbits.com`), loaded by the page as any image or audio; no access is needed for that.
 - Content script on `https://bandcamp.com/*`: adds the "daily recs" tab and the player bar to the user's own profile page. It is not loaded on the sign-in, account settings, cart and checkout, or purchases pages.
 
 **Remote code:** No, I am not using remote code.

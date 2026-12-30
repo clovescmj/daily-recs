@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { cleanArtist, parseMusicLinks, searchArtists } from '../src/lib/bandcamp.js';
 import { artistsOfToday } from '../src/lib/state.js';
 import { MSG, parseMessage } from '../src/lib/messages.js';
-import { listName, listTitle } from '../src/lib/list-places.js';
+import { listName, listTitle, relatedWhat } from '../src/lib/list-places.js';
 import { rankArtists } from '../src/pages/recs/artist-picker.js';
 
 const NOVA = { id: '71', name: 'Nova', url: 'https://nova.bandcamp.com/' };
@@ -66,4 +66,7 @@ test('the albums of an artist page', () => {
 test('the list has its own name and title', () => {
   assert.equal(listName({ view: 'artist', tagKeys: ['71'], day: '2026-02-02' }), 'artist|71|2026-02-02');
   assert.equal(listTitle({ view: 'artist', labels: ['Nova'] }), 'Artists related to Nova');
+  assert.equal(listTitle({ view: 'artist', labels: ['Tape House'], artist: { label: true } }), 'Music related to Tape House');
+  assert.equal(relatedWhat({ id: '88' }, { artistLists: { 88: { artist: { id: '88', label: true } } } }), 'Music', 'its list says it is a label');
+  assert.equal(relatedWhat(NOVA, { artistLists: {} }), 'Artists');
 });
