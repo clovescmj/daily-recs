@@ -561,11 +561,11 @@ describe('lists built around genres the user picked', () => {
         assert.ok(!ids.includes(String(target.id)));
       });
 
-      test('a list that was not made gives nothing; one of another day still grows', async () => {
+      test('a list that was not made gives nothing; nor does one of another day', async () => {
         const ctx = await setupTags({ ...fewMetal, discover: () => many });
         assert.deepEqual(await more(ctx), [], 'no list yet');
         await ctx.runTags();
-        assert.ok((await moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: new Date(2026, 9, 9, 12) })).length > 0);
+        assert.deepEqual(await moreDiscover({ fetch: ctx.fake.fetch, store: ctx.store, tags: ['metal'], tuning: TUNING, now: new Date(2026, 9, 9, 12) }), []);
       });
     });
 
@@ -588,7 +588,7 @@ describe('lists built around genres the user picked', () => {
     assert.deepEqual(discoverTags('metal', undefined), ['metal']);
   });
 
-  test('asking again is free, on any day; a refresh brings a list without what was played', async () => {
+  test('asking again the same day is free; the next day brings a list without what was played', async () => {
     const { fake, runTags, store } = await setupTags();
     const first = await runTags();
     const calls = fake.calls.length;
@@ -598,7 +598,7 @@ describe('lists built around genres the user picked', () => {
     const state = await store.load();
     for (const id of first.tagLists.metal.ids) markPlayed(state, id);
     await store.save(state);
-    const next = await runTags({ now: new Date(2026, 9, 8, 12), force: true });
+    const next = await runTags({ now: new Date(2026, 9, 8, 12) });
     assert.equal(next.tagLists.metal.date, '2026-10-08');
     assert.equal(next.tagLists.metal.ids.filter((id) => first.tagLists.metal.ids.includes(id)).length, 0);
   });

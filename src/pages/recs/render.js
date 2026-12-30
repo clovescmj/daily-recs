@@ -1,10 +1,10 @@
 // Draws the page from the stored state and the run status.
-import { hiddenIn, isKeptView, listFor as listOf } from '../../lib/state.js';
+import { hiddenIn, isSearchView, listFor as listOf, searchLists, tagListKey } from '../../lib/state.js';
 import { emptyCollectionCase, tagName } from '../../lib/taste-profile.js';
 import { cardHtml, paintDislike, paintSave, paintWish } from './cards.js';
 import { $, esc, formatNumber } from './dom.js';
 import { COLLECTION_SECTION_ICON, DISCOVER_SECTION_ICON, INFO_NOTE_ICON } from './icons.js';
-import { emit, maintainRadio, markPlaying, noteListOpened } from './player.js';
+import { emit, maintainRadio, markPlaying } from './player.js';
 import { fillMissingSongs } from './songs.js';
 import { session } from './session.js';
 import { renderStatus } from './status-line.js';
@@ -52,9 +52,9 @@ function collectionNote(state, list) {
   return { message: `None of your albums has ${genres}${scanning ? ' yet' : ''}`, aside: scanning ? `${formatNumber(scanned)} of ${formatNumber(total)} scanned` : '' };
 }
 
-/** The list for a view ('best' or 'surprise' of today, or 'tags' and 'artist' with what they were asked for, of any day), or null when it hasn't been built. */
+/** Today's list for a view ('tags' and 'artist' with what they were asked for), or null when it hasn't been built. */
 function listFor(state, view, keys = [], { anyDay = false } = {}) {
-  if (anyDay && state && !isKeptView(view)) return (view === 'surprise' ? state.surprise : state.today) || null;
+  if (anyDay && state) return (isSearchView(view) ? searchLists(state, view)[tagListKey(keys)] : view === 'surprise' ? state.surprise : state.today) || null;
   return listOf(state, view, keys);
 }
 
@@ -137,7 +137,7 @@ function renderGrid(state, status) {
     if (list.artist && !list.ids.length) { setEmpty(`No related artists found for ${esc(list.artist.name)}.`, { note: true }); markPlaying(); return; }
     // a genre list with a discover section: the section says what was not found, the other one still shows
     if (list.tags && list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
-    else setEmpty(list.tags || list.artist ? 'Nothing left in this list. Refresh it to look for more.' : 'Nothing new for now. Come back tomorrow.');
+    else setEmpty('Nothing new for now. Come back tomorrow.');
     return;
   }
 
@@ -146,11 +146,11 @@ function renderGrid(state, status) {
 }
 
 /** The heading follows the list on the page; before there is one, the list that was asked for. */
-function paintHeading(state, status) {
+function paintHeading(state) {
   const list = currentList(state);
   const asked = session.pending || { view: session.view, keys: session.tagKeys, artist: session.artist };
   const shown = !list ? asked : list.tags ? { view: 'tags', keys: list.tags } : list.artist ? { view: 'artist', keys: [list.artist.id], artist: list.artist } : { view: list === state.surprise ? 'surprise' : 'best', keys: [] };
-  renderHeading(state, shown, { canRefresh: Boolean(list && (list.tags || list.artist)), busy: Boolean(status.running || session.pending || session.refreshing) });
+  renderHeading(state, shown);
 }
 
 export function render(state, status) {
@@ -158,8 +158,7 @@ export function render(state, status) {
   renderViewSwitch(state, status);
   renderStatus(status);
   renderGrid(state, status);
-  noteListOpened();
-  paintHeading(state, status);
+  paintHeading(state);
   $('play-all').hidden = !session.hasList;
   emit(true);
   maintainRadio();

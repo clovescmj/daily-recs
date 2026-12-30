@@ -3,25 +3,24 @@
    The base is in styles/page.css and the shared parts in styles/components.css.
    Sections: header · controls · lists of the day · status · album grid · card actions · profile-tab layout. */
 
-
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .page-header {
   display: flex; justify-content: space-between; align-items: center; gap: var(--dr-space-l); flex-wrap: wrap;
   padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
 .page-heading { display: flex; align-items: center; min-height: 41px; gap: var(--dr-space-m); } /* as tall as the play button, which comes with the list: nothing moves when it does */
-.page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-xl); font-weight: var(--dr-weight-regular); }
-.page-actions { display: flex; gap: var(--dr-space-m); }
-/* Refresh list, with a line between it and the choice of list. On its left while they are at the right end of the header, so that they do not move when it comes and goes (only Tags lists have it). */
-.list-refresh { display: flex; align-items: center; gap: var(--dr-space-m); }
-@media (min-width: 760px) { .list-refresh { order: -1; flex-direction: row-reverse; } }
-@media (max-width: 520px) { .page-actions { flex-direction: column; gap: var(--dr-space-s); } .list-refresh .dr-sep { display: none; } } /* a row of its own */
+.page-eyebrow { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
+.page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-tight); font-weight: var(--dr-weight-regular); }
 
-/* ── The lists: a toggle that works like radio buttons, in two groups: the recommendations of the day (Best matches, Surprise me) and the searches (Tags and Artist, each with its picker) ── */
-.view-switch { display: flex; gap: var(--dr-space-s); }
-@media (max-width: 520px) { .view-switch { flex-direction: column; } .landing-options { align-items: center; } } /* one row for each group */
+/* ── The lists: one toggle that works like radio buttons: Best matches, Surprise me, and Artist and Tags, each with its picker ── */
 .list-picker:not(:last-child) > .dr-button { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .list-picker:not(:first-child) > .dr-button { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+@media (max-width: 520px) { /* two rows of two, still one block */
+  .view-switch { display: grid; grid-template-columns: 1fr 1fr; }
+  .view-switch .dr-button { width: 100%; border-radius: 0; }
+  .view-switch > :nth-child(3) { margin-left: 0; }
+  .view-switch > :nth-child(n + 3) { margin-top: -1px; }
+}
 .list-picker > .dr-button > span { max-width: 140px; overflow: hidden; text-overflow: ellipsis; } /* a long name of an artist, or of tags */
 .dr-segments .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
 .list-picker { position: relative; }

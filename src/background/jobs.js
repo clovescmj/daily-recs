@@ -7,10 +7,9 @@ import { SCAN_BLOCK, scanSources } from '../lib/scanner.js';
 import { addDecision, decisionEntry } from '../lib/decisions.js';
 import { addToState, mergeDecisions, mergeListening } from '../lib/backup.js';
 import { addLiked } from '../lib/liked.js';
-import { dequeueWishlistOp, emptyState, isKeptView, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
+import { dequeueWishlistOp, emptyState, markPlayed, migrateState, queueWishlistOp } from '../lib/state.js';
 import { countFeedback, countListen } from '../lib/listening.js';
-import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY, PLACES_KEY } from '../lib/storage-keys.js';
-import { openedLists } from '../lib/list-places.js';
+import { BROWSER_ID_KEY, DECISIONS_KEY, IMPORTED_KEY, LISTENING_KEY } from '../lib/storage-keys.js';
 import { tagFit } from '../lib/taste-profile.js';
 import { syncState } from '../lib/taste-sync.js';
 import { loadStatus, store } from './storage.js';
@@ -94,11 +93,10 @@ export async function retryAfterRateLimit() {
   const status = await loadStatus();
   if (!status || status.error !== 'rate_limited') return;
   const mode = ['surprise', 'tags', 'artist'].includes(status.mode) ? status.mode : 'best';
-  await runRefresh({ mode, tags: status.tags || [], artist: status.artist, force: isKeptView(mode) && status.force === true });
+  await runRefresh({ mode, tags: status.tags || [], artist: status.artist });
 }
 
 const inFlight = new Map();
-const waitingPlayed = new Set();   // albums that played while a run was going on, not yet in the state
 
 /** Identical refresh requests share one run; different ones (e.g. forced + surprise) run one after the other. */
 export function runRefresh({ force = false, mode = 'best', tags = [], labels = {}, artist = null } = {}) {
@@ -107,10 +105,13 @@ export function runRefresh({ force = false, mode = 'best', tags = [], labels = {
   const job = enqueue(async () => {
     if (await isCoolingDown()) return;
     await syncNow();
-    const kept = isKeptView(mode) && { fetch: (...args) => fetch(...args), store, force, playedMeanwhile: waitingPlayed, opened: openedLists((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], mode) };
-    if (mode === 'tags') await refreshTags({ ...kept, tags, labels });
-    else if (mode === 'artist') await refreshArtist({ ...kept, artist });
-    else await refresh({ fetch: (...args) => fetch(...args), store, force, mode, waits: !(await isLastTry()) });
+    const common = { fetch: (...args) => fetch(...args), store };
+    if (mode === 'artist') await refreshArtist({ ...common, artist });
+    else {
+      const waits = !(await isLastTry());
+      if (mode === 'tags') await refreshTags({ ...common, tags, labels, force, waits });
+      else await refresh({ ...common, force, mode, waits });
+    }
     await planRetry();
   }).finally(() => inFlight.delete(key));
   inFlight.set(key, job);
@@ -226,11 +227,8 @@ export const runWishlistDone = (id) => enqueue(async () => {
   await store.save(state);
 });
 
-export const runMarkPlayed = (id) => {
-  waitingPlayed.add(id);   // (a run in progress loaded its state before this: it is told on the side)
-  return enqueue(async () => {
-    const state = await store.load();
-    if (state && markPlayed(state, id)) await store.save(state);
-  }).finally(() => waitingPlayed.delete(id));
-};
+export const runMarkPlayed = (id) => enqueue(async () => {
+  const state = await store.load();
+  if (state && markPlayed(state, id)) await store.save(state);
+});
 

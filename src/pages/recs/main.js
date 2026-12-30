@@ -4,11 +4,11 @@ import { MSG } from '../../lib/messages.js';
 import { runCommand } from './commands.js';
 import { askedFor, loadState, loadStatus, pickedToday, savePicked, send, tell, watchStorage } from './data.js';
 import { listenToHost, postToHost } from './host-bridge.js';
-import { chooseAlbum, initPlayer, keepPlayingList, togglePlay } from './player.js';
+import { chooseAlbum, initPlayer, togglePlay } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
-import { needsLook } from '../../lib/artist-list.js';
+import { STYLE_COUNT, lacksStyle } from '../../lib/artist-list.js';
 import { needsDiscover } from '../../lib/recommender.js';
-import { isKeptView, listFor, todayKey } from '../../lib/state.js';
+import { listFor } from '../../lib/state.js';
 import { render } from './render.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
@@ -24,7 +24,6 @@ import { dislikeAlbum, saveAlbumSong, setWish, undoDislike } from './wishlist-ac
 
 /** Switches to a list the moment the run that was asked for has produced it. */
 function resolvePending(state, status) {
-  if (session.refreshing && status.running) session.refreshing.sawRunning = true;
   const pending = session.pending;
   if (!pending) return;
   const outcome = pendingOutcome(pending, { hasList: Boolean(listFor(state, pending.view, pending.keys)), running: Boolean(status.running) });
@@ -48,47 +47,27 @@ async function refreshView({ progressOnly = false } = {}) {
   refreshLanding();
 }
 
-const REOPENED_COUNT = 20;   // albums asked for when a list of an artist that had ended is opened on another day
-
 /** The message that asks for a list. */
-const refreshMessage = ({ view, keys, artist }, more = {}) => ({ type: MSG.REFRESH, mode: view, ...askedFor({ keys, artist }), labels: typedLabels(keys), ...more });
+const refreshMessage = ({ view, keys, artist }) => ({ type: MSG.REFRESH, mode: view, ...askedFor({ keys, artist }), labels: typedLabels(keys) });
 
-/** The user picked a list: show it if it exists (a Tags or Artist list, of any day), otherwise ask for it and switch when it is ready. */
+/** The user picked a list: show today's if it exists, otherwise ask for it and switch when it is ready. */
 async function chooseView(view, keys = [], artist = null) {
   startDay();
   const state = await loadState();
   const list = listFor(state, view, keys);
-  await savePicked(view, keys, { reopened: Boolean(list) && list.date !== todayKey(), artist });   // reopening the tab today brings this list back
+  await savePicked(view, keys, artist);   // reopening the tab today brings this list back
   if (list) {
     session.view = view;
     session.tagKeys = keys;
     session.artist = artist;
     await refreshView();
     if (view === 'tags' && needsDiscover(list)) await tell(refreshMessage({ view, keys })); // adds the discovery section the list lacks
-    if (artist && needsLook(list, todayKey())) await tell({ type: MSG.EXTEND_LIST, view, artist, count: REOPENED_COUNT }); // what is new since the list ended, with the list already on the page
+    if (artist && lacksStyle(list)) await tell({ type: MSG.EXTEND_LIST, view, artist, count: STYLE_COUNT }); // the same for "More in this style"
     return;
   }
   session.pending = { view, keys, artist, sawRunning: false };
   await refreshView();   // the toggle already shows the new choice
-  await keepPlayingList();
   await tell(refreshMessage({ view, keys, artist }));
-}
-
-/** "Refresh list": a new search for the Tags or Artist list on screen, which stays (and plays on) until the new one takes its place. */
-async function refreshList() {
-  if (session.refreshed || session.pending || !isKeptView(session.view)) return;
-  const asked = { view: session.view, keys: session.tagKeys, artist: session.artist };
-  session.refreshed = true;
-  session.refreshing = { ...asked, sawRunning: false };
-  try {
-    await refreshView();   // the box and the button say at once that it started
-    const reply = await tell(refreshMessage(asked, { force: true }));
-    const status = await loadStatus();
-    if (reply && status && status.nothingNew) toast('Nothing new right now.');
-  } finally {
-    session.refreshing = null;
-    await refreshView();
-  }
 }
 
 /** "Start digging" on the opening screen: remember the choice for today and show the list. */
@@ -152,7 +131,6 @@ async function init() {
   initViewSwitch(chooseView);
   initLanding(startFromLanding);
   initNewDay(chooseView);
-  document.addEventListener('click', (event) => { if (event.target.closest('[data-refresh-list]')) refreshList(); });
   $('play-all').addEventListener('click', () => togglePlay());
   $('album-grid').addEventListener('click', onGridClick);
   $('discover-grid').addEventListener('click', onGridClick);

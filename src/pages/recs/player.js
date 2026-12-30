@@ -6,7 +6,6 @@ import { findCard, visibleCardIds } from './cards.js';
 import { askedFor, loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
-import { refreshButtonHtml } from './refresh-button.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { esc } from './dom.js';
@@ -14,9 +13,9 @@ import { titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, textIcon } from './icons.js';
-import { createPlaces, currentName, cursorIn, isLiveList, listAlbums, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
-import { needsLook } from '../../lib/artist-list.js';
-import { isKeptView, listFor } from '../../lib/state.js';
+import { createPlaces, cursorIn, isListOf, listAlbums, listName, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
+import { lacksStyle } from '../../lib/artist-list.js';
+import { listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -38,7 +37,7 @@ const player = {
   waiting: false,       // a random song of the collection, played while a list is being built (it is not part of any list)
 };
 const places = createPlaces();   // the card each list goes on from (the last one that played from it)
-const listOnScreen = () => currentName(session.state, { view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
+const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
 
 /**
  * The list playback goes on with: { name, ids, onScreen }. It is the one on the page, except while the list the user asked for is not there (it is
@@ -64,40 +63,20 @@ function savePlayed() {
   saveTimer = setTimeout(writePlayed, 300);
 }
 /**
- * Saves where the lists are (those of today, and the Tags and Artist lists that are kept) and what played from them. What storage has is read first and added, so another tab with the lists open does
+ * Saves where the lists of today are and what played from them. What storage has is read first and added, so another tab with the lists open does
  * not lose what played there. One save at a time.
  */
 let placesSaved = Promise.resolve();
-/** Which lists are worth keeping a record of (see isLiveList). */
-async function liveLists() {
-  const state = session.state || await loadState();
-  return (name) => isLiveList(state, name, todayKey());
-}
-let openedList = '';
-/** The Tags or Artist list on the page is another one: the lists opened last are the ones that stay. */
-export function noteListOpened() {
-  const name = listOnScreen();
-  if (name === openedList) return;
-  openedList = name;
-  if (session.landing || !isKeptView(session.view) || !listAlbums(session.state, name)) { openedList = ''; return; }
-  places.open(name);
-  savePlaces();
-}
-/** Another list is about to be asked for: the one that plays counts as opened now, so it is not the one that leaves (see forgetOldLists). */
-export function keepPlayingList() {
-  if (isLiveList(session.state, player.list, todayKey())) { places.open(player.list); savePlaces(); }
-  return placesSaved;
-}
+const isLive = (name) => isListOf(name, todayKey());
 function savePlaces() {
   placesSaved = placesSaved.then(async () => {
-    const live = await liveLists();
-    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], live);
-    await chrome.storage.local.set({ [PLACES_KEY]: places.dump(live) });
+    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], isLive);
+    await chrome.storage.local.set({ [PLACES_KEY]: places.dump(isLive) });
   }).catch(() => { /* storage unavailable */ });
 }
 async function restorePlaces() {
   try {
-    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], await liveLists());
+    places.load((await chrome.storage.local.get(PLACES_KEY))[PLACES_KEY], isLive);
     markPlaying();
     maintainRadio();   // (how much is left to play is only known now)
   } catch { /* storage unavailable */ }
@@ -437,7 +416,7 @@ export function whatIsNext() {
 const playNext = ({ id, index, context, list }) => playAlbum(id, index, context, list);
 
 const playFrom = (pick) => { const { name, ids } = sourceList(); const id = pick(name, ids); return id && playAlbum(id, null, 'list', name); };
-/** Play with nothing in the bar: the list goes on from where it stopped, also on another day (see startingCard). */
+/** Play with nothing in the bar: the list goes on from where it stopped (see startingCard). */
 const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name)));
 
 export const togglePlay = () => {
@@ -454,7 +433,7 @@ async function nextTrack() {
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
     toast('Finding more albums…');
     if (await moreForRadio()) next = whatIsNext();
-    else toast(isKeptView(session.view) ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
+    else toast(session.view === 'artist' ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
   }
   return next && playNext(next);
 }
@@ -530,8 +509,7 @@ function setMoreStatus(kind, n = 0) {
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's everything we found related to ${esc((session.artist || {}).name || 'this artist')}. Try another artist or another list.</span>${refreshButtonHtml()}`;
-  else if (kind === 'end' && session.view === 'tags') line.innerHTML = '<span>You\'ve reached the end of this list.</span>' + refreshButtonHtml();
+  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's everything we found related to ${esc((session.artist || {}).name || 'this artist')}. Try another artist or another list.</span>`;
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
@@ -560,7 +538,7 @@ async function loadMoreAlbums() {
   if (radioBusy || radioOff()) return [];
   const key = radioListKey();
   const ended = endedArtistList();
-  if ((isKeptView(session.view) && visibleCardIds().length >= RADIO_MAX) || (ended && !hasMoreStyle(ended))) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
+  if (ended && !hasMoreStyle(ended)) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
   radioBusy = true;
   Object.assign(more, { key: radioListKey(), base: visibleCardIds().length });
   setMoreStatus('finding');
@@ -590,9 +568,6 @@ async function moreForRadio() {
   return (await loadMoreAlbums()).length > 0;
 }
 
-/** A Tags or Artist list made on another visit was opened again: it asks for more only when little is left to play. */
-const isNewList = () => !isKeptView(session.view) || ((listFor(session.state, session.view, session.tagKeys) || {}).made || 0) >= session.openedAt;
-
 /** Called when a list is drawn and when a song starts: keeps albums ahead, so the list does not end. */
 export function maintainRadio() {
   syncMoreStatus();
@@ -601,14 +576,14 @@ export function maintainRadio() {
   const ids = visibleCardIds();
   const ended = endedArtistList();
   const listKey = radioListKey();
-  if (ended && !hasMoreStyle(ended)) {   // (nothing to ask for: the line under the list says so, unless main.js is looking for more, see needsLook)
-    if (more.kind === 'off' && ids.length && !needsLook(ended, todayKey())) { more.key = listKey; setMoreStatus('end'); }
+  if (ended && !hasMoreStyle(ended)) {   // (nothing to ask for: the line under the list says so, unless main.js is looking for more, see lacksStyle)
+    if (more.kind === 'off' && ids.length && !lacksStyle(ended)) { more.key = listKey; setMoreStatus('end'); }
     return;
   }
   if (more.kind === 'end' && ended) setMoreStatus('off');   // (the section came after)
   if (listKey === radioPaused.key && Date.now() < radioPaused.until) return;
-  if (!ids.length || (ids.length >= RADIO_MAX && (!isKeptView(session.view) || cardsLeft() > RADIO_LOW || more.kind === 'end'))) return;   // (a full Tags or Artist list says so near its end)
-  const first = !ended && radioPrimed !== listKey && ids.length <= RADIO_BATCH && isNewList();   // a list that was just loaded gets a batch at once
+  if (!ids.length || ids.length >= RADIO_MAX) return;
+  const first = !ended && radioPrimed !== listKey && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
   if (!first && cardsLeft() > (ended ? STYLE_LOW : RADIO_LOW)) return;
   radioPrimed = listKey;
   loadMoreAlbums();
@@ -719,7 +694,7 @@ function queueItems() {
     order: source.ids,
     cursorId: places.at(source.name),
     current: { id: player.waiting ? null : current.id, index: current.index, title: track ? track.title : '' },
-    history: isKeptView(source.name.split('|')[0]) ? [...places.playedFrom(source.name), ...history] : history,   // (a kept list brings back what played from it on other days)
+    history,
     songOf: songOfCard,
     liked: context === 'liked' ? savedItems().items.map(({ id, i, title }) => ({ id, i, title })) : [],
   });

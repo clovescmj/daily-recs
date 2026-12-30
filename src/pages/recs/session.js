@@ -13,12 +13,6 @@ export const session = {
   landing: false,
   /** A list that is being built: { view, keys, artist, sawRunning }. The page switches to it as soon as it is ready. */
   pending: null,
-  /** "Refresh list" was pressed and its answer did not come yet: { view, keys, artist, sawRunning }. The list on screen stays until the new one takes its place. */
-  refreshing: null,
-  /** True from the moment "Refresh list" was pressed until the page is loaded again: the button stays off. */
-  refreshed: false,
-  /** When this page was opened (ms): a Tags or Artist list made after that is new, any other was opened again. */
-  openedAt: Date.now(),
   /** Latest `state` read from storage (null until loaded). */
   state: null,
   /** Albums disliked during this visit: they stay on the page (dimmed) so the dislike can be undone. */

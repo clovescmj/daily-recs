@@ -124,7 +124,7 @@ export function renderStatus(status) {
   box.classList.remove('is-loading');
   if (!(status.error === 'rate_limited' && status.retryAt)) clearInterval(countdownTimer);
   // A list was asked for but the worker has not started it yet (it may be busy with something queued before): the box shows at once.
-  const pending = session.pending || session.refreshing;
+  const pending = session.pending;
   const starting = Boolean(pending && !pending.sawRunning && !status.running && status.error !== 'rate_limited');
   if (status.running || starting) {
     // On the opening screen the day's list is built in the background: nothing to show until the user picks something.
@@ -151,6 +151,9 @@ export function renderStatus(status) {
   } else if (status.error === 'no_related') {
     box.hidden = false;
     box.innerHTML = `<strong>No related artists found for ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;
+  } else if (status.error === 'all_heard') {
+    box.hidden = false;
+    box.innerHTML = `<strong>You've heard everything we found related to ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;
   } else if (status.error === 'rate_limited') {
     box.hidden = false;
     box.innerHTML = `<strong>Bandcamp asked us to slow down.</strong><p id="retry-countdown">${status.retryAt ? '' : 'Try again in a few minutes.'}</p>`;

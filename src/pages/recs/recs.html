@@ -15,46 +15,36 @@
     <div class="page-heading">
       <button type="button" id="play-all" class="dr-play" aria-label="Play" title="Play" hidden><svg class="dr-play-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="dr-play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg></button>
       <div>
-        <h1 class="page-title" id="page-title">Today's recommendations for you</h1>
+        <p class="page-eyebrow">Today's recommendations</p>
+        <h1 class="page-title" id="page-title">Best matches</h1>
       </div>
     </div>
-    <div class="page-actions">
-      <div class="view-switch" role="group" aria-label="Choose a list">
-        <div class="dr-segments">
-          <button type="button" id="view-best" class="dr-button"></button>
-          <button type="button" id="view-surprise" class="dr-button"></button>
-        </div>
-        <div class="dr-segments">
-          <div class="list-picker">
-            <button type="button" id="view-tags" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
-            <div id="tags-menu" class="dr-menu list-menu" hidden></div>
-          </div>
-          <div class="list-picker">
-            <button type="button" id="view-artist" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="artist-menu"></button>
-            <div id="artist-menu" class="dr-menu list-menu" hidden></div>
-          </div>
-        </div>
+    <div class="view-switch dr-segments" role="group" aria-label="Choose a list">
+      <button type="button" id="view-best" class="dr-button"></button>
+      <button type="button" id="view-surprise" class="dr-button"></button>
+      <div class="list-picker">
+        <button type="button" id="view-artist" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="artist-menu"></button>
+        <div id="artist-menu" class="dr-menu list-menu" hidden></div>
       </div>
-      <div id="refresh-list" class="list-refresh" hidden><span class="dr-sep" aria-hidden="true"></span><button type="button" class="dr-button" data-refresh-list>Refresh list</button></div>
+      <div class="list-picker">
+        <button type="button" id="view-tags" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
+        <div id="tags-menu" class="dr-menu list-menu" hidden></div>
+      </div>
     </div>
   </header>
   <section id="landing" class="landing" hidden>
     <h2 class="landing-title">What do you want to hear today?</h2>
     <p class="landing-subtitle">Pick one to start.</p>
-    <div class="view-switch landing-options" role="group" aria-label="What do you want to hear today?">
-      <div class="dr-segments">
-        <button type="button" id="landing-best-option" class="dr-button" aria-pressed="false" data-view="best"></button>
-        <button type="button" id="landing-surprise-option" class="dr-button" aria-pressed="false" data-view="surprise"></button>
+    <div class="view-switch dr-segments landing-options" role="group" aria-label="What do you want to hear today?">
+      <button type="button" id="landing-best-option" class="dr-button" aria-pressed="false" data-view="best"></button>
+      <button type="button" id="landing-surprise-option" class="dr-button" aria-pressed="false" data-view="surprise"></button>
+      <div class="list-picker">
+        <button type="button" id="landing-artist-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-artist" data-view="artist"></button>
+        <div id="landing-artist" class="dr-menu list-menu" hidden></div>
       </div>
-      <div class="dr-segments">
-        <div class="list-picker">
-          <button type="button" id="landing-tags-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
-          <div id="landing-tags" class="dr-menu list-menu" hidden></div>
-        </div>
-        <div class="list-picker">
-          <button type="button" id="landing-artist-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-artist" data-view="artist"></button>
-          <div id="landing-artist" class="dr-menu list-menu" hidden></div>
-        </div>
+      <div class="list-picker">
+        <button type="button" id="landing-tags-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
+        <div id="landing-tags" class="dr-menu list-menu" hidden></div>
       </div>
     </div>
     <p id="landing-hint" class="landing-hint"></p>

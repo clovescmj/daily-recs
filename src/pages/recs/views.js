@@ -1,31 +1,29 @@
-// The switch between the lists (Best matches, Surprise me, Tags, Artist), the pickers behind the last two, and the heading that says which list is on the page.
-import { listTitle } from '../../lib/list-places.js';
-import { isKeptView } from '../../lib/state.js';
+// The switch between the lists (Best matches, Surprise me, Artist, Tags), the pickers behind the last two, and the heading that says which list is on the page.
+import { listTitle, titleTags } from '../../lib/list-places.js';
 import { createArtistPicker } from './artist-picker.js';
 import { $, alignDropdown, esc } from './dom.js';
 import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
-import { syncRefreshButtons } from './refresh-button.js';
 import { session } from './session.js';
 import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
 export const VIEW_HELP = {
-  tags: 'Albums in the genres you choose.',
-  artist: 'Albums by artists related to the one you choose.',
+  tags: 'Albums in the genres you choose. New every day.',
+  artist: 'Albums by artists related to the one you choose. New every day.',
   best: 'Albums that fans of your collection also own. New every day.',
   surprise: 'Less obvious albums, still in your genres. New every day.',
 };
-const TODAYS_TITLE = "Today's recommendations for you";
 
 /** What the title of a list is made of: the names of its genres, or of its artist. `shown`: { view, keys, artist }. */
 export const titleLabels = (state, { view, keys = [], artist }) => (view === 'artist' ? [artist && artist.name] : keys.map((key) => labelOf(state, key)));
 
-/** The heading of the page: what the list on it is, and "Refresh list" for a Tags or Artist list. `shown`: { view, keys, artist }. */
-export function renderHeading(state, shown, { canRefresh, busy }) {
-  const title = isKeptView(shown.view) ? listTitle({ view: shown.view, labels: titleLabels(state, shown) }) : TODAYS_TITLE;
-  $('page-title').textContent = title;
-  $('album-grid').setAttribute('aria-label', title);
-  $('refresh-list').hidden = !canRefresh;
-  syncRefreshButtons(busy);
+/** The heading of the page: what the list on it is, with the artist or the tags in bold. `shown`: { view, keys, artist }. */
+export function renderHeading(state, shown) {
+  const labels = titleLabels(state, shown);
+  const bold = (text) => `<strong>${esc(text)}</strong>`;
+  const title = $('page-title');
+  title.innerHTML = shown.view === 'artist' ? `Artists related to ${bold(labels[0])}`
+    : shown.view === 'tags' ? `Tags: ${titleTags(labels).map(bold).join(' + ')}` : listTitle({ view: shown.view });
+  $('album-grid').setAttribute('aria-label', title.textContent);
 }
 
 // This page lives in an iframe as tall as its content: while the menu is open the page is kept tall enough to show all of it.
@@ -63,8 +61,8 @@ export function renderViewSwitch(state, status) {
   };
   button('view-best', 'best', TARGET_ARROW_ICON, 'Best matches');
   button('view-surprise', 'surprise', SPARKLES_ICON, 'Surprise me');
-  button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
   button('view-artist', 'artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
+  button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
   if (busy) closeMenus();
 }
 

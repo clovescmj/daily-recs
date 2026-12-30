@@ -1,7 +1,7 @@
 // The list "Related to {artist}": which albums get in, how it grows, and "More in this style" when few are related.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { extendArtist, moreStyle, needsLook, refreshArtist } from '../src/lib/artist-list.js';
+import { extendArtist, lacksStyle, moreStyle, refreshArtist } from '../src/lib/artist-list.js';
 import { refresh } from '../src/lib/recommender.js';
 import { createRelated, discoverSlug, stylePairs, styleMatches } from '../src/lib/related.js';
 import { hiddenIn, listFor, markPlayed, todayKey } from '../src/lib/state.js';
@@ -51,20 +51,21 @@ describe('the albums of the artist', () => {
 });
 
 describe('the list', () => {
-  test('is made, kept on any day, and does not touch the others', async () => {
+  test('is made, stays the same all day, and does not touch the others', async () => {
     const { fake, store, common, make } = setup({ related: 60 });
     const list = await make();
     assert.ok(list.ids.length >= 12);
     assert.equal(list.discover, undefined);
     const calls = fake.calls.length;
-    assert.deepEqual(await make({ now: on(1) }), list);
+    assert.deepEqual(await make(), list);
     assert.equal(fake.calls.length, calls, 'opened again without reading Bandcamp');
     const state = await store.load();
-    assert.deepEqual(listFor(state, 'artist', [NOVA.id], todayKey(on(3))).ids, list.ids);
+    assert.deepEqual(listFor(state, 'artist', [NOVA.id], todayKey(NOW)).ids, list.ids);
+    assert.equal(listFor(state, 'artist', [NOVA.id], todayKey(on(1))), null, 'the next day it is another one');
     assert.ok(list.ids.every((id) => state.pool[id].related));
     const later = await refresh({ ...common, now: on(1) });
     assert.ok(!later.today.ids.some((id) => list.ids.includes(id)));
-    assert.ok(list.ids.every((id) => later.pool[id]), 'and its cards stay when a new day is made');
+    assert.ok(list.ids.every((id) => later.pool[id]), 'and its albums stay for the next list of the artist');
   });
 
   test('leaves out what shares no genre, the artist, and who the user hid', async () => {
@@ -75,7 +76,7 @@ describe('the list', () => {
     const [hidden] = list.ids;
     await edit(store, (state) => { state.dismissed.push(hidden); });
     assert.ok(hiddenIn(await store.load(), hidden, list));
-    assert.ok(!(await make({ force: true })).ids.includes(hidden));
+    assert.ok(!(await make({ now: on(1) })).ids.includes(hidden));
   });
 
   test('has one album of each artist', async () => {
@@ -97,23 +98,8 @@ describe('the list', () => {
     assert.equal(new Set(full.ids).size, full.ids.length);
     assert.equal(full.done, true);
     assert.equal(full.discover, undefined, '20 or more: no section');
-    assert.equal(needsLook(full, todayKey(NOW)), false);
-    assert.equal(needsLook(full, todayKey(on(1))), true, 'on another day the artist is looked at again');
+    assert.equal(lacksStyle(full), false);
     assert.ok(Object.keys((await store.load()).pool).length >= full.ids.length);
-  });
-
-  test('finds what is new when it had ended, on another day', async () => {
-    const { fake, make, grow, list } = setup({ related: 22 });
-    await make();
-    await grow();
-    const before = await list();
-    assert.equal(before.done, true);
-    const fresh = { id: '4242', artistId: '4343', title: 'Fresh', artist: 'Newcomer', url: 'https://fresh.bandcamp.com/album/fresh' };
-    fake.pages[fresh.url] = { tags: ['shoegaze'], recs: [], by: 'Newcomer' };
-    fake.pages[`${NOVA.url}album/one`].recs = [fresh];
-    assert.deepEqual(await grow(), [], 'the same day it is not read again');
-    assert.deepEqual(await grow({ now: on(1) }), ['4242']);
-    assert.equal((await list()).ids.at(-1), '4242');
   });
 
   test('says so when nothing is related', async () => {
@@ -135,33 +121,72 @@ describe('the list', () => {
   });
 });
 
-describe('Refresh list', () => {
-  test('brings only what did not play, the never seen before the seen', async () => {
-    const { store, make } = setup({ related: 70 });
+describe('the list of the next day', () => {
+  test('has nothing that played: first what is found now, then what was left', async () => {
+    const { fake, store, make } = setup({ related: 90 });
     const first = await make();
     const played = first.ids.slice(0, 5);
     await edit(store, (state) => played.forEach((id) => markPlayed(state, id)));
-    const next = await make({ force: true });
-    assert.ok(next.made > first.made);
+    const calls = fake.calls.length;
+    const next = await make({ now: on(1) });
+    assert.equal(next.date, todayKey(on(1)));
     assert.ok(!next.ids.some((id) => played.includes(id)));
     const seen = next.ids.map((id) => first.ids.includes(id));
-    assert.ok(seen.includes(false));
-    assert.equal(seen.lastIndexOf(false) < seen.indexOf(true) || !seen.includes(true), true);
+    assert.ok(seen.includes(false) && seen.includes(true));
+    assert.ok(seen.lastIndexOf(false) < seen.indexOf(true));
+    assert.ok(!fake.calls.slice(calls).some(({ url }) => url.startsWith(NOVA.url)), 'the search goes on, it does not start again');
   });
 
-  test('leaves the list as it is when nothing is left, or when it fails', async () => {
-    const { fake, store, make, list } = setup({ related: 25 });
-    const first = await make();
+  test('looks at the artist again once everything was found', async () => {
+    const { fake, make, grow, list } = setup({ related: 22 });
+    await make();
+    await grow();
+    const before = await list();
+    assert.equal(before.done, true);
+    const fresh = { id: '4242', artistId: '4343', title: 'Fresh', artist: 'Newcomer', url: 'https://fresh.bandcamp.com/album/fresh' };
+    fake.pages[fresh.url] = { tags: ['shoegaze'], recs: [], by: 'Newcomer' };
+    fake.pages[`${NOVA.url}album/one`].recs = [fresh];
+    const next = await make({ now: on(1) });
+    assert.equal(next.ids[0], '4242');
+    assert.deepEqual([...next.ids.slice(1)].sort(), [...before.ids].sort());
+  });
+
+  test('is made with what was left when Bandcamp asks to slow down', async () => {
+    const { fake, store, make, grow } = setup({ related: 22 });
+    await make();
+    await grow();
     fake.failures.push({ match: /nova\.bandcamp\.com/, status: 429 });
-    await make({ force: true });
-    assert.deepEqual(await list(), first);
-    assert.equal(store.getStatus().force, true, 'the retry is a refresh too');
-    fake.failures.length = 0;
-    await edit(store, (state) => Object.keys(state.pool).forEach((id) => markPlayed(state, id)));
-    fake.albums.forEach((album) => { fake.pages[album.url].tags = ['gospel']; });
-    await make({ force: true });
-    assert.deepEqual((await list()).ids, first.ids);
-    assert.equal(store.getStatus().nothingNew, true);
+    const next = await make({ now: on(1) });
+    assert.ok(next.ids.length >= 20);
+    assert.equal(next.done, undefined, 'the rest is looked for later');
+    assert.equal(store.getStatus().error, undefined);
+  });
+
+  test('says so when everything was heard, and is not made', async () => {
+    const { store, make } = setup({ related: 6, discover: () => [] });
+    const first = await make();
+    await edit(store, (state) => first.ids.forEach((id) => markPlayed(state, id)));
+    await make({ now: on(1) });
+    assert.equal(store.getStatus().error, 'all_heard');
+    assert.equal(store.getStatus().artist.name, 'Nova');
+    assert.equal(listFor(await store.load(), 'artist', [NOVA.id], todayKey(on(1))), null);
+  });
+
+  test('a list of another day does not grow', async () => {
+    const { make, grow, common } = setup({ related: 90 });
+    await make();
+    assert.deepEqual(await grow({ now: on(1) }), []);
+    assert.deepEqual(await moreStyle({ ...common, id: NOVA.id, now: on(1) }), []);
+  });
+
+  test('the ten latest artists are remembered', async () => {
+    const { store, make } = setup({ related: 30 });
+    await make();
+    await edit(store, (state) => { for (let i = 1; i <= 12; i++) state.artistLists[`${900 + i}`] = { date: `2020-01-${String(i).padStart(2, '0')}`, ids: [], artist: NOVA }; delete state.artistLists[NOVA.id]; });
+    await make();
+    const { artistLists } = await store.load();
+    assert.equal(Object.keys(artistLists).length, 11, "today's and ten of other days");
+    assert.ok(artistLists[912] && !artistLists[902]);
   });
 });
 
@@ -186,12 +211,23 @@ describe('More in this style', () => {
     assert.equal(new Set(end.discover).size, end.discover.length);
   });
 
+  test('of the next day has what did not play, and more when little is left', async () => {
+    const { store, make } = setup(styled);
+    const made = await make();
+    const played = made.discover.slice(0, 17);
+    await edit(store, (state) => played.forEach((id) => markPlayed(state, id)));
+    const next = await make({ now: on(1) });
+    assert.ok(!next.discover.some((id) => played.includes(id)));
+    assert.deepEqual(next.discover.slice(0, 3), made.discover.slice(17));
+    assert.ok(next.discover.length > 3);
+  });
+
   test('is tried again when the discover page does not answer', async () => {
     const { fake, make, grow, list } = setup(styled);
     fake.failures.push({ match: /discover_web/, status: 500 });
     const made = await make();
     assert.equal(made.discoverFailed, true);
-    assert.equal(needsLook(made, todayKey(NOW)), true);
+    assert.equal(lacksStyle(made), true);
     fake.failures.length = 0;
     assert.equal((await grow()).length, 20);
     assert.equal((await list()).discoverFailed, undefined);

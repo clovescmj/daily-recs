@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanArtist, parseMusicLinks, searchArtists } from '../src/lib/bandcamp.js';
 import { MSG, parseMessage } from '../src/lib/messages.js';
-import { currentName, isLiveList, listTitle, openedLists } from '../src/lib/list-places.js';
+import { listName, listTitle } from '../src/lib/list-places.js';
 import { rankArtists } from '../src/pages/recs/artist-picker.js';
 
 const NOVA = { id: '71', name: 'Nova', url: 'https://nova.bandcamp.com/' };
@@ -45,12 +45,7 @@ test('the albums of an artist page', () => {
   assert.deepEqual(parseMusicLinks({ url: 'https://nova.bandcamp.com/album/only', text: '' }), ['https://nova.bandcamp.com/album/only']);
 });
 
-test('the list has its own name and title, kept until it is made again', () => {
-  const state = { tagLists: {}, artistLists: { 71: { made: 5, date: '2026-01-01', ids: [], artist: NOVA } }, pool: {} };
-  const name = currentName(state, { view: 'artist', tagKeys: ['71'], day: '2026-02-02' });
-  assert.equal(name, 'artist|71|5');
-  assert.equal(isLiveList(state, name, '2026-02-02'), true);
-  assert.equal(isLiveList(state, 'artist|71|4', '2026-02-02'), false);
-  assert.deepEqual(openedLists({ [name]: { openedAt: 9 }, 'tags|71|5': { openedAt: 3 } }, 'artist'), { 71: 9 });
-  assert.equal(listTitle({ view: 'artist', labels: ['Nova'] }), 'Related to Nova');
+test('the list has its own name and title', () => {
+  assert.equal(listName({ view: 'artist', tagKeys: ['71'], day: '2026-02-02' }), 'artist|71|2026-02-02');
+  assert.equal(listTitle({ view: 'artist', labels: ['Nova'] }), 'Artists related to Nova');
 });

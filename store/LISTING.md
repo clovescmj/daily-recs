@@ -19,8 +19,8 @@ New music every day, picked from what fans of your Bandcamp albums also own. Nev
 >
 > • Best matches: the albums that the most fans of your albums also own.
 > • Surprise me: albums from deeper in the same ranking, further from what you own but still in your genres.
-> • Tags: albums in the genres you pick. The list stays until you refresh it, so you can come back to it on another day.
-> • Artist: search for an artist and get albums by related artists. This list stays too.
+> • Artist: search for an artist and get albums by related artists.
+> • Tags: albums in the genres you pick.
 > • The heart adds the song to your Bandcamp wishlist and to Liked Songs. The + adds it to Liked Songs only, a list that stays in your browser. The ⊘ hides an album, its artist and the albums Bandcamp pairs with it.
 > • A player in Bandcamp's style, with a queue, Liked Songs and media keys. Each card is one song: the player plays it and then the next card, and more albums load in the background as you listen. While your first list loads, you can play a random song from your own collection.
 > • Backup & export: save everything to a file and import it in another browser. Importing only adds what is missing and never overwrites what you have. You can also export your Liked Songs as a CSV file.

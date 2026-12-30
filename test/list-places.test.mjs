@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, currentName, isLiveList, listAlbums, listName, listTitle, cursorIn, listOrder, openedLists, startingCard } from '../src/lib/list-places.js';
+import { createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -81,8 +81,7 @@ test('what played comes back after a reload, for the lists of the day only', () 
   const before = createPlaces();
   before.move(best, '1'); before.markPlayed(best, song('1')); before.move(best, '2');
   const saved = JSON.parse(JSON.stringify(before.dump(of('2026-12-28'))));
-  assert.ok(saved[best].openedAt > 0);
-  assert.deepEqual(saved, { [best]: { at: '2', ended: false, openedAt: saved[best].openedAt, played: [song('1')] } });
+  assert.deepEqual(saved, { [best]: { at: '2', ended: false, played: [song('1')] } });
   const after = createPlaces();
   after.load(saved, of('2026-12-28'));
   assert.equal(after.at(best), '2');
@@ -134,32 +133,12 @@ test('a song that ended is remembered until the list moves', () => {
   assert.equal(after.ended(tags), false);
 });
 
-test('a Tags list keeps its name on any day, and a refreshed one has another', () => {
-  const state = { ...stateWith(), tagLists: { 'doom+metal': { date: day, made: 5, tags: ['doom', 'metal'], ids: ['6'] }, old: { date: day, tags: ['old'], ids: ['1'] } } };
-  const name = (on) => currentName(state, { view: 'tags', tagKeys: ['metal', 'doom'], day: on });
-  const before = name(day);
-  assert.equal(before, name('2027-01-01'));
-  assert.deepEqual(listAlbums(state, before), ['6']);
-  assert.equal(isLiveList(state, before, '2027-01-01'), true);
-  state.tagLists['doom+metal'].made = 6;
-  assert.notEqual(name(day), before);
-  assert.equal(isLiveList(state, before, day), false);
-  assert.equal(listAlbums(state, before), null, 'the one it took the place of is gone');
-  assert.deepEqual(listAlbums(state, currentName(state, { view: 'tags', tagKeys: ['old'], day: '2027-01-01' })), ['1'], 'made by an older version');
-  const missing = currentName(state, { view: 'tags', tagKeys: ['goth'], day });
-  assert.equal(listAlbums(state, missing), null);
-  assert.equal(isLiveList(state, missing, day), false);
-  assert.equal(isLiveList(state, currentName(state, { view: 'best', day }), day), true);
-  assert.equal(isLiveList(state, currentName(state, { view: 'best', day }), '2027-01-01'), false);
-});
-
-test('what played from a list, and when each Tags list was opened', () => {
-  const places = createPlaces();
-  places.move(tags, '4', 10); places.markPlayed(tags, song('4')); places.open(tags, 30);
-  assert.deepEqual(places.playedFrom(tags), [song('4')]);
-  assert.deepEqual(places.playedFrom(best), []);
-  assert.deepEqual(openedLists(places.dump(() => true), 'tags'), { a: 30 });
-  for (const odd of [null, 'x', { [tags]: null }, { [tags]: { openedAt: 'x' } }]) assert.deepEqual(openedLists(odd, 'tags'), {});
+test('the lists of a day are the ones remembered', () => {
+  for (const view of ['best', 'surprise', 'tags', 'artist']) {
+    const name = listName({ view, tagKeys: ['7'], day });
+    assert.equal(isListOf(name, day), true);
+    assert.equal(isListOf(name, '2027-01-01'), false);
+  }
 });
 
 test('a list whose card was hidden goes on from where that card was', () => {
