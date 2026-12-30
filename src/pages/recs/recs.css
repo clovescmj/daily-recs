@@ -234,7 +234,7 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .album-card.is-played:not(.is-disliked):hover .album-cover img,
 .album-card.is-played:not(.is-disliked):has(:focus-visible) .album-cover img { opacity: 1; }
 .album-card.is-played:not(.is-disliked) .played-badge {
-  display: block; position: absolute; left: var(--dr-space-s); bottom: var(--dr-space-s); padding: var(--dr-space-xs) var(--dr-space-s);
+  display: block; position: absolute; left: var(--dr-space-s); top: var(--dr-space-s); padding: var(--dr-space-xs) var(--dr-space-s);
   background: var(--dr-ink-72); color: var(--dr-text-inverse); font-size: var(--dr-font-s); line-height: var(--dr-line-xs); pointer-events: none;
 }
 

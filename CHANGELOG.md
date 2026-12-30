@@ -4,8 +4,7 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.8.0
-- The albums that already played (two seconds or more) have a softer cover with "Played" on it, in every list of the day and also after a reload. The cover comes back when you point at it.
-- The page follows the song: when another card plays, it scrolls once, smoothly, to its row. When a song ends by itself, only if you were looking at the row that played; with next, previous or the queue, always. Nothing holds the page there.
+- The albums that already played (two seconds or more) have a softer cover with "Played" in its top left corner, in every list of the day and also after a reload. The cover comes back when you point at it.
 - Fixed: owning, playing or hiding an album of a label kept out everything else on the label's page. Now it keeps out the artist of that album only. Albums played or hidden before this version still keep out the whole page.
 - Fixed: compilations ("Various Artists") were dropped from every list. They are now recommended like any other album, and one that you play or hide keeps out only itself.
 

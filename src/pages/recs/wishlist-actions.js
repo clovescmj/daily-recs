@@ -130,7 +130,7 @@ export async function dislikeAlbum(id) {
   const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
   if (wasPlaying) {
     continueAfterRemoval(next);
-    if (!next) replacement.then((newId) => newId && playAlbum(newId, null, 'list', undefined, 'auto')); // it was the last one: the new album plays when it arrives
+    if (!next) replacement.then((newId) => newId && playAlbum(newId)); // it was the last one: the new album plays when it arrives
   }
   emit(true);
   await feedback;
