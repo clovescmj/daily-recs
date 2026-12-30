@@ -121,18 +121,9 @@ const MAX_TITLE_TAGS = 3;
 /** The tags a title names: all of them, or with more than three the first two and how many more. */
 export const titleTags = (labels) => (labels.length > MAX_TITLE_TAGS ? [...labels.slice(0, MAX_TITLE_TAGS - 1), `${labels.length - MAX_TITLE_TAGS + 1} more`] : labels);
 
-/**
- * What the list of an artist has: of a label, its own artists too, so "related artists" would not say it. `state`: its list knows better than the search
- * that it is a label (many have the account of an artist).
- */
-export function relatedWhat(artist, state = null) {
-  const list = artist && state && (state.artistLists || {})[artist.id];
-  return artist && (artist.label || (list && list.artist && list.artist.label)) ? 'Music' : 'Artists';
-}
-
-/** What a list is called on the page: "Best matches", "Surprise me", "Artists related to {artist}" (of a label: "Music related to {label}") or "Tags: rock + jazz" (see titleTags). */
-export function listTitle({ view, labels = [], artist = null }) {
-  if (view === 'artist') return `${relatedWhat(artist)} related to ${labels[0] || 'an artist'}`;
+/** What a list is called on the page: "Best matches", "Surprise me", "Music related to {artist}" (or label) or "Tags: rock + jazz" (see titleTags). */
+export function listTitle({ view, labels = [] }) {
+  if (view === 'artist') return `Music related to ${labels[0] || 'an artist'}`;
   if (view !== 'tags') return view === 'surprise' ? 'Surprise me' : 'Best matches';
   const shown = titleTags(labels);
   return shown.length ? `Tags: ${shown.join(' + ')}` : 'Tags';

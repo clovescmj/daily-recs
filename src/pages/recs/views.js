@@ -1,5 +1,5 @@
 // The switch between the lists (Best matches, Surprise me, Artist, Tags), the pickers behind the last two, and the heading that says which list is on the page.
-import { listName, listTitle, relatedWhat, titleTags } from '../../lib/list-places.js';
+import { listName, listTitle, titleTags } from '../../lib/list-places.js';
 import { MSG } from '../../lib/messages.js';
 import { isMaking } from '../../lib/pending.js';
 import { artistsOfToday, isSearchView, listFor } from '../../lib/state.js';
@@ -25,7 +25,7 @@ export function renderHeading(state, shown) {
   const labels = titleLabels(state, shown);
   const bold = (text) => `<strong>${esc(text)}</strong>`;
   const title = $('page-title');
-  title.innerHTML = shown.view === 'artist' ? `${relatedWhat(shown.artist, state)} related to ${bold(labels[0])}`
+  title.innerHTML = shown.view === 'artist' ? `Music related to ${bold(labels[0])}`
     : shown.view === 'tags' ? `Tags: ${titleTags(labels).map(bold).join(' + ')}` : listTitle({ view: shown.view });
   $('album-grid').setAttribute('aria-label', title.textContent);
 }

@@ -125,7 +125,7 @@ function renderGrid(state, status) {
   if (!list && isLoading(status) && !session.landing) { setSkeleton(); return; } // a list was asked for: its placeholders, not a message
   if (!list) { setEmpty(status.error ? '' : 'Getting today\'s recommendations ready…'); return; }
   if (!ids.length) {
-    if (list.artist && !list.ids.length) { setEmpty(`No related artists found for ${esc(list.artist.name)}.`, { note: true }); markPlaying(); return; }
+    if (list.artist && !list.ids.length) { setEmpty(`No related music found for ${esc(list.artist.name)}.`, { note: true }); markPlaying(); return; }
     // a genre list with a discover section: the section says what was not found, the other one still shows
     if (list.tags && list.discover) { const { message, aside } = collectionNote(state, list); setEmpty(message, { note: true, aside }); markPlaying(); }
     else setEmpty('Nothing new for now. Come back tomorrow.');

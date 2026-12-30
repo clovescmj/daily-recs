@@ -34,7 +34,7 @@ export function progressParts(status) {
     case PHASE.RANKING: return { title: 'Ranking candidates', detail: status.candidates ? `${formatNumber(status.candidates)} found` : '' };
     case PHASE.DISCOVERING: return { title: `Looking on Bandcamp Discover`, detail: '' };
     case PHASE.ARTIST: return { title: `Reading ${artist}`, detail: '' };
-    case PHASE.RELATED: return { title: 'Finding related artists', detail: albums };
+    case PHASE.RELATED: return { title: 'Finding related music', detail: albums };
     case PHASE.PICKING: return { title: `Picking ${DAILY_COUNT} for you`, detail: '' };
     default: return { title: 'Working', detail: '' };
   }
@@ -153,7 +153,7 @@ export function renderStatus(status) {
       <p>${total ? `None of your albums has it (${formatNumber(scanned)} of ${formatNumber(total)} scanned so far) and Bandcamp has nothing under that name. Check the spelling or pick another tag.` : 'Check the spelling or pick another tag.'}</p>`;
   } else if (status.error === 'no_related') {
     box.hidden = false;
-    box.innerHTML = `<strong>No related artists found for ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;
+    box.innerHTML = `<strong>No related music found for ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;
   } else if (status.error === 'all_heard') {
     box.hidden = false;
     box.innerHTML = `<strong>You've heard everything we found related to ${esc((status.artist || {}).name || 'this artist')}.</strong><p>Try another one.</p>`;

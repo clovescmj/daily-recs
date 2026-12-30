@@ -14,7 +14,7 @@ import { renderViewSwitch, titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
 import { CHECK_CIRCLE, LIST_ICON_PATHS, SPINNER, textIcon } from './icons.js';
-import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, relatedWhat, startingCard } from '../../lib/list-places.js';
+import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, startingCard } from '../../lib/list-places.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -294,7 +294,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     return;
   }
   const ref = listRef(session.state, list);
-  const title = listTitle({ view: ref.view, labels: titleLabels(session.state, ref), artist: ref.artist });
+  const title = listTitle({ view: ref.view, labels: titleLabels(session.state, ref) });
   const request = ++playRequest;
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
@@ -570,7 +570,7 @@ function setMoreStatus(kind, n = 0) {
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more ${relatedWhat(session.artist, session.state).toLowerCase()} related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
+  } else if (kind === 'end' && session.view === 'artist') line.innerHTML = `<span>That's all for today</span><span class="more-status-sub">No more music related to ${esc((session.artist || {}).name || 'this artist')} for now.</span>`;
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 
