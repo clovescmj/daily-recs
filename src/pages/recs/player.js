@@ -531,6 +531,7 @@ function setMoreStatus(kind, n = 0) {
   more.found = kind === 'finding' ? n : -1;
   const grid = document.getElementById('album-grid');
   if (grid) grid.classList.toggle('is-growing', kind === 'finding');   // a placeholder at the end of the grid, where the albums will come
+  document.getElementById('list-line')?.classList.toggle('is-finding', kind === 'finding');   // (next to the count, at the top)
   if (!line) return;
   line.hidden = kind === 'off';
   line.classList.toggle('is-end', kind === 'end' || kind === 'slow');

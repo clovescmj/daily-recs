@@ -100,6 +100,12 @@
 .loading { gap: var(--dr-space-s); padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); overflow: hidden; }
 .list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); padding: var(--dr-space-s) 0; color: var(--dr-text-muted); }
 .list-sort { display: flex; align-items: baseline; gap: var(--dr-space-s); } /* (baseline, not center: centred, the words are up to 1px off the ones of the buttons when the browser is zoomed) */
+/* More albums are being found: it says so next to the count, which grows. (The line at the end of the list says it too, and is the one read aloud) */
+.list-count { min-width: 0; white-space: nowrap; }
+.list-finding { visibility: hidden; opacity: 0; transition: opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); }
+.is-finding .list-finding { visibility: visible; opacity: 1; }
+.is-finding .list-finding > span { animation: dr-blink calc(var(--dr-loop-blink) * 1.4) ease-in-out infinite; }
+@media (max-width: 520px) { .list-finding { display: none; } }
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
 .loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
@@ -107,7 +113,7 @@
 .loading-text span { flex: none; color: var(--dr-text-muted); }
 @media (max-width: 520px) { .loading-text span { display: none; } }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing, .dr-grid, .list-line, .list-line > *, .list-line > .loading > * { transition: none; } .is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .landing, .dr-grid, .list-line, .list-line > *, .list-line > .loading > * { transition: none; } .is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new, .is-finding .list-finding > span { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .status-box--icon .dr-icon { color: var(--dr-text-muted); }
