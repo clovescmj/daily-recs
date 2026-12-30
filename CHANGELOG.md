@@ -3,7 +3,7 @@
 Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a new capability raises the minor number, a fix or
 a small adjustment raises the patch number.
 
-## 1.9.0
+## 1.8.3
 - A line over the cards says how many songs the list has so far, and sorts it: "Relevance" (as before) or "Newest", by the release date of the album. It works on every list, and the choice is kept.
 - While more albums are being found, that line says so next to the count ("Finding more…").
 - In "Newest", an album that comes while you listen goes to the place of its date. One that comes above the song that plays is next, and then the list goes on from where it was. What you are looking at stays in place on the screen.
@@ -11,8 +11,6 @@ a small adjustment raises the patch number.
 - When the order changes, the song that plays goes on, and after it comes the top of the list in its new order, without what already played.
 - The loading banner becomes that line when the list is ready, instead of closing.
 - When more albums come, only the new cards are drawn: the ones on the page stay as they are.
-
-## 1.8.3
 - Fixed: labels with few albums were taken for artists, so their list was short and had none of the label's own albums. In big labels, the newest albums were left out.
 - Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.
 - Fixed: in a list of two or more tags, albums you already have or heard took the turns of their tag, so the tag you know less filled the top of the list.
