@@ -92,7 +92,7 @@
   <div class="row"><div class="dr-segments"><button type="button" class="dr-button is-active" aria-pressed="true">Best matches</button><button type="button" class="dr-button" aria-pressed="false">Surprise me</button><button type="button" class="dr-button" aria-pressed="false">Artist</button><button type="button" class="dr-button" aria-pressed="false">Tags</button></div></div>
 
   <h2>Play and pause of a list</h2>
-  <p><code>.dr-play</code> beside the title of the page; <code>.is-playing</code> shows <code>.dr-play-pause</code> in place of <code>.dr-play-start</code>.</p>
+  <p><code>.dr-play</code> beside the title of the page; <code>.is-playing</code> shows <code>.dr-play-pause</code> in place of <code>.dr-play-start</code>. It is <code>:disabled</code> while its list is being made.</p>
   <div class="row" data-play></div>
 
   <h2>Text field</h2>
@@ -145,7 +145,7 @@
 <script>
   const PLAY = '<svg class="dr-play-start" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><svg class="dr-play-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg>';
   const act = (kind, label) => `<a href="#card" class="dr-act dr-act--${kind}" aria-label="${label}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a>`;
-  document.querySelector('[data-play]').innerHTML = `<button type="button" class="dr-play" aria-label="Play">${PLAY}</button><button type="button" class="dr-play is-playing" aria-label="Pause">${PLAY}</button><code>.is-playing</code>`;
+  document.querySelector('[data-play]').innerHTML = `<button type="button" class="dr-play" aria-label="Play">${PLAY}</button><button type="button" class="dr-play is-playing" aria-label="Pause">${PLAY}</button><code>.is-playing</code><button type="button" class="dr-play" aria-label="Play" disabled>${PLAY}</button><code>:disabled</code>`;
   // [the state, its classes, the name of the song]
   const CARDS = [['at rest', '', 'A song'], ['playing', 'is-playing is-audible', 'A song'], ['paused', 'is-playing', 'A song'], ['played', 'is-played', 'A song'], ['hidden', 'is-disliked', 'A song'], ['a long name', '', 'A song with a very long name that goes on (extended version, remastered)']];
   document.querySelector('[data-cards]').innerHTML = CARDS.map(([state, classes, title]) => `<article class="dr-card ${classes}">
