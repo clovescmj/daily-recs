@@ -83,7 +83,7 @@
 /* The line over the cards. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
    When the list is there, the banner gets lower and lighter until it is a plain line with how many songs there are and their order. */
 .list-line { position: relative; height: 0; transition: height var(--dr-dur-slow) var(--dr-ease), margin var(--dr-dur-slow) var(--dr-ease); }
-.list-line.is-loading, .list-line.is-list { margin: calc(var(--dr-space-m) - var(--dr-space-xl)) 0 var(--dr-space-m); } /* it takes half of the space that what is above leaves under it */
+.list-line.is-loading, .list-line.is-list { margin: calc(var(--dr-space-m) - var(--dr-space-xl)) 0 var(--dr-space-xl); } /* it takes half of the space that what is above leaves under it */
 .list-line.is-loading { height: 40px; }
 .list-line.is-list { height: 24px; }
 .loading, .list-bar {
