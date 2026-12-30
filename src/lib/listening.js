@@ -94,7 +94,7 @@ export function listeningSummary(record) {
   const r = { ...emptyListening(0), ...(record && typeof record === 'object' ? record : {}) };
   const rate = r.played >= RATE_AFTER_PLAYED ? hitRate(r) : null;
   const left = RATE_AFTER_PLAYED - r.played;
-  let detail = 'How well Daily Recs matches your taste.';
+  let detail = 'Out of the songs you played, how many you liked.';
   if (rate === null) detail += ` Shows up after ${RATE_AFTER_PLAYED} songs played (${left} to go).`;
   const empty = !(r.played || r.heard || r.saved || r.hidden);
   return { empty, rate: rate === null ? '–' : `${Math.round(rate * 100)}%`, detail, played: r.played, heard: r.heard, saved: r.saved, hidden: r.hidden, since: r.since || null };

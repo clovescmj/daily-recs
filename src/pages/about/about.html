@@ -23,7 +23,7 @@
   <div id="listening-data" hidden>
   <div class="dr-box taste-match">
     <strong class="taste-match-value" id="taste-match">–</strong>
-    <div class="taste-match-text"><span class="taste-match-title">Taste match</span><span class="taste-match-detail" id="taste-match-detail">How well Daily Recs matches your taste.</span></div>
+    <div class="taste-match-text"><span class="taste-match-title">Taste match</span><span class="taste-match-detail" id="taste-match-detail">Out of the songs you played, how many you liked.</span></div>
   </div>
   <ul class="listening-counts" aria-label="Your listening">
     <li class="dr-box"><strong id="count-played">0</strong><span>Songs played</span><small>At least 10 seconds</small></li>
@@ -37,27 +37,22 @@
   <h2>Why I built this</h2>
   <p>I love finding new music, and Bandcamp is a great place for it: one album leads to a label, the label to an artist I'd never heard of, and around the fourth tab I find something I can't stop playing. I wanted that every day, without what's trending and without more of the same.</p>
   <h2>What you get</h2>
-  <p>Every day, a new list of songs you don't have in your collection yet, by artists who aren't in it either. Three buttons teach it your taste:</p>
+  <p>Every day, new songs by artists who aren't in your collection yet. Three buttons teach it your taste:</p>
   <ul>
-    <li><span class="action-icon" data-icon="wishlist"></span><strong>Wishlist:</strong> adds the song to your Bandcamp wishlist and to Liked Songs, and brings more music like it.</li>
-    <li><span class="action-icon" data-icon="like"></span><strong>Like:</strong> adds the song to Liked Songs and brings more music like it.</li>
-    <li><span class="action-icon" data-icon="hide"></span><strong>Hide:</strong> the album never comes back, and neither does its artist.</li>
+    <li><span class="action-icon" data-icon="wishlist"></span><strong>Wishlist:</strong> adds the song to your Bandcamp wishlist and to Liked Songs.</li>
+    <li><span class="action-icon" data-icon="like"></span><strong>Like:</strong> adds the song to Liked Songs.</li>
+    <li><span class="action-icon" data-icon="hide"></span><strong>Hide:</strong> not your thing. You'll see less like it.</li>
   </ul>
+  <p>Skipping a song right away also counts as a no.</p>
   <h2>How it works</h2>
+  <p>Every album page on Bandcamp shows what its fans also own. Daily Recs follows those links and does the digging for you. Pick where to start, and switch whenever you want:</p>
   <ul>
-    <li>Every album page on Bandcamp lists what its fans also own. Daily Recs follows those links from your collection and wishlist and does the digging for you.</li>
-    <li>Pick a list, and switch whenever you want. All of them are new every day:
-      <ul>
-        <li><strong>Best matches:</strong> the albums most fans of your albums also own.</li>
-        <li><strong>Surprise me:</strong> further from what you own, still in your genres.</li>
-        <li><strong>Artist:</strong> albums by artists related to the one you choose.</li>
-        <li><strong>Tags:</strong> albums in the genres you choose.</li>
-      </ul>
-    </li>
-    <li>Nothing you own, have in your wishlist, or already played or skipped shows up.</li>
-    <li>Best matches and Surprise me only take albums with at least two genres of yours, or half of theirs, and the genres take turns: the ones you have most of lead, without crowding out the rest. A list with fewer than 20 songs fills up from Bandcamp Discover.</li>
-    <li>Each card is one song. The player goes card by card, and 50 more load before the list runs out.</li>
+    <li><strong>Best matches:</strong> the closest to what you own.</li>
+    <li><strong>Surprise me:</strong> less obvious, still in your genres.</li>
+    <li><strong>Artist:</strong> music related to an artist you choose.</li>
+    <li><strong>Tags:</strong> music in the genres you choose.</li>
   </ul>
+  <p>The lists are new every day, without what you own or played before. Press play and listen: more music loads as you go.</p>
   <hr class="section-rule">
   <h2>Sync</h2>
   <div class="dr-box sync-status" role="status">
@@ -65,13 +60,13 @@
     <strong id="sync">Checking…</strong>
     <span id="sync-when" class="sync-when"></span>
   </div>
-  <p>The albums you hide go to your other computers through Chrome sync, which has to be on. Liked Songs stay in this browser. To take them to another one, use <strong>Backup &amp; export</strong> at the bottom of the Liked Songs list, or the backup under "Your data". The same window saves a list of the songs for a spreadsheet (a CSV file).</p>
+  <p>The albums you hide follow you to your other computers through Chrome sync, when it is on. Liked Songs stay in this browser. To take them to another one, use <strong>Backup &amp; export</strong> at the bottom of the Liked Songs list. It can also save them as a spreadsheet (CSV).</p>
   <hr class="section-rule">
   <h2>Privacy and the data it uses</h2>
   <p>Daily Recs runs in your browser and talks only to Bandcamp, with the session you already have open. It never sees your password. No analytics, no ads, nothing sent to the developer. Even the numbers of "Your listening" are counted on this computer and never leave it.</p>
   <ul>
-    <li><strong>Reads:</strong> your collection, your wishlist, the album pages it finds (recommendations, genres, songs), and Bandcamp's search, for the artist you type. Every 30 minutes or so, up to 20 of your own albums, for their genres, until all are read.</li>
-    <li><strong>Keeps on this computer:</strong> a copy of your library, your lists, your genre profile, Liked Songs, what you hid, saved and played, and the numbers of "Your listening".</li>
+    <li><strong>Reads:</strong> your collection, your wishlist, album and artist pages, and Bandcamp's search when you look for an artist. In the background, it also reads your own albums, a few at a time, to learn their genres.</li>
+    <li><strong>Keeps on this computer:</strong> a copy of your library, your lists and genres, the last artists you chose, Liked Songs, what you played, skipped, hid or added to your wishlist, and the numbers of "Your listening".</li>
     <li><strong>Keeps in your Google account:</strong> the albums you hide and a score for each source, as ids only.</li>
     <li><strong>Changes on Bandcamp:</strong> only your wishlist, when you click the heart.</li>
   </ul>
@@ -79,8 +74,8 @@
   <hr class="section-rule">
   <h2>Your data</h2>
   <h3>Backup</h3>
-  <p>A file with your Liked Songs, the albums you played, skipped or hid, the genres read from your collection and the numbers of "Your listening". Use it to move to another computer or browser, or from a version installed by hand to the one of the store.</p>
-  <p><strong>Importing never overwrites anything.</strong> It only adds what is missing: everything you already have here stays as it is.</p>
+  <p>A file with everything you built up here: Liked Songs, what you played, skipped, hid or added to your wishlist, your genres and your numbers. Use it to move to another computer or browser.</p>
+  <p><strong>Importing never overwrites anything.</strong> It only adds what is missing.</p>
   <p class="clear-row"><button type="button" class="dr-button dr-button--primary" id="backup-export">Export backup</button>
     <button type="button" class="dr-button dr-button--primary" id="backup-import">Import backup</button>
     <input type="file" id="backup-file" accept=".json,application/json" hidden>

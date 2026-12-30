@@ -71,7 +71,7 @@ describe('what About shows', () => {
   test('shows the share as a whole percent once enough played', () => {
     const s = listeningSummary({ since: 1, played: 412, heard: 96, saved: 74, hidden: 31 });
     assert.equal(s.rate, '18%');
-    assert.equal(s.detail, 'How well Daily Recs matches your taste.');
+    assert.equal(s.detail, 'Out of the songs you played, how many you liked.');
     assert.equal(s.since, 1);
   });
 });

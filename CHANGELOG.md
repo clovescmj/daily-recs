@@ -13,7 +13,7 @@ a small adjustment raises the patch number.
 - The play button next to the title plays the list on the page. It used to pause or go on with the song in the bar, even one of another list. While the list is being made the button is off.
 - Each list goes on from where it stopped when you come back to it during the day, also after a reload.
 - A Tags list waits when Bandcamp asks to slow down, instead of coming out shorter.
-- The four list buttons are one group, in the order Best matches, Surprise me, Artist, Tags. The title says which list is on the page, with the artist or the tags in bold, under a small "Today's recommendations". The descriptions of the lists (on the opening screen and when you point at a button) and of the extension were rewritten.
+- The four list buttons are one group, in the order Best matches, Surprise me, Artist, Tags. The title says which list is on the page, with the artist or the tags in bold, under a small "Today's recommendations". The descriptions of the lists (on the opening screen and when you point at a button) and of the extension were rewritten, and About and What's new are shorter and simpler.
 - The play buttons of the cards, of the list and of the player change when you point at them.
 - The buttons at the top of a list are centred in the bar, and no button is underlined.
 - The albums that already played (ten seconds or more, or a shorter song to its end) have a softer cover with "Played" in its top left corner, in every list and also after a reload. The cover comes back when you point at it.
