@@ -9,7 +9,7 @@ const ADDRESS_PAUSE_MS = 600;   // more, before a page is asked for: a half-type
 const MAX_RESULTS = 20;   // (Bandcamp gives up to 50, but the last ones only look like the text)
 const MAX_RECENT = 6;
 
-const NOTHING_FOUND = 'No artists or labels found. Try the full name.';
+const NOTHING_FOUND = 'No artists or labels found. Try the full name or username.';
 
 const plain = (text) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim();
 
