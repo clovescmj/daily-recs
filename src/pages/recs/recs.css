@@ -81,11 +81,10 @@
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
 /* The line over the cards. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
-   When the list is there, the banner gets lower and lighter until it is a plain line with how many songs there are and their order. */
+   When the list is there, the banner loses its background and is a plain line, as high as it was, with how many songs there are and their order: nothing under it moves. */
 .list-line { position: relative; height: 0; transition: height var(--dr-dur-slow) var(--dr-ease), margin var(--dr-dur-slow) var(--dr-ease); }
 .list-line.is-loading, .list-line.is-list { margin: calc(var(--dr-space-m) - var(--dr-space-xl)) 0 var(--dr-space-xl); } /* it takes half of the space that what is above leaves under it */
-.list-line.is-loading { height: 40px; }
-.list-line.is-list { height: 24px; }
+.list-line.is-loading, .list-line.is-list { height: 40px; }
 .loading, .list-bar {
   position: absolute; inset: 0; display: flex; align-items: center; font-size: var(--dr-font-s); line-height: var(--dr-line-s); visibility: hidden; opacity: 0;
   transition: opacity var(--dr-dur-slow) var(--dr-ease), visibility var(--dr-dur-slow);
@@ -96,7 +95,7 @@
 .is-list > .list-bar, .is-loading > .loading > .dr-spinner, .is-loading > .loading > .loading-text { transition: opacity calc(var(--dr-dur-slow) * 2 / 3) var(--dr-ease) calc(var(--dr-dur-slow) / 3), visibility 0s calc(var(--dr-dur-slow) / 3); }
 .list-line:not(.is-loading) > .loading > .dr-spinner, .list-line:not(.is-loading) > .loading > .loading-text { opacity: 0; }
 .loading { gap: var(--dr-space-s); padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); overflow: hidden; }
-.list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); color: var(--dr-text-muted); }
+.list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); padding: var(--dr-space-s) 0; color: var(--dr-text-muted); }
 .list-sort { display: flex; align-items: baseline; gap: var(--dr-space-s); } /* (baseline, not center: centred, the words are up to 1px off the ones of the buttons when the browser is zoomed) */
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
