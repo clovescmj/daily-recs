@@ -70,16 +70,6 @@ export function normalizeTasteTags(state) {
   state.tasteTags = merged;
 }
 
-/**
- * How much of the user's library has this tag, from 0 to 1 (the tag's weight over the number of albums read). Used to keep a
- * list in proportion to the user's taste: a genre that is 5% of their library should not be 25% of the list.
- */
-export function tagShare(state, tag) {
-  const weight = (state.tasteTags || {})[tag] || 0;
-  const albumsRead = Math.max(30, Object.keys(state.sampled || {}).length * 0.9);
-  return Math.min(1, weight / albumsRead);
-}
-
 /** Adds the tags of one source album to the profile (each source is counted once, when it is first read). */
 export function addTasteTags(state, tags, weight) {
   if (!tags.length) return;

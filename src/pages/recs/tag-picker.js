@@ -38,7 +38,7 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
   // found in their albums). Only that last block scrolls.
   root.innerHTML = `<input class="tags-input" type="search" placeholder="Add a tag to your search…" aria-label="Add a tag to your search" autocomplete="off">
     <div class="tags-add"></div>
-    <ul class="tags-typed"></ul><div class="tags-mine"><div class="tags-section"></div><ul class="tags-list"></ul></div>${withButton ? '<div class="tags-foot"><button type="button" class="button tags-go">Find music</button><p class="tags-note">This will refresh your list with a new search.</p></div>' : ''}`;
+    <ul class="tags-typed"></ul><div class="tags-mine"><div class="dr-menu-head"></div><ul class="tags-list"></ul></div>${withButton ? '<div class="tags-foot"><button type="button" class="dr-button dr-button--primary tags-go">Find music</button><p class="tags-note">This will refresh your list with a new search.</p></div>' : ''}`;
   const $in = (selector) => root.querySelector(selector);
   let selected = new Set();
 
@@ -76,7 +76,7 @@ export function createTagPicker(root, { withButton = false, onGo = () => {}, onC
       ? `<button type="button" class="tags-add-button" data-key="${esc(typedKey)}" data-label="${esc(typed.toLowerCase())}">+ Add “${esc(typed.toLowerCase())}”</button>` : '';
     $in('.tags-typed').innerHTML = typedRows.map(rowHtml).join('');
     $in('.tags-mine').style.maxHeight = `${Math.max(MIN_LIST_PX, LIST_PX - typedRows.length * ROW_PX)}px`;   // (each typed tag takes a row above: the menu keeps about the same height)
-    const section = $in('.tags-section');
+    const section = $in('.dr-menu-head');
     const showSection = total && rows.length;   // (no albums to scan yet, or nothing of theirs matches what was typed: no heading either)
     section.hidden = !showSection;
     $in('.tags-mine').classList.toggle('is-first', !typedRows.length);   // (the separator belongs to the block, not to its heading: it stays in place while the block scrolls)

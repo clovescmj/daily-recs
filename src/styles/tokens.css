@@ -44,8 +44,8 @@
 
   /* meaning */
   --dr-profile-blue: #00a1c6;              /* the link blue of the fan profile (its tabs and links), the page we live in: not one of the design-system tokens */
-  --dr-accent: var(--dr-profile-blue);     /* links, checks, the progress of the loading: the same blue as the tabs */
-  --dr-accent-dark: var(--dr-blue500);
+  --dr-accent: var(--dr-profile-blue);     /* marks, the focus ring, the progress of the loading: the same blue as the tabs (text links use --dr-link) */
+  --dr-link: var(--dr-blue500);            /* text links: the lighter blue above is only 3:1 on white, this one is 4.8:1 */
   --dr-success: var(--dr-green500);        /* a song of it is in Liked Songs */
   --dr-danger: var(--dr-red500);           /* don't show music like this */
   --dr-wish: #f99f32;                      /* the heart of an album that is in the wishlist: the orange of Bandcamp's own heart */
@@ -139,7 +139,6 @@
   --dr-control-h: 32px;                    /* buttons and selects */
   --dr-label-lift: 0px;                    /* optical alignment of a button label: how far the text is raised (the box keeps its size); the large button raises it by 1px */
   --dr-icon-size: 18px;                    /* every icon (cards, lists, queue, player bar, the buttons): the 18 px variants of Material Symbols; not the big play and pause, nor the arrows */
-  --dr-icon-size-button: var(--dr-icon-size); /* an icon inside a button (the same size; a token of its own in case they differ again) */
   --dr-icon-gap: var(--dr-space-m);
   --dr-menu-pad-x: var(--dr-space-m);
   --dr-row-pad-y: 5px;

@@ -144,7 +144,7 @@ export function groupBy(items, keyOf) {
  * Like takeTurns, but a queue with twice the weight gets twice the turns (smooth weighted round robin: each round every queue that still has
  * something gains its weight, the richest one gives an item and pays the total). Queues are { weight, items }; a weight of 0 counts as a small one.
  */
-export function takeWeightedTurns(queues, count, usable = () => true, onTake = () => {}) {
+function takeWeightedTurns(queues, count, usable = () => true, onTake = () => {}) {
   const rest = queues.map(({ weight, items }) => ({ weight: Math.max(weight || 0, 0.01), items: [...items], credit: 0 }));
   const taken = [];
   while (taken.length < count) {

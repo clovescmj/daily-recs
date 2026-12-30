@@ -282,7 +282,7 @@ export function parseRecommendations(html) {
 
 import { isPlace } from './places.js';
 
-export const MAX_TAGS = 20;   // all of them, in practice: they come in alphabetical order, so a lower limit would leave out the genres at the end of the alphabet
+const MAX_TAGS = 20;   // all of them, in practice: they come in alphabetical order, so a lower limit would leave out the genres at the end of the alphabet
 const TAG_SEPARATORS = /[#,;/]/;
 
 // The same genre is written many ways ("e.b.m", "EBM", "electronic body music"; "dark wave", "darkwave"): they must count as one.

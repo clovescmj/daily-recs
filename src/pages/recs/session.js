@@ -13,6 +13,8 @@ export const session = {
   pending: null,
   /** "Refresh list" was pressed and its answer did not come yet: { view, keys, sawRunning }. The list on screen stays until the new one takes its place. */
   refreshing: null,
+  /** True from the moment "Refresh list" was pressed until the page is loaded again: the button stays off. */
+  refreshed: false,
   /** When this page was opened (ms): a Tags list made after that is new, any other was opened again. */
   openedAt: Date.now(),
   /** Latest `state` read from storage (null until loaded). */

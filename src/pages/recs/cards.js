@@ -50,12 +50,12 @@ export const findCard = (id) => document.querySelector(`.album-card[data-id="${i
 export const visibleCardIds = () => [...document.querySelectorAll('.album-card:not(.is-disliked)')].map((card) => card.dataset.id);
 
 /** Updates the state of one control of a card: its colour, its icon and its label. */
-function paintControl(card, selector, on, path, label) {
+function paintControl(card, selector, on, path, label, name = card.dataset.title) {
   const link = card.querySelector(selector);
   link.classList.toggle('is-on', on);
   link.querySelector('path').setAttribute('d', path);
   link.title = label;
-  link.setAttribute('aria-label', `${label}: ${card.dataset.title}`);
+  link.setAttribute('aria-label', `${label}: ${name}`);
   link.querySelector('title').textContent = label;
 }
 
@@ -65,5 +65,5 @@ export const paintWish = (card, on) => paintControl(card, '[data-wish]', on, on 
 /** Dislike: the album is dimmed (the wishlist is not touched). */
 export function paintDislike(card, on) {
   card.classList.toggle('is-disliked', on);
-  paintControl(card, '[data-dislike]', on, BLOCK, dislikeLabel(on));
+  paintControl(card, '[data-dislike]', on, BLOCK, dislikeLabel(on), card.dataset.album);   // (it is the album that is hidden, not only the song)
 }

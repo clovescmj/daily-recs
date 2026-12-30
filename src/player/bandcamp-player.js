@@ -68,7 +68,7 @@
       <div class="col col-4-15 controls-extra">
         <a href="#" class="x-btn x-queue" title="Recommendations queue" aria-label="Recommendations queue">${svg(P.queue, 'x-icon', '', 'Recommendations queue')}</a>
         <a href="#" class="x-btn x-saved" title="Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
-        <span class="x-sep" aria-hidden="true"></span>
+        <span class="dr-sep" aria-hidden="true"></span>
         <div class="vol">
           <div class="vol-icon-wrapper" role="button" tabindex="0" aria-label="Mute or unmute" title="Mute or unmute">${svg(P.vol, 'vol-icon', '', 'Volume')}</div>
           <div class="vol-slider" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="vol-amt"></div><div class="vol-bg"></div>
@@ -76,12 +76,12 @@
         </div>
       </div></div>
       <div class="queue" role="dialog" aria-label="Recommendations queue">
-        <div class="queue-header"><div class="queue-title"><h2>Recommendations queue</h2><span class="q-count"></span></div><span class="q-close" role="button" tabindex="0" aria-label="Close queue" title="Close queue">${svg(P.close, 'close-icon', '', 'Close queue')}</span></div>
+        <div class="queue-header"><div class="queue-title"><h2>Recommendations queue</h2><span class="q-count"></span></div><button type="button" class="dr-icon-button q-close" aria-label="Close queue" title="Close queue">${svg(P.close, '', '', 'Close queue')}</button></div>
         <ol></ol>
         <div class="queue-foot"><span class="q-foot"></span></div>
       </div>
       <div class="queue saved" role="dialog" aria-label="Liked Songs">
-        <div class="queue-header"><div class="queue-title"><h2>Liked Songs</h2><span class="l-count"></span></div><span class="l-close" role="button" tabindex="0" aria-label="Close Liked Songs" title="Close Liked Songs">${svg(P.close, 'close-icon', '', 'Close Liked Songs')}</span></div>
+        <div class="queue-header"><div class="queue-title"><h2>Liked Songs</h2><span class="l-count"></span></div><button type="button" class="dr-icon-button l-close" aria-label="Close Liked Songs" title="Close Liked Songs">${svg(P.close, '', '', 'Close Liked Songs')}</button></div>
         <ol>${EMPTY_LIKED}</ol>
         <div class="queue-foot"><span>Saved in this browser · not synced</span><button type="button" class="l-backup" aria-haspopup="dialog">Backup &amp; export</button></div>
       </div>`;
@@ -162,13 +162,13 @@
     q('.q-close').addEventListener('click', () => setQueue(false));
     q('.l-close').addEventListener('click', () => setSaved(false));
     q('.l-backup').addEventListener('click', () => onCmd('backup'));
-    // the elements with role="button" that are not links or buttons answer Enter and Space like a click
-    el.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const target = e.target.closest('.q-close, .l-close, .qcover');
-      if (!target) return;
-      e.preventDefault();
-      target.click();
+    // Escape closes the panel that is open, and the focus goes back to the button that opens it
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const opener = q('.saved').classList.contains('show') ? '.x-saved' : q('.queue').classList.contains('show') ? '.x-queue' : '';
+      if (!opener) return;
+      closePanels();
+      q(opener).focus();
     });
     q('.queue ol').addEventListener('click', (e) => {
       const li = e.target.closest('li[data-id]');
@@ -218,6 +218,9 @@
         // the rows say themselves which songs played, which plays now and which come next
         const heading = (it, i) => (i === 0 || queue[i - 1].sec !== it.sec ? sectionLi(NAMES[it.sec]) : '');
         const sub = (it) => (it.track ? `${it.artist} · ${it.album}` : it.artist); // (a card whose song is not known: the album, with no song to say)
+        // (the rows are drawn again: the control that has the keyboard focus gets it back, or it would fall out of the panel)
+        const focused = document.activeElement && document.activeElement.closest('#dr-player .queue:not(.saved) li [data-act], #dr-player .queue:not(.saved) li .qcover');
+        const focusedId = focused && focused.closest('li').dataset.id;
         q('.queue ol').innerHTML = queue.map((it, i) => {
           const current = it.sec === 'now';
           const song = it.track === true;
@@ -230,6 +233,8 @@
             + action('dislike', false, 'Don\'t show music like this', 'Show this album again', P.block, P.block)
             + '</span></li>';
         }).join('') + (s.queueMore ? '<li class="qmore">More songs load as you listen</li>' : '');
+        const row = focusedId && [...q('.queue ol').children].find((li) => li.dataset.id === focusedId);
+        if (row) row.querySelector(focused.dataset.act ? `[data-act="${focused.dataset.act}"]` : '.qcover').focus({ preventScroll: true });
       }
       const playingRow = q('.queue ol li.active');
       if (playingRow) {
@@ -286,8 +291,10 @@
       el.classList.toggle('playing', playing);
       const body = el.parentNode;
       if (body && body.nodeType === 1) {
+        const focusIn = el.contains(document.activeElement) ? document.activeElement : null;   // (moving the bar would take the keyboard focus out of it)
         if (playing && body.firstElementChild !== el) body.prepend(el);
         else if (!playing && body.lastElementChild !== el && body.firstElementChild === el) body.append(el);
+        if (focusIn && document.activeElement !== focusIn) focusIn.focus({ preventScroll: true });
       }
       q('.play').style.display = !busy && !playing ? 'inline-block' : 'none';
       q('.pause').style.display = playing ? 'inline-block' : 'none';

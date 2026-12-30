@@ -6,11 +6,12 @@ import { findCard, visibleCardIds } from './cards.js';
 import { loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
+import { refreshButtonHtml } from './refresh-button.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
-import { CHECK_CIRCLE, LIST_ICON_PATHS, decorativeIcon } from './icons.js';
+import { CHECK_CIRCLE, LIST_ICON_PATHS, textIcon } from './icons.js';
 import { createPlaces, currentName, cursorIn, isLiveList, listAlbums, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
 import { listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
@@ -444,7 +445,7 @@ export const togglePlay = () => {
 };
 export const pause = () => audio.pause();
 
-export async function nextTrack() {
+async function nextTrack() {
   if (player.waiting) return session.running ? playWaitingSong() : skipToList();
   if (!player.current.id) return startFirst();
   let next = whatIsNext();
@@ -524,9 +525,9 @@ function setMoreStatus(kind, n = 0) {
   line.classList.toggle('is-end', kind === 'end');
   if (kind === 'finding') line.innerHTML = `${MORE_EQ}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
   else if (kind === 'added') {
-    line.innerHTML = `<span class="more-status-check">${decorativeIcon(CHECK_CIRCLE)}</span><span>${plural(n)} added</span>`;
+    line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
-  } else if (kind === 'end' && session.view === 'tags') line.innerHTML = '<span>You\'ve reached the end of this list.</span><button type="button" class="dr-select" data-refresh-list>Refresh list</button>';
+  } else if (kind === 'end' && session.view === 'tags') line.innerHTML = '<span>You\'ve reached the end of this list.</span>' + refreshButtonHtml();
   else if (kind === 'end') line.innerHTML = '<span>That\'s all for today</span><span class="more-status-sub">New albums tomorrow, or try another list.</span>';
 }
 

@@ -9,7 +9,7 @@
 // is the time in ms after which it goes away by itself (a confirmation); the pointer over it keeps it.
 // DRNotice.hide(id) takes one away without calling onClose. Only one notice is on screen: a new one waits for the previous one to fade out.
 window.DRNotice = (() => {
-  const FADE_MS = 200;
+  const FADE_MS = 220;   // = --dr-panel-rise
   // the close icon of the panels of the player bar (Material "close"), so the X is the same everywhere
   const CLOSE_PATH = 'M6.75 18.667l-1.417 -1.417 5.25 -5.25 -5.25 -5.25 1.417 -1.417 5.25 5.25 5.25 -5.25 1.417 1.417 -5.25 5.25 5.25 5.25 -1.417 1.417 -5.25 -5.25 -5.25 5.25Z';
   let box = null;
@@ -25,7 +25,7 @@ window.DRNotice = (() => {
     box.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') return;
       const el = event.target.closest('.dr-notice');
-      const close = el && el.querySelector('.dr-notice-close');
+      const close = el && el.querySelector('.dr-icon-button');
       if (close) close.click();
     });
     return box;
@@ -67,7 +67,7 @@ window.DRNotice = (() => {
   function closeButton(onClick) {
     const close = document.createElement('button');
     close.type = 'button';
-    close.className = 'dr-notice-close';
+    close.className = 'dr-icon-button';
     close.setAttribute('aria-label', 'Close');
     close.title = 'Close';
     close.appendChild(svgIcon(CLOSE_PATH));
@@ -116,7 +116,11 @@ window.DRNotice = (() => {
       button.addEventListener('click', () => { button.disabled = true; action.onClick(); if (autoHide) remove(el); });
       el.appendChild(button);
     }
-    if (closable) el.appendChild(closeButton(() => { remove(el); onClose(); }));
+    if (closable) {
+      const x = closeButton(() => { remove(el); onClose(); });
+      x.classList.add('dr-icon-button--inverse');
+      el.appendChild(x);
+    }
     if (autoHide) {
       let timer = null;
       const arm = () => { clearTimeout(timer); timer = setTimeout(() => remove(el), autoHide); };
@@ -141,13 +145,14 @@ window.DRNotice = (() => {
     veil.className = 'dr-modal';
     veil.dataset.modal = id;
     const dialog = document.createElement('section');
-    dialog.className = 'dr-modal-box';
+    dialog.className = 'dr-window dr-modal-box';
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     dialog.setAttribute('aria-labelledby', `dr-modal-title-${id}`);
     const head = document.createElement('div');
     head.className = 'dr-modal-head';
     const heading = document.createElement('h2');
+    heading.className = 'dr-window-title';
     heading.id = `dr-modal-title-${id}`;
     heading.textContent = title;
     const titles = document.createElement('div');
@@ -191,7 +196,6 @@ window.DRNotice = (() => {
       }
     }
     const x = closeButton(close);
-    x.classList.add('dr-modal-close');
     head.appendChild(x);
     dialog.appendChild(head);
     if (lead) {
@@ -257,7 +261,7 @@ window.DRNotice = (() => {
     words.append(name, about, result);
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = primary ? 'dr-modal-button primary' : 'dr-modal-button';
+    button.className = primary ? 'dr-button dr-button--primary' : 'dr-button';
     button.textContent = label;
     button.setAttribute('aria-label', title);
     button.addEventListener('click', () => { result.textContent = ''; onClick(); });   // (the last result goes: the same text is then read again)

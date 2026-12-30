@@ -1,0 +1,11 @@
+/* The base of the extension's own pages (recs, About, What's new). Never loaded into Bandcamp's pages: it styles plain elements. */
+/* Anything with the `hidden` attribute stays hidden even when another rule sets `display`. */
+[hidden]:not(.dr-menu) { display: none !important; } /* (a menu that is hidden is faded and slid out by components.css, so it can be animated) */
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding-bottom: var(--dr-bar-room); background: var(--dr-surface); color: var(--dr-text);
+  font: var(--dr-font-base)/var(--dr-line-body) var(--dr-font-family); -webkit-font-smoothing: antialiased;
+}
+a { color: var(--dr-link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.page { max-width: 960px; margin: 0 auto; padding: var(--dr-space-xl) var(--dr-space-l) var(--dr-space-4xl); }

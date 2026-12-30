@@ -2,6 +2,7 @@
 import { listTitle } from '../../lib/list-places.js';
 import { $, alignDropdown, esc } from './dom.js';
 import { CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
+import { syncRefreshButtons } from './refresh-button.js';
 import { session } from './session.js';
 import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
@@ -20,7 +21,7 @@ export function renderHeading(state, shown, { canRefresh, busy }) {
   $('page-subtitle').textContent = isTags ? 'Albums in the genres you chose.' : VIEW_HELP[shown.view];
   $('album-grid').setAttribute('aria-label', title);
   $('refresh-list').hidden = !canRefresh;
-  document.querySelectorAll('[data-refresh-list]').forEach((button) => { button.disabled = busy; });
+  syncRefreshButtons(busy);
 }
 
 // This page lives in an iframe as tall as its content: while the menu is open the page is kept tall enough to show all of it.
@@ -78,5 +79,5 @@ export function initViewSwitch(onChoose) {
   $('view-surprise').addEventListener('click', () => { closeTagsMenu(); onChoose('surprise'); });
   $('view-tags').addEventListener('click', () => { if ($('tags-menu').hidden) openTagsMenu(); else closeTagsMenu(); });
   document.addEventListener('click', (event) => { if (!clickedInside(event, '.tags-picker')) closeTagsMenu(); });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeTagsMenu(); $('view-tags').focus(); } });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !$('tags-menu').hidden) { closeTagsMenu(); $('view-tags').focus(); } });
 }

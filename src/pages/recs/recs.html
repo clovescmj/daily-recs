@@ -6,6 +6,7 @@
 <title>Daily Recs</title>
 <link rel="stylesheet" href="../../styles/tokens.css">
 <link rel="stylesheet" href="../../styles/components.css">
+<link rel="stylesheet" href="../../styles/page.css">
 <link rel="stylesheet" href="recs.css">
 </head>
 <body>
@@ -21,44 +22,44 @@
     <div class="page-actions">
       <div class="view-switch" role="group" aria-label="Choose a list">
         <div class="view-group">
-          <button type="button" id="view-best" class="dr-select view-button"></button>
-          <button type="button" id="view-surprise" class="dr-select view-button"></button>
+          <button type="button" id="view-best" class="dr-button"></button>
+          <button type="button" id="view-surprise" class="dr-button"></button>
         </div>
         <div class="view-group">
           <div class="tags-picker">
-            <button type="button" id="view-tags" class="dr-select view-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
+            <button type="button" id="view-tags" class="dr-button" aria-haspopup="true" aria-expanded="false" aria-controls="tags-menu"></button>
             <div id="tags-menu" class="dr-menu tags-menu" hidden></div>
           </div>
         </div>
       </div>
-      <div id="refresh-list" class="list-refresh" hidden><button type="button" class="dr-select" data-refresh-list title="Search again, for albums you haven't played">Refresh list</button></div>
+      <div id="refresh-list" class="list-refresh" hidden><span class="dr-sep" aria-hidden="true"></span><button type="button" class="dr-button" data-refresh-list>Refresh list</button></div>
     </div>
   </header>
   <section id="landing" class="landing" hidden>
     <h2 class="landing-title">What do you want to hear today?</h2>
     <p class="landing-subtitle">Pick one to start.</p>
-    <div class="view-switch landing-options" role="radiogroup" aria-label="What do you want to hear today?">
+    <div class="view-switch landing-options" role="group" aria-label="What do you want to hear today?">
       <div class="view-group">
-        <button type="button" id="landing-best-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="best"></button>
-        <button type="button" id="landing-surprise-option" class="dr-select view-button" role="radio" aria-checked="false" data-view="surprise"></button>
+        <button type="button" id="landing-best-option" class="dr-button" aria-pressed="false" data-view="best"></button>
+        <button type="button" id="landing-surprise-option" class="dr-button" aria-pressed="false" data-view="surprise"></button>
       </div>
       <div class="view-group">
         <div class="tags-picker">
-          <button type="button" id="landing-tags-option" class="dr-select view-button" role="radio" aria-checked="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
+          <button type="button" id="landing-tags-option" class="dr-button" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="landing-tags" data-view="tags"></button>
           <div id="landing-tags" class="dr-menu tags-menu" hidden></div>
         </div>
       </div>
     </div>
     <p id="landing-hint" class="landing-hint"></p>
-    <button type="button" id="landing-go" class="button button--large">Start digging</button>
+    <button type="button" id="landing-go" class="dr-button dr-button--primary dr-button--large">Start digging</button>
   </section>
-  <section id="status" class="status-box" hidden></section>
+  <section id="status" class="dr-box status-box" hidden></section>
   <h2 id="collection-title" class="section-title" hidden><span id="collection-icon"></span><span>From your collection</span></h2>
   <section id="album-grid" class="album-grid" aria-label="Today's recommendations"></section>
   <div id="discover" class="discover" hidden>
     <h2 class="section-title"><span id="discover-icon"></span><span>From Bandcamp Discover</span></h2>
     <section id="discover-grid" class="album-grid" aria-label="From Bandcamp Discover"></section>
-    <div class="discover-more"><button type="button" id="discover-more" class="button" hidden>Load more albums</button></div>
+    <div class="discover-more"><button type="button" id="discover-more" class="dr-button dr-button--primary" hidden>Load more albums</button></div>
   </div>
   <p id="more-status" class="more-status" role="status" hidden></p>
   <nav class="page-footer" aria-label="Extension info"><span>v<span id="version">–</span></span> · <a href="../about/about.html" target="_blank" rel="noopener">About</a> · <a id="feedback-link" href="#" target="_blank" rel="noopener">Feedback</a> · <a id="bug-link" href="#" target="_blank" rel="noopener">Report a bug</a></nav>

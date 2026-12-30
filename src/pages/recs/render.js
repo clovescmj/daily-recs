@@ -35,7 +35,7 @@ addEventListener('resize', () => { if (renderedKey.startsWith('skeleton')) setSk
 /** `note`: the message is a note above the section that follows (a box with an icon), not the whole page of a list that came out empty. */
 function setEmpty(message, { note = false, aside = '' } = {}) {
   $('album-grid').innerHTML = !message ? ''
-    : note ? `<div class="status-box status-box--icon">${INFO_NOTE_ICON}<strong>${message}</strong>${aside ? `<span class="note-aside">${esc(aside)}</span>` : ''}</div>`
+    : note ? `<div class="dr-box status-box status-box--icon">${INFO_NOTE_ICON}<strong>${message}</strong>${aside ? `<span class="note-aside">${esc(aside)}</span>` : ''}</div>`
       : `<div class="empty-state">${message}</div>`;
   renderedKey = '';
 }

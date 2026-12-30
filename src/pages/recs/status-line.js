@@ -39,8 +39,8 @@ export function progressParts(status) {
 const EQUALIZER = '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 
 // Material's play_arrow and pause (18 px optical size)
-const WAIT_PLAY = '<svg class="wait-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg>';
-const WAIT_PAUSE = '<svg class="wait-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg>';
+const WAIT_PLAY = '<svg class="dr-icon wait-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg>';
+const WAIT_PAUSE = '<svg class="dr-icon wait-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg>';
 const WAIT_IDLE = 'Play a song while waiting';
 
 /** The right side of the loading box: a song of the collection to listen to while the list is built. */
@@ -69,8 +69,8 @@ function scrollIfLong(label) {
   label.classList.remove('is-run');
   const over = textEl.scrollWidth - label.clientWidth;
   if (over > 2) {
-    label.style.setProperty('--wait-x', `${-(over + 16)}px`);
-    label.style.setProperty('--wait-dur', `${Math.max(6, (over + 16) / 18)}s`); // about 18 px a second
+    label.style.setProperty('--dr-wait-x', `${-(over + 16)}px`);
+    label.style.setProperty('--dr-wait-dur', `${Math.max(6, (over + 16) / 18)}s`); // about 18 px a second
     label.classList.add('is-run');
   }
 }
@@ -98,7 +98,7 @@ function startCountdown(retryAt) {
  */
 function paintLoading(box, { title, detail }, progress) {
   if (!box.querySelector('.loading')) {
-    box.innerHTML = `<div class="loading" role="status">${EQUALIZER}<div class="loading-text"><strong></strong><div class="loading-sub"><span></span></div></div><div class="loading-wait" hidden><button type="button" class="wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div></div><progress></progress>`;
+    box.innerHTML = `<div class="loading" role="status">${EQUALIZER}<div class="loading-text"><strong></strong><div class="loading-sub"><span></span></div></div><div class="loading-wait" hidden><button type="button" class="dr-button wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div></div><progress></progress>`;
     box.querySelector('.wait-btn').addEventListener('click', () => waiting.toggle());
   }
   const strong = box.querySelector('.loading-text strong');
@@ -136,7 +136,7 @@ export function renderStatus(status) {
   } else if (status.error === 'not_logged_in') {
     box.hidden = false;
     box.innerHTML = `<strong>You're not signed in to Bandcamp.</strong><p>Sign in to your account and come back here.</p>
-      <button type="button" id="login" class="button">Sign in to Bandcamp</button>`;
+      <button type="button" id="login" class="dr-button dr-button--primary">Sign in to Bandcamp</button>`;
     $('login').addEventListener('click', () => tell({ type: MSG.OPEN_MAIN }));
   } else if (status.error === 'no_seeds') {
     const { scanned, total } = session.state ? scanProgress(session.state) : { scanned: 0, total: 0 };

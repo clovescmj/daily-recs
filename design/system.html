@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Recs design system</title>
+<!-- The living reference: open this file in a browser. It loads the real stylesheets, so it always shows what the extension has. Not part of the package. -->
+<link rel="stylesheet" href="../src/styles/tokens.css">
+<link rel="stylesheet" href="../src/styles/components.css">
+<link rel="stylesheet" href="../src/styles/page.css">
+<style>
+  h2 { margin: var(--dr-space-3xl) 0 var(--dr-space-xs); font-size: var(--dr-font-title); font-weight: var(--dr-weight-medium); }
+  p { max-width: 640px; margin: 0 0 var(--dr-space-l); font-size: var(--dr-font-m); }
+  code { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dr-space-l); margin-bottom: var(--dr-space-l); }
+  .item { display: grid; gap: var(--dr-space-s); justify-items: start; }
+  .dark { padding: var(--dr-space-s); background: var(--dr-surface-inverse); border-radius: var(--dr-radius); }
+  .swatch { width: 120px; height: 40px; border: 1px solid var(--dr-line); border-radius: var(--dr-radius); }
+  .still { position: static; width: 300px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <h1>Daily Recs design system</h1>
+  <p>The extension lives inside Bandcamp, so it looks like Bandcamp: the colours, the type and the player bar are theirs. Values are in <code>src/styles/tokens.css</code>, shared parts in <code>src/styles/components.css</code>.</p>
+  <ul>
+    <li>Use a token, never a loose colour, size, space or duration.</li>
+    <li>Use a component that exists. A screen may place it (margin, width, order), never redraw it: a new look is a variant in <code>components.css</code>, shown here.</li>
+    <li>Shared classes start with <code>dr-</code>: they are also loaded into Bandcamp's own pages.</li>
+    <li>One primary button for each screen or window. Danger only for what can't be undone.</li>
+    <li>Icons are Material Symbols at 18px, centred in their box. No arrows or crosses typed as text.</li>
+    <li>Everything that can be pressed shows the same ring when it is reached from the keyboard.</li>
+    <li>The player bar copies Bandcamp's own, pixel by pixel: its spacing is the one exception to the scale.</li>
+  </ul>
+
+  <h2>Buttons</h2>
+  <p><code>.dr-button</code> with a label, <code>.dr-icon-button</code> with only an icon.</p>
+  <div class="row">
+    <div class="item"><button type="button" class="dr-button">Plain</button><code>.dr-button</code></div>
+    <div class="item"><button type="button" class="dr-button is-active">Chosen</button><code>.is-active</code></div>
+    <div class="item"><button type="button" class="dr-button" disabled>Disabled</button><code>:disabled</code></div>
+    <div class="item"><button type="button" class="dr-button dr-button--primary">Primary</button><code>.dr-button--primary</code></div>
+    <div class="item"><button type="button" class="dr-button dr-button--primary" disabled>Disabled</button><code>:disabled</code></div>
+    <div class="item"><button type="button" class="dr-button dr-button--danger">Danger</button><code>.dr-button--danger</code></div>
+    <div class="item"><button type="button" class="dr-button dr-button--primary dr-button--large">Large</button><code>.dr-button--large</code></div>
+  </div>
+  <div class="row">
+    <div class="item"><button type="button" class="dr-button"><svg class="dr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.667 6.667 9.333h10.667L12 14.667Z"/></svg>With an icon</button><code>.dr-icon</code></div>
+    <div class="item"><button type="button" class="dr-icon-button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.75 18.667l-1.417 -1.417 5.25 -5.25 -5.25 -5.25 1.417 -1.417 5.25 5.25 5.25 -5.25 1.417 1.417 -5.25 5.25 5.25 5.25 -1.417 1.417 -5.25 -5.25 -5.25 5.25Z"/></svg></button><code>.dr-icon-button</code></div>
+    <div class="item"><span class="dark"><button type="button" class="dr-icon-button dr-icon-button--inverse" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.75 18.667l-1.417 -1.417 5.25 -5.25 -5.25 -5.25 1.417 -1.417 5.25 5.25 5.25 -5.25 1.417 1.417 -5.25 5.25 5.25 5.25 -1.417 1.417 -5.25 -5.25 -5.25 5.25Z"/></svg></button></span><code>.dr-icon-button--inverse</code></div>
+  </div>
+
+  <h2>Separator</h2>
+  <p><code>.dr-sep</code> between two groups of controls on one row: the header of the list, the player bar.</p>
+  <div class="row"><button type="button" class="dr-button">Refresh list</button><span class="dr-sep" aria-hidden="true"></span><button type="button" class="dr-button">Best matches</button></div>
+
+  <h2>Action icons</h2>
+  <p><code>.dr-act</code> on a card, in the queue and in the bar. Grey at rest; the colour of its meaning under the pointer and when it is on (<code>is-on</code>; <code>on</code> in the bar).</p>
+  <div class="row">
+    <a href="#actions" class="dr-act dr-act--wish is-on" aria-label="Wishlist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a><code>.dr-act--wish</code>
+    <a href="#actions" class="dr-act dr-act--save is-on" aria-label="Liked"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a><code>.dr-act--save</code>
+    <a href="#actions" class="dr-act dr-act--dislike is-on" aria-label="Hidden"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a><code>.dr-act--dislike</code>
+    <a href="#actions" class="dr-act dr-act--wish" aria-label="At rest"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg></a><code>at rest</code>
+  </div>
+
+  <h2>Menu</h2>
+  <p><code>.dr-menu</code> with a heading (<code>.dr-menu-head</code>) and rows (<code>.dr-menu-row</code>).</p>
+  <div class="dr-menu still">
+    <div class="dr-menu-head"><b>Heading</b><span>What the rows are.</span></div>
+    <label class="dr-menu-row"><input type="checkbox" checked> A row</label>
+    <label class="dr-menu-row"><input type="checkbox"> Another row</label>
+  </div>
+
+  <h2>Box and window</h2>
+  <p><code>.dr-box</code> holds a fact or a state inside the page. <code>.dr-window</code> asks or tells over it, with a <code>.dr-window-title</code>.</p>
+  <div class="dr-box" style="margin-bottom: var(--dr-space-l)"><strong>Nothing counted yet</strong></div>
+  <div class="dr-window" style="padding: var(--dr-space-xl)"><h3 class="dr-window-title">Clear all saved data?</h3></div>
+
+  <h2>Colours with a meaning</h2>
+  <div class="row" id="colours"></div>
+</main>
+<script>
+  // The names only: the colours are read from tokens.css.
+  for (const token of ['text', 'text-muted', 'link', 'accent', 'button-bg', 'success', 'danger', 'wish', 'tag-bg', 'surface-soft', 'surface-inverse', 'line', 'border']) {
+    const item = document.createElement('div'); item.className = 'item';
+    const swatch = document.createElement('div'); swatch.className = 'swatch'; swatch.style.background = `var(--dr-${token})`;
+    const label = document.createElement('code'); label.textContent = `--dr-${token}`;
+    item.append(swatch, label); document.getElementById('colours').append(item);
+  }
+</script>
+</body>
+</html>

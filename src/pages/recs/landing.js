@@ -62,7 +62,7 @@ function renderChoice() {
     const el = $(option.id);
     setOptionHtml(option);
     el.classList.toggle('is-active', option.view === choice);
-    el.setAttribute('aria-checked', String(option.view === choice));
+    el.setAttribute('aria-pressed', String(option.view === choice));
   }
   $('landing-go').disabled = !choice || (choice === 'tags' && !picker.getSelected().length);
   $('landing-hint').textContent = choice ? VIEW_HELP[choice] : ''; // what the chosen list is, under the buttons
@@ -82,7 +82,7 @@ export function initLanding(onStart) {
   }
   $('landing-go').addEventListener('click', () => { if (!choice) return; closeMenu(); onStart(choice, choice === 'tags' ? picker.getSelected() : []); });
   document.addEventListener('click', (event) => { if (session.landing && !clickedInside(event, '#landing .tags-picker')) closeMenu(); });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && session.landing) { closeMenu(); $('landing-tags-option').focus(); } });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && session.landing && !$('landing-tags').hidden) { closeMenu(); $('landing-tags-option').focus(); } });
   renderChoice();
 }
 

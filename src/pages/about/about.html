@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../../../icons/icon-32.png">
 <link rel="stylesheet" href="../../styles/tokens.css">
 <link rel="stylesheet" href="../../styles/components.css">
-<link rel="stylesheet" href="../recs/recs.css">
+<link rel="stylesheet" href="../../styles/page.css">
 <link rel="stylesheet" href="../shared/info.css">
 </head>
 <body class="info">
@@ -19,17 +19,17 @@
     <a href="https://bandcamp.com/sumof" target="_blank" rel="noopener">Bandcamp</a> ·
     <a href="https://www.instagram.com/6cl6vs6/" target="_blank" rel="noopener">Instagram</a></p>
   <h2>Your listening</h2>
-  <div class="sync-status listening-empty" id="listening-empty"><strong>Nothing counted yet</strong><span>Play some songs from your lists and your numbers show up here.</span></div>
+  <div class="dr-box sync-status listening-empty" id="listening-empty"><strong>Nothing counted yet</strong><span>Play some songs from your lists and your numbers show up here.</span></div>
   <div id="listening-data" hidden>
-  <div class="taste-match">
+  <div class="dr-box taste-match">
     <strong class="taste-match-value" id="taste-match">–</strong>
     <div class="taste-match-text"><span class="taste-match-title">Taste match</span><span class="taste-match-detail" id="taste-match-detail">How well Daily Recs matches your taste.</span></div>
   </div>
   <ul class="listening-counts" aria-label="Your listening">
-    <li><strong id="count-played">0</strong><span>Songs played</span><small>At least 10 seconds</small></li>
-    <li><strong id="count-heard">0</strong><span>Songs heard</span><small>Start to finish</small></li>
-    <li><strong id="count-saved">0</strong><span>Songs liked</span><small>Added to Liked Songs</small></li>
-    <li><strong id="count-hidden">0</strong><span>Albums hidden</span><small>Won't show up again</small></li>
+    <li class="dr-box"><strong id="count-played">0</strong><span>Songs played</span><small>At least 10 seconds</small></li>
+    <li class="dr-box"><strong id="count-heard">0</strong><span>Songs heard</span><small>Start to finish</small></li>
+    <li class="dr-box"><strong id="count-saved">0</strong><span>Songs liked</span><small>Added to Liked Songs</small></li>
+    <li class="dr-box"><strong id="count-hidden">0</strong><span>Albums hidden</span><small>Won't show up again</small></li>
   </ul>
   <p class="listening-note" id="listening-note">Counted on this computer.</p>
   </div>
@@ -59,7 +59,7 @@
   </ul>
   <hr class="section-rule">
   <h2>Sync</h2>
-  <div class="sync-status" role="status">
+  <div class="dr-box sync-status" role="status">
     <span class="sync-label">In your Google account</span>
     <strong id="sync">Checking…</strong>
     <span id="sync-when" class="sync-when"></span>
@@ -80,20 +80,20 @@
   <h3>Backup</h3>
   <p>A file with your Liked Songs, the albums you played, skipped or hid, the genres read from your collection and the numbers of "Your listening". Use it to move to another computer or browser, or from a version installed by hand to the one of the store.</p>
   <p><strong>Importing never overwrites anything.</strong> It only adds what is missing: everything you already have here stays as it is.</p>
-  <p class="clear-row"><button type="button" class="button" id="backup-export">Export backup</button>
-    <button type="button" class="button" id="backup-import">Import backup</button>
+  <p class="clear-row"><button type="button" class="dr-button dr-button--primary" id="backup-export">Export backup</button>
+    <button type="button" class="dr-button dr-button--primary" id="backup-import">Import backup</button>
     <input type="file" id="backup-file" accept=".json,application/json" hidden>
     <span id="backup-done" role="status"></span></p>
   <h3>Clear</h3>
   <p>Clear saved data removes all of the above from this browser and from your Google account. Your Bandcamp account and wishlist stay as they are. If you use Daily Recs on other computers, clear it there too, or they will sync the hidden albums back.</p>
-  <p class="clear-row"><button type="button" class="button" id="clear-data">Clear saved data</button>
+  <p class="clear-row"><button type="button" class="dr-button dr-button--primary" id="clear-data">Clear saved data</button>
     <span id="clear-done" role="status"></span></p>
   <hr class="section-rule">
   <p class="disclaimer"><strong>Not affiliated.</strong> Daily Recs is an independent project. Bandcamp doesn't make, endorse or support it. Bandcamp and its logo belong to their owners.</p>
   <p class="links"><a href="whats-new.html">What's new</a> · <a id="feedback-link" href="#" target="_blank" rel="noopener">Send feedback</a> · <a id="bug-link" href="#" target="_blank" rel="noopener">Report a bug</a> · <a href="https://github.com/clovescmj/daily-recs" target="_blank" rel="noopener">GitHub</a></p>
 </main>
-<dialog class="dialog" id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-text">
-  <h2 id="clear-title">Clear all saved data?</h2>
+<dialog class="dr-window dialog" id="clear-dialog" aria-labelledby="clear-title" aria-describedby="clear-text">
+  <h2 class="dr-window-title" id="clear-title">Clear all saved data?</h2>
   <div id="clear-text">
     <p>This removes everything Daily Recs saved in this browser and in your Google account:</p>
     <ul>
@@ -106,9 +106,9 @@
   </div>
   <p class="dialog-status" id="clear-status" role="status"></p>
   <div class="dialog-actions">
-    <button type="button" class="button button--plain" id="clear-backup">Export backup</button>
-    <button type="button" class="button button--plain" id="clear-no" autofocus>Cancel</button>
-    <button type="button" class="button button--danger" id="clear-yes">Clear everything</button>
+    <button type="button" class="dr-button" id="clear-backup">Export backup</button>
+    <button type="button" class="dr-button" id="clear-no" autofocus>Cancel</button>
+    <button type="button" class="dr-button dr-button--danger" id="clear-yes">Clear everything</button>
   </div>
 </dialog>
 <script type="module" src="about.js"></script>

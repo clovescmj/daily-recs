@@ -68,7 +68,6 @@
 #dr-player .x-icon, #dr-player .vol-icon { fill: var(--dr-glyph); width: var(--dr-icon-size); height: var(--dr-icon-size); cursor: pointer; display: block; }
 #dr-player .x-icon { color: var(--dr-glyph); }
 #dr-player .x-btn { opacity: 0.7; }
-#dr-player .x-sep { width: 1px; height: 20px; background: var(--dr-border-bar); }
 #dr-player .x-btn:hover, #dr-player .x-btn.active { opacity: 1; }
 #dr-player .x-btn.active .x-icon { fill: var(--dr-accent); color: var(--dr-accent); }
 #dr-player .vol-icon-wrapper { width: 24px; height: var(--dr-icon-size); }
@@ -107,13 +106,8 @@
 #dr-player .queue-header h2 { margin: 0; font-size: var(--dr-font-title); font-weight: var(--dr-weight-medium); }
 #dr-player .queue-header .q-count, #dr-player .queue-header .l-count { display: block; margin-top: var(--dr-space-2xs); font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 #dr-player .queue-header .q-count:empty, #dr-player .queue-header .l-count:empty { display: none; }
-/* the close button: a square that lights up under the pointer, like the other buttons of the bar */
 /* the X is centred on the letters of the title: 3 px down from the top of the header's content (moved, not pushed by a margin, so it does not change the height of the header) */
-#dr-player .q-close, #dr-player .l-close { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0 -4px 0 0; position: relative; top: 3px; border-radius: var(--dr-radius); cursor: pointer; }
-#dr-player .q-close:hover, #dr-player .l-close:hover { background: var(--dr-button-plain-hover); }
-#dr-player .q-close:active, #dr-player .l-close:active { background: var(--dr-button-plain-active); }
-#dr-player .q-close:focus-visible, #dr-player .l-close:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
-#dr-player .close-icon { height: var(--dr-icon-size); width: var(--dr-icon-size); cursor: pointer; fill: var(--dr-glyph); display: block; }
+#dr-player .queue-header .dr-icon-button { margin-right: -4px; position: relative; top: 3px; }
 #dr-player .queue ol, #dr-player .queue li { list-style: none; padding: 0; margin: 0; }
 #dr-player .queue ol { flex: 1; min-height: 0; overflow-y: auto; }
 #dr-player .queue li { padding: 6px var(--dr-space-m); /* 12px: the left edge of everything in the panel (title, headings, covers, foot) */ cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
@@ -132,8 +126,8 @@
 #dr-player .now-playing img:not([src]) { visibility: hidden; }
 
 /* Slide transition when the bar appears / disappears (tab switch) */
-#dr-player { transition: transform .3s ease .12s, visibility 0s linear 0s; }
-#dr-player.is-offscreen { transform: translateY(100%); visibility: hidden; transition: transform .3s ease, visibility 0s linear .3s; }
+#dr-player { transition: transform var(--dr-dur-base) ease var(--dr-panel-fade), visibility 0s linear 0s; }
+#dr-player.is-offscreen { transform: translateY(100%); visibility: hidden; transition: transform var(--dr-dur-base) ease, visibility 0s linear var(--dr-dur-base); }
 @keyframes dr-bump { 0% { transform: none; } 15% { transform: translateY(-8px) rotate(-14deg); } 35% { transform: translateY(-8px) rotate(12deg); } 55% { transform: translateY(-4px) rotate(-8deg); } 75% { transform: rotate(4deg); } 100% { transform: none; } } /* jumps and wobbles, like a bell */
 #dr-player .x-icon.bump { animation: dr-bump var(--dr-dur-bump) cubic-bezier(.3, .6, .3, 1) var(--dr-bump-delay, 0s); transform-origin: 50% 100%; }
 /* the cover of the song just added: it shows above the icon and shrinks into it, then the icon jumps (the delay of the bump) */
@@ -152,7 +146,6 @@
   66% { opacity: 1; }
   88% { opacity: 0; }
   100% { opacity: 0; }
-}
 }
 @media (prefers-reduced-motion: reduce) { #dr-player .x-icon.bump, #dr-player .busy g { animation: none; } #dr-player .liked-fly { display: none; } }
 @media (prefers-reduced-motion: reduce) { #dr-player, #dr-player.is-offscreen { transition: none; } }
@@ -186,5 +179,6 @@
 #dr-player .queue .qlink { align-self: flex-start; display: flex; flex-direction: column; min-width: 0; max-width: 100%; color: inherit; text-decoration: none; } /* one link for both lines; only as wide as the text */
 #dr-player .queue a.qlink:hover b, #dr-player .queue a.qlink:hover span { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { #dr-player .queue .qplay { transition: none; } }
-#dr-player .queue .qcover:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
+/* the ring of the controls that are only here (the shared components have their own) */
+#dr-player :is(a, button, [role="button"], [role="slider"]):focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
 #dr-player .queue .qcover:focus-visible .qplay { opacity: 1; } /* (from the keyboard: the play shows, as it does under the pointer) */

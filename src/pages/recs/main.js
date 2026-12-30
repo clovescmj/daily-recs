@@ -63,8 +63,9 @@ async function chooseView(view, keys = []) {
 
 /** "Refresh list": a new search for the Tags list on screen, which stays (and plays on) until the new one takes its place. */
 async function refreshList() {
-  if (session.refreshing || session.pending || session.view !== 'tags') return;
+  if (session.refreshed || session.pending || session.view !== 'tags') return;
   const keys = session.tagKeys;
+  session.refreshed = true;
   session.refreshing = { view: 'tags', keys, sawRunning: false };
   try {
     await refreshView();   // the box and the button say at once that it started

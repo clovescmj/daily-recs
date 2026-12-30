@@ -1,13 +1,55 @@
-/* Components shared by the recs page and the player bar. They only use the tokens of tokens.css. */
+/* Components: what more than one screen uses (the recs page, the player bar, the notices, About). See them all in design/system.html.
+   - Only tokens of tokens.css, never a loose value (test/tokens.test.mjs).
+   - Every class is .dr-*: this file is also loaded into Bandcamp's own pages.
+   - A screen may place a component (margin, width, order), never redraw it: a different look is a variant here (.dr-button--danger). */
 
-/* ── Select: the button that opens a menu or picks a list (Tags, Best matches, Surprise me) ── */
-.dr-select {
-  display: inline-flex; align-items: center; gap: var(--dr-space-xs); height: var(--dr-control-h); padding: var(--dr-space-xs) var(--dr-menu-pad-x);
-  font: inherit; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text); white-space: nowrap; cursor: pointer;
+/* ── Button: every button with a label. Plain by default (an outline); --primary is the one main action of a screen or window, --danger removes
+   something for good, --large is for the opening screen. `is-active` is the choice of a group. An icon inside it is a .dr-icon. ── */
+.dr-button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--dr-space-xs); height: var(--dr-control-h); margin: 0;
+  padding: 0 var(--dr-menu-pad-x) calc(var(--dr-label-lift) * 2); /* centred by the flex box, then raised by --dr-label-lift, so that the ink of the label (not its line box) is centred */
+  font: var(--dr-weight-regular) var(--dr-font-s)/var(--dr-line-label) var(--dr-font-family); color: var(--dr-text); white-space: nowrap; cursor: pointer;
   background: var(--dr-surface); border: 1px solid var(--dr-border); border-radius: var(--dr-radius);
 }
-.dr-select:hover:not(:disabled) { background: var(--dr-button-plain-hover); text-decoration: none; }
-.dr-select:active:not(:disabled) { background: var(--dr-button-plain-active); }
+.dr-button:hover:not(:disabled) { background: var(--dr-button-plain-hover); }
+.dr-button:active:not(:disabled) { background: var(--dr-button-plain-active); }
+.dr-button:disabled { opacity: .6; cursor: default; }
+.dr-button.is-active, .dr-button.is-active:hover:not(:disabled) { background: var(--dr-gray-700); border-color: var(--dr-gray-700); color: var(--dr-white); position: relative; z-index: 1; } /* stays dark on hover */
+.dr-button--primary { background: var(--dr-button-bg); border-color: var(--dr-button-bg); color: var(--dr-button-text); font-weight: var(--dr-weight-bold); }
+.dr-button--primary:hover:not(:disabled) { background: var(--dr-button-bg-hover); border-color: var(--dr-button-bg-hover); }
+.dr-button--primary:active:not(:disabled) { background: var(--dr-button-bg-active); border-color: var(--dr-button-bg-active); }
+.dr-button--primary:disabled { opacity: 1; background: var(--dr-profile-button-disabled); border-color: var(--dr-profile-button-disabled); }
+.dr-button--danger, .dr-button--danger:hover:not(:disabled), .dr-button--danger:active:not(:disabled) { background: var(--dr-danger); border-color: var(--dr-danger); color: var(--dr-button-text); font-weight: var(--dr-weight-bold); }
+.dr-button--danger:hover:not(:disabled) { filter: brightness(.9); }
+.dr-button--danger:active:not(:disabled) { filter: brightness(.8); }
+.dr-button--large { --dr-label-lift: 1px; height: 40px; padding-inline: var(--dr-space-xl); font-size: var(--dr-font-m); }
+
+/* ── Icon button: a square with only an icon (the X of the panels, the windows and the notices). On a dark surface, --inverse ── */
+.dr-icon-button { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: var(--dr-radius); background: none; cursor: pointer; }
+.dr-icon-button svg { display: block; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: var(--dr-glyph); }
+.dr-icon-button:hover { background: var(--dr-button-plain-hover); }
+.dr-icon-button:active { background: var(--dr-button-plain-active); }
+.dr-icon-button--inverse svg { fill: var(--dr-text-inverse); }
+.dr-icon-button--inverse:hover { background: var(--dr-hover-inverse); }
+.dr-icon-button--inverse:active { background: var(--dr-active-inverse); }
+
+/* ── Icon: one that takes the colour of the text around it ── */
+.dr-icon { display: block; flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: currentColor; }
+
+/* ── Focus: the same ring for every control, only from the keyboard ── */
+.dr-button:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
+.dr-icon-button:focus-visible, .dr-act:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset-tight); }
+.dr-icon-button--inverse:focus-visible { outline: var(--dr-focus-outline-inverse); }
+
+/* ── Separator: a thin vertical line between two groups of controls on the same row ── */
+.dr-sep { flex: none; width: 1px; height: 20px; background: var(--dr-border-bar); }
+
+/* ── Box: a quiet surface for a fact or a state (the status of a run, the notes, the numbers of About) ── */
+.dr-box { box-sizing: border-box; padding: var(--dr-space-m) var(--dr-space-l); background: var(--dr-surface-soft); border: 1px solid var(--dr-line); border-radius: var(--dr-radius); }
+
+/* ── Window: the white box over a veil (What's new, Backup & export, Clear all saved data) ── */
+.dr-window { box-sizing: border-box; width: 440px; max-width: 100%; background: var(--dr-surface); color: var(--dr-text); border: 0; border-radius: var(--dr-radius); box-shadow: var(--dr-shadow-menu); }
+.dr-window-title { margin: 0; font: var(--dr-weight-medium) var(--dr-font-title)/var(--dr-line-tight) var(--dr-font-family); color: var(--dr-text); }
 
 /* ── Menu: a floating box with an optional header and rows. Opens and closes with a short fade and slide; closed, it takes no room and
    cannot be clicked (display:none cannot be animated). ── */
@@ -23,9 +65,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .dr-menu, .dr-menu[hidden] { transition: none; } }
 
-.dr-menu-head { padding: var(--dr-space-s) var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); border-bottom: 1px solid var(--dr-divider); }
+.dr-menu-head { padding: var(--dr-space-s) var(--dr-menu-pad-x) var(--dr-space-xs); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
 .dr-menu-head b { display: block; font-size: var(--dr-font-m); line-height: var(--dr-line-m-tight); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
-.dr-menu-head b + span { display: block; margin-top: var(--dr-space-2xs); }
 
 .dr-menu-row { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-row-pad-y) var(--dr-menu-pad-x); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text); cursor: pointer; }
 .dr-menu-row:hover { background: var(--dr-hover); text-decoration: none; }

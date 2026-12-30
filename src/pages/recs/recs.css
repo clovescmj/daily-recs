@@ -1,18 +1,8 @@
 /* Daily Recs page. Built on Bandcamp's own design tokens (colours, type scale, buttons, pills), taken from their public
    design system stylesheet, so the page looks native inside the profile.
-   Sections: base · header · controls · lists of the day · status · album grid · card actions · profile-tab layout. */
+   The base is in styles/page.css and the shared parts in styles/components.css.
+   Sections: header · controls · lists of the day · status · album grid · card actions · profile-tab layout. */
 
-/* ── Base ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
-/* Anything with the `hidden` attribute stays hidden even when another rule sets `display`. */
-[hidden]:not(.dr-menu) { display: none !important; } /* (a menu that is hidden is faded and slid out by components.css, so it can be animated) */
-* { box-sizing: border-box; }
-body {
-  margin: 0; padding-bottom: var(--dr-bar-room); background: var(--dr-surface); color: var(--dr-text);
-  font: var(--dr-font-base)/var(--dr-line-body) var(--dr-font-family); -webkit-font-smoothing: antialiased;
-}
-a { color: var(--dr-accent); text-decoration: none; }
-a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
-.page { max-width: 960px; margin: 0 auto; padding: var(--dr-space-xl) var(--dr-space-l) var(--dr-space-4xl); }
 .empty-state { color: var(--dr-text-muted); padding: var(--dr-space-3xl) 0; text-align: center; }
 
 /* ── Header ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -33,34 +23,20 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .page-actions { display: flex; gap: var(--dr-space-m); }
 /* Refresh list, with a line between it and the choice of list. On its left while they are at the right end of the header, so that they do not move when it comes and goes (only Tags lists have it). */
 .list-refresh { display: flex; align-items: center; gap: var(--dr-space-m); }
-.list-refresh::before { content: ''; width: 1px; height: 20px; background: var(--dr-border); }
 @media (min-width: 760px) { .list-refresh { order: -1; flex-direction: row-reverse; } }
-@media (max-width: 520px) { .page-actions { flex-direction: column; gap: var(--dr-space-s); } .list-refresh::before { display: none; } } /* a row of its own */
+@media (max-width: 520px) { .page-actions { flex-direction: column; gap: var(--dr-space-s); } .list-refresh .dr-sep { display: none; } } /* a row of its own */
 /* The buttons sit in the middle between the line under the tabs and the line that ends the header (they were 10px lower: 37px from the one and 17px from the other).
    `top` and not a margin, so the height of the header does not change. Only while the header is on one row (the buttons wrap under the title on a narrow window). */
 @media (min-width: 760px) { .page-actions { position: relative; top: -10px; } }
-
-/* ── Controls ───────────────────────────────────────────────────────────────────────────────────────────────────── */
-.button {
-  display: inline-flex; align-items: center; gap: var(--dr-space-xs); font: inherit; font-size: var(--dr-font-s); height: var(--dr-control-h); padding: 0 var(--dr-menu-pad-x) calc(var(--dr-label-lift) * 2); line-height: var(--dr-line-label); /* the height of every control (like .dr-select); the label is centred by the flex box, then raised by --dr-label-lift so that its ink (not its line box) is centred */
-  border-radius: var(--dr-radius); cursor: pointer; border: 1px solid var(--dr-button-bg); background: var(--dr-button-bg); color: var(--dr-button-text); font-weight: var(--dr-weight-bold);
-}
-.button:hover:not(:disabled) { background: var(--dr-button-bg-hover); border-color: var(--dr-button-bg-hover); }
-.button:active:not(:disabled) { background: var(--dr-button-bg-active); border-color: var(--dr-button-bg-active); }
-.button:disabled { background: var(--dr-profile-button-disabled); border-color: var(--dr-profile-button-disabled); color: var(--dr-button-text); cursor: default; }
-.button:focus-visible, .view-button:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
-.icon-fill { width: var(--dr-icon-size-button); height: var(--dr-icon-size-button); fill: currentColor; display: block; flex: none; } /* the list buttons: an icon inside a button */
 
 /* ── The lists: a toggle that works like radio buttons, in two groups: the recommendations of the day (Best matches, Surprise me) and the searches (Tags, with its genre picker) ── */
 .view-switch { display: flex; gap: var(--dr-space-s); }
 .view-group { display: flex; }
 .view-group > * + * { margin-left: -1px; }
-.view-group > .view-button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; } /* a segment of a group: only the two ends are rounded */
-.view-group > .view-button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.view-group > .dr-button:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; } /* a segment of a group: only the two ends are rounded */
+.view-group > .dr-button:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 @media (max-width: 520px) { .view-switch { flex-direction: column; } .landing-options { align-items: center; } } /* one row for each group */
-.view-button.is-active, .view-button.is-active:hover:not(:disabled) { background: var(--dr-gray-700); border-color: var(--dr-gray-700); color: var(--dr-white); position: relative; z-index: 1; } /* stays dark on hover */
-.view-button:disabled { opacity: .6; cursor: default; }
-.view-button .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
+.view-group .icon-chevron { margin-left: -4px; } /* the box of the arrow has its own margin */
 .tags-picker { position: relative; }
 .tags-menu { top: calc(100% + 6px); left: 0; z-index: var(--dr-z-menu); width: 340px; max-width: calc(100vw - 32px); } /* looks and opening come from .dr-menu */
 .tags-menu.align-right { left: auto; right: 0; }   /* when the left-aligned menu would run past the window */
@@ -75,17 +51,14 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .tags-list { padding-bottom: var(--dr-space-xs); }
 .tags-mine { max-height: 260px; overflow-y: auto; margin-top: var(--dr-space-xs); border-top: 1px solid var(--dr-divider); }
 .tags-mine.is-first { margin-top: 0; border-top: 0; }   /* only the "My tags" block (heading and list) scrolls; the height shrinks a little for each typed tag: see tag-picker.js */
-.tags-section { padding: var(--dr-space-s) var(--dr-menu-pad-x) var(--dr-space-xs); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
-.tags-section b { display: block; font-size: var(--dr-font-m); line-height: var(--dr-line-m-tight); font-weight: var(--dr-weight-bold); color: var(--dr-text); }
-.tags-section[hidden] { display: none; }
 .tags-typed input, .tags-list input { accent-color: var(--dr-gray-700); margin: 0; }
-.tags-add-button { display: block; width: 100%; padding: var(--dr-space-xs) var(--dr-space-m); font: inherit; font-size: var(--dr-font-s); text-align: left; color: var(--dr-accent); background: none; border: 0; cursor: pointer; }
+.tags-add-button { display: block; width: 100%; padding: var(--dr-space-xs) var(--dr-space-m); font: inherit; font-size: var(--dr-font-s); text-align: left; color: var(--dr-link); background: none; border: 0; cursor: pointer; }
 .tags-add-button:hover { background: var(--dr-hover); text-decoration: underline; }
 .tag-count { margin-left: auto; color: var(--dr-text-muted); }
 .tags-empty { padding: var(--dr-space-s) var(--dr-space-m); font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 .tags-foot { padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-m); border-top: 1px solid var(--dr-divider); }
 .tags-note { margin: var(--dr-space-s) 0 0; font-size: var(--dr-font-s); line-height: var(--dr-line-tight); color: var(--dr-text-muted); text-align: center; } /* caption: Bandcamp's small text size */
-.tags-foot .button { width: 100%; justify-content: center; }
+.tags-foot .dr-button { width: 100%; }
 
 /* Until the page knows what to show (the opening screen or a list), it stays blank: no flash of the wrong state. main.js lifts it. */
 .is-booting .page-header, .is-booting .album-grid, .is-booting .section-title, .is-booting .discover, .is-booting .status-box { visibility: hidden; }
@@ -100,24 +73,21 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .landing-subtitle { margin: var(--dr-space-2xs) 0 var(--dr-space-xl); font-size: var(--dr-font-m); color: var(--dr-text-muted); }
 .landing-options { justify-content: center; }
 .landing-hint { max-width: 420px; min-height: var(--dr-line-s); margin: var(--dr-space-m) auto var(--dr-space-l); font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); } /* one line is always reserved: the text appearing does not push the button */
-.button--large { --dr-label-lift: 1px; height: 40px; padding-inline: var(--dr-space-xl); font-size: var(--dr-font-m); justify-content: center; }
 
 /* ── Status (progress of a run) ─────────────────────────────────────────────────────────────────────────────────── */
 .more-status { display: flex; align-items: center; justify-content: center; gap: var(--dr-space-s); margin: var(--dr-space-xl) 0 var(--dr-space-s); color: var(--dr-text); font-size: var(--dr-font-m); }
-.more-status[hidden] { display: none; }
 .more-status.is-end { flex-direction: column; gap: var(--dr-space-2xs); }
-.more-status .dr-select { margin-top: var(--dr-space-s); }
+.more-status .dr-button { margin-top: var(--dr-space-s); }
 .more-status-sub { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
-.more-status-check { display: inline-flex; width: 18px; height: 18px; color: var(--dr-success); }
-.more-status-check svg { width: 100%; height: 100%; fill: currentColor; }
+.more-status .dr-icon { color: var(--dr-success); }
 .eq.eq--small { height: 14px; gap: var(--dr-space-2xs); }
 .eq--small i { width: 3px; }
 .eq--small i:nth-child(1) { height: 7px; } .eq--small i:nth-child(2) { height: 14px; } .eq--small i:nth-child(3) { height: 10px; }
 /* while the radio is finding albums: a placeholder after the last card, where they will come */
 .album-grid.is-growing::after { content: ''; aspect-ratio: 1; margin: var(--dr-space-s); border: 1px dashed var(--dr-border); border-radius: var(--dr-radius); animation: skeleton-in var(--dr-dur-slow) var(--dr-ease) both; }
-.status-box { background: var(--dr-surface-soft); border: 1px solid var(--dr-line); padding: var(--dr-space-m) var(--dr-space-l); margin-bottom: var(--dr-space-xl); }
+.status-box { margin-bottom: var(--dr-space-xl); }
 .status-box p { margin: var(--dr-space-s) 0 0; }
-.status-box .button { margin-top: var(--dr-space-m); }
+.status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
 .status-box progress { display: block; width: 100%; height: 6px; margin-top: var(--dr-space-s); border: 0; border-radius: var(--dr-radius); overflow: hidden; -webkit-appearance: none; appearance: none; background: var(--dr-gray-200); }
 .status-box progress::-webkit-progress-bar { background: var(--dr-gray-200); }                  /* a light track, so the bar is easy to see */
@@ -131,26 +101,21 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .status-box progress:indeterminate::-webkit-progress-bar { animation: none; } }
 
 /* While a list is being built: an equalizer, what is going on (and how far it is, when that is known), a thin bar, and placeholders for the albums */
-.status-box.is-loading { padding: 0; margin-bottom: var(--dr-space-xl); }
+.status-box.is-loading { padding: 0; overflow: hidden; } /* (the bar at its foot follows the rounded corners) */
 .loading { display: flex; align-items: center; gap: var(--dr-space-m); padding: var(--dr-space-m) var(--dr-space-l); min-height: 68px; box-sizing: border-box; } /* fixed height: the text is centred in it, whether it has one line or two */
 .loading-text { flex: 1; min-width: 0; }
 .loading-text strong { display: block; font-size: var(--dr-font-m); }
 .loading-text strong.is-new { animation: loading-in var(--dr-dur-base) var(--dr-ease); }
 .loading-wait { flex: 0 1 auto; min-width: 0; max-width: 260px; } /* as wide as its text, up to this; in a narrow window it shrinks with the box */
-.loading-wait[hidden] { display: none; }
-.wait-btn { width: max-content; max-width: 100%; height: var(--dr-control-h); box-sizing: border-box; display: flex; align-items: center; gap: var(--dr-space-xs); padding: 0 var(--dr-space-m) 0 var(--dr-space-s); font: inherit; font-size: var(--dr-font-s); color: var(--dr-text); white-space: nowrap; cursor: pointer; background: var(--dr-surface); border: 1px solid var(--dr-border); border-radius: var(--dr-radius); }
-.wait-btn:hover { background: var(--dr-button-plain-hover); }
-.wait-btn:active { background: var(--dr-button-plain-active); }
-.wait-btn:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
-.wait-btn svg { flex: none; width: var(--dr-icon-size-button); height: var(--dr-icon-size-button); fill: currentColor; display: block; }
+.wait-btn { max-width: 100%; padding-left: var(--dr-space-s); }
 .wait-btn .wait-pause, .wait-btn.is-playing .wait-play { display: none; }
 .wait-btn.is-playing .wait-pause { display: block; }
 .wait-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; }
 .wait-label.is-new { animation: loading-in var(--dr-dur-base) var(--dr-ease); } /* the same fade as the title of the steps */
 .wait-text { display: inline-block; white-space: nowrap; }
 .wait-label.is-run { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
-.wait-label.is-run .wait-text { animation: wait-scroll var(--wait-dur, 8s) linear infinite; } /* a long name runs to its end and back */
-@keyframes wait-scroll { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(var(--wait-x)); } }
+.wait-label.is-run .wait-text { animation: wait-scroll var(--dr-wait-dur, 8s) linear infinite; } /* a long name runs to its end and back */
+@keyframes wait-scroll { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(var(--dr-wait-x)); } }
 @media (prefers-reduced-motion: reduce) { .wait-label.is-run .wait-text { animation: none; } .wait-label.is-run { -webkit-mask-image: none; mask-image: none; } .wait-label.is-run .wait-text { display: block; overflow: hidden; text-overflow: ellipsis; } }
 .loading-sub { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), margin-top var(--dr-dur-base) var(--dr-ease); }
 .loading-sub.is-on { grid-template-rows: 1fr; opacity: 1; margin-top: var(--dr-space-2xs); }
@@ -178,14 +143,11 @@ a:hover { color: var(--dr-accent-dark); text-decoration: underline; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--dr-space-xl) var(--dr-space-l); }
 .section-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0 0 var(--dr-space-m); font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); }
 .section-title > span:first-child { display: contents; }
-.section-icon { width: 20px; height: 20px; flex: none; color: var(--dr-text-muted); }
-.section-title[hidden], .discover[hidden] { display: none; }
+.section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }
 .discover { margin-top: var(--dr-space-xl); padding-top: var(--dr-space-xl); border-top: 1px solid var(--dr-line); }   /* the line above "From Bandcamp Discover" is what tells it apart from the albums of the collection */
 .discover-more { display: flex; justify-content: center; margin: var(--dr-space-xl) 0 var(--dr-space-s); }
-.discover-more [hidden] { display: none; }
 .album-grid > .status-box--icon { grid-column: 1 / -1; margin-bottom: 0; }   /* the note of a list with nothing from the collection: the status box, with an icon */
 .status-box--icon { display: flex; align-items: center; gap: var(--dr-space-s); padding: var(--dr-space-m); }
-.status-box--icon .note-icon { width: 20px; height: 20px; flex: none; color: var(--dr-text-muted); }
 .status-box--icon strong { display: inline; white-space: normal; }
 .status-box--icon .note-aside { margin-left: auto; padding-left: var(--dr-space-m); color: var(--dr-text-muted); white-space: nowrap; }
 .album-grid > .empty-state { grid-column: 1 / -1; padding: var(--dr-space-xl) 0; }

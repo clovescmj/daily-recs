@@ -20,9 +20,12 @@ export const labelledIcon = (path, label) =>
 export const decorativeIcon = (path) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${path}"/></svg>`;
 
+/** A decorative icon in the colour of the text around it. */
+export const textIcon = (path) => fillIcon(path);
+
 /** Filled icons inside buttons (Material Symbols, 24×24): the list buttons and the arrow of the genre button. */
 const fillIcon = (path, rule = 'nonzero', cls = '') =>
-  `<svg class="icon-fill${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="${rule}" d="${path}"/></svg>`;
+  `<svg class="dr-icon${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill-rule="${rule}" d="${path}"/></svg>`;
 
 const SPARKLES_PATH = 'M5.417 21.306l1.75 -7.389L1.333 8.944l7.667 -0.667 3 -6.972 3 7 7.667 0.639 -5.833 4.972 1.75 7.389 -6.583 -3.917 -6.583 3.917Zm11.944 -14.639 0.611 -2.472 -1.972 -1.639 2.611 -0.222 1 -2.333 1.028 2.333 2.583 0.222 -1.972 1.639 0.583 2.472 -2.222 -1.306 -2.25 1.306Z';
 export const SPARKLES_ICON = fillIcon(SPARKLES_PATH);
@@ -35,9 +38,9 @@ export const LIST_ICON_PATHS = { tags: TAGS_PATH, best: TARGET_ARROW_PATH, surpr
 export const CHEVRON_DOWN_ICON = fillIcon('M12 14.667 6.667 9.333h10.667L12 14.667Z', 'nonzero', ' icon-chevron'); // Material's arrow_drop_down
 
 /** Section headings of a genre list. "From your collection": Bandcamp's own collection icon (the one of its top menu). "From Bandcamp Discover": the compass of Material Symbols (explore, rounded, outline; the viewBox is cropped so it weighs the same as the other icons). */
-const headingIcon = (viewBox, body) => `<svg class="section-icon" viewBox="${viewBox}" fill="currentColor" aria-hidden="true" focusable="false">${body}</svg>`;
+const headingIcon = (viewBox, body) => `<svg class="dr-icon" viewBox="${viewBox}" aria-hidden="true" focusable="false">${body}</svg>`;
 export const COLLECTION_SECTION_ICON = headingIcon('0 0 24 24', '<path fill-rule="evenodd" clip-rule="evenodd" d="M4.657 8.31c0-.7.567-1.269 1.268-1.269H18.91c.7 0 1.268.568 1.268 1.269v13.187c0 .7-.567 1.268-1.268 1.268H5.925c-.7 0-1.268-.568-1.268-1.268zm1.521.253v12.68h12.479V8.563z"/><path d="M18.64 5.088v.608H6.195v-.608c0-.337.348-.61.778-.61h10.889c.43 0 .778.273.778.61"/><path d="M17.084 2.678v.508H7.751v-.508c0-.28.348-.507.778-.507h7.777c.43 0 .778.227.778.507"/><path fill-rule="evenodd" clip-rule="evenodd" d="M12.418 13.33c-.823 0-1.529.683-1.529 1.573s.706 1.573 1.529 1.573c.822 0 1.528-.682 1.528-1.573s-.706-1.573-1.528-1.573m-4.694 1.573c0-2.595 2.08-4.738 4.694-4.738s4.694 2.143 4.694 4.738-2.08 4.74-4.694 4.74-4.694-2.144-4.694-4.74"/>');
 export const DISCOVER_SECTION_ICON = headingIcon('30 -930 900 900', '<path d="M480-440q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520q17 0 28.5 11.5T520-480q0 17-11.5 28.5T480-440Zm0 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320ZM297-277l250-117q6-3 11-8t8-11l117-250q5-10-2.5-17.5T663-683L413-566q-6 3-11 8t-8 11L277-297q-5 10 2.5 17.5T297-277Z"/>');
 
 /** The note of a list with nothing new from the collection (Material Symbols "info", filled; the viewBox is cropped like the headings'). */
-export const INFO_NOTE_ICON = '<svg class="note-icon" viewBox="30 -930 900 900" fill="currentColor" aria-hidden="true" focusable="false"><path d="M440-280h80v-240h-80v240Zm40-320q17 0 28.5-11.5T520-640q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640q0 17 11.5 28.5T480-600Zm0 520q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z"/></svg>';
+export const INFO_NOTE_ICON = '<svg class="dr-icon" viewBox="30 -930 900 900" aria-hidden="true" focusable="false"><path d="M440-280h80v-240h-80v240Zm40-320q17 0 28.5-11.5T520-640q0-17-11.5-28.5T480-680q-17 0-28.5 11.5T440-640q0 17 11.5 28.5T480-600Zm0 520q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z"/></svg>';

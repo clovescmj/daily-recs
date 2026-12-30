@@ -28,7 +28,7 @@ From the [Chrome Web Store](https://chromewebstore.google.com/detail/fefclbgoafh
 manifest.json            MV3 manifest (kept at the root: load this folder unpacked)
 icons/                   extension icons: app-*.png (extensions page, favicon, store) and the toolbar pair
                          icon-*.png (dark symbol) / dark/icon-*.png (white symbol, for dark toolbars)
-design/                  sources of the symbol (SVG); the icons and store images are generated from these
+design/                  sources of the symbol (SVG); the icons and store images are generated from these. system.html: the design system, to open in a browser
 store/                   Chrome Web Store: LISTING.md (texts to paste) and images/ (icon, promo tile, banner)
 src/
   lib/                   pure logic, no Chrome APIs except where noted
@@ -49,7 +49,7 @@ src/
     jobs.js, messages.js, storage.js, navigation.js, menu.js, wishlist-in-page.js
   content/               tab injected into the user's own Bandcamp profile
   player/                Bandcamp-style player bar (classic script + CSS)
-  styles/                design tokens (tokens.css) and shared components (components.css), used by the page, the player bar and the tab
+  styles/                design tokens (tokens.css) and shared components (components.css), used by the page, the player bar and the tab; page.css is the base of our own pages
   pages/
     recs/                the recommendations page (ES modules, one concern per file; main.js wires them)
     about/               About page and the "What's new" page (one short note per release: keep it up to date when you ship)
