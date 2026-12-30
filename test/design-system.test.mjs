@@ -42,7 +42,7 @@ describe('design system', () => {
     const redrawn = [];
     for (const file of css.filter((f) => f !== componentsFile)) {
       for (const [, selector, body] of code(file).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-        if (!/\.dr-(button|icon-button|sep|box|window|play|field|progress|eq|skeleton|section-title|empty|card|row|notice|new-tag)([\w-]*)(:[\w-]+(\([^)]*\))?)*\s*$/.test(selector.trim())) continue;
+        if (!/\.dr-(button|icon-button|sep|box|window|play|field|progress|spinner|wave|skeleton|section-title|empty|card|row|notice|new-tag)([\w-]*)(:[\w-]+(\([^)]*\))?)*\s*$/.test(selector.trim())) continue;
         for (const m of body.matchAll(/(?:^|[;\s])(background|border|border-color|color|font|font-size|font-weight|height|box-shadow)\s*:/g)) redrawn.push(`${name(file)}  ${selector.trim()}  ${m[1]}`);
       }
     }

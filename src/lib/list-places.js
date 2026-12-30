@@ -103,11 +103,18 @@ export function listOrder(state, name) {
   return list ? [...list.ids, ...(list.discover || [])] : [];
 }
 
-function listCalled(state, name) {
-  if (!state || !name) return null;
-  const [view, key, day] = name.split('|');
-  return listFor(state, view, key.split('+'), day);
+/** What the list called `name` is: { view, keys, artist, list }. `list` is null when it was not made, and `artist` is the one of that list. */
+export function listRef(state, name) {
+  const [view = '', key = '', day = ''] = String(name || '').split('|');
+  const keys = key ? key.split('+') : [];
+  const list = state && view ? listFor(state, view, keys, day) : null;
+  return { view, keys, artist: (list && list.artist) || null, list };
 }
+
+const listCalled = (state, name) => listRef(state, name).list;
+
+/** A list named in a few words, next to other text: "Best matches", "Artist: {artist}" or "Tags: rock + jazz". */
+export const listLabel = ({ view, labels = [] }) => (view === 'artist' && labels[0] ? `Artist: ${labels[0]}` : listTitle({ view, labels }));
 
 const MAX_TITLE_TAGS = 3;
 

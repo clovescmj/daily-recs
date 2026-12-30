@@ -36,15 +36,16 @@ export async function loadStatus() {
   return isStatusStale(status) ? { ...status, running: false } : status;
 }
 
-/** What the user chose today ({ view, tags, artist }; for a list of an artist, `tags` has their id), or null when they haven't chosen yet (then the opening screen shows). */
+/** What the user chose today ({ view, tags, artist, last }; for a list of an artist, `tags` has their id; `last`: see session.last), or null when they haven't chosen yet (then the opening screen shows). */
 export async function pickedToday() {
   const picked = (await chrome.storage.local.get(PICKED_KEY))[PICKED_KEY];
   if (!picked || picked.date !== todayKey()) return null;
   const artist = picked.view === 'artist' ? cleanArtist(picked.artist) : null;
   if (picked.view === 'artist' && !artist) return null;
-  return { view: picked.view, tags: picked.tags || [], artist };
+  const last = picked.last || {};
+  return { view: picked.view, tags: picked.tags || [], artist, last: { artist: cleanArtist(last.artist), tags: (Array.isArray(last.tags) ? last.tags : []).filter((tag) => typeof tag === 'string') } };
 }
-export const savePicked = (view, tags = [], artist = null) => chrome.storage.local.set({ [PICKED_KEY]: { date: todayKey(), view, tags, ...(artist ? { artist } : {}) } });
+export const savePicked = (view, tags = [], artist = null, last = {}) => chrome.storage.local.set({ [PICKED_KEY]: { date: todayKey(), view, tags, ...(artist ? { artist } : {}), last } });
 
 /** A song of the list on screen played: the tag "new list" of the tab has done its job (it is on until the list of the day is played). */
 export async function markPickedPlayed() {

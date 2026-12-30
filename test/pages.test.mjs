@@ -52,7 +52,7 @@ test('a card is for one song: its title, the artist and the album under it, and 
   assert.match(html, /<a class="dr-card-album" href="https:\/\/x\.bandcamp\.com\/album\/a"/);
   assert.match(html, /by <a class="dr-card-artist"/);   // ("by" and "from" are outside the links: the hover underlines the name only)
   assert.match(html, /from <a class="dr-card-album"/);
-  assert.match(html, /data-save[^>]*aria-label="Add song to Liked Songs: /);
+  assert.match(html, /data-save[^>]*aria-label="Add to Liked Songs: /);
   assert.match(html, /data-album="A &lt;b&gt;/);   // (the queue reads the album title from here, not from the first line)
 });
 

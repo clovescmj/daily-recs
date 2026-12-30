@@ -19,7 +19,7 @@ import { noteUse } from './review.js';
 import { isAbout, pendingOutcome } from '../../lib/pending.js';
 import { $ } from './dom.js';
 import { toast } from './toast.js';
-import { initViewSwitch } from './views.js';
+import { initViewSwitch, renderViewSwitch } from './views.js';
 import { dislikeAlbum, saveAlbumSong, setWish, undoDislike } from './wishlist-actions.js';
 
 /** The list that was asked for is there, or its run ended without one (an error, or no album of that genre: the status box says why). */
@@ -48,7 +48,10 @@ const refreshMessage = ({ view, keys, artist }) => ({ type: MSG.REFRESH, mode: v
 /** Asks for a pending list. The answer comes when its run is over. */
 async function askFor(pending) {
   pending.refused = false;
-  const reply = await tell(refreshMessage(pending));
+  session.making.add(pending);
+  renderViewSwitch(session.state);
+  let reply;
+  try { reply = await tell(refreshMessage(pending)); } finally { session.making.delete(pending); renderViewSwitch(session.state); }
   if (session.pending !== pending || !reply || !reply.ok) return;
   if (((await loadStatus()) || {}).error === 'rate_limited') pending.refused = true;   // (nothing was built: it is asked for again when Bandcamp answers)
   else pending.sawRunning = true;
@@ -57,6 +60,7 @@ async function askFor(pending) {
 
 /** The page goes to a list at once. Until it is known to exist it is pending. */
 function goTo(view, keys, artist) {
+  if (view === 'artist') session.last.artist = artist; else if (view === 'tags') session.last.tags = keys;
   Object.assign(session, { view, tagKeys: keys, artist, pending: { view, keys, artist, sawRunning: false, refused: false } });
   return session.pending;
 }
@@ -70,7 +74,7 @@ async function chooseView(view, keys = [], artist = null) {
   const state = await loadState();
   if (session.view !== view || session.tagKeys !== keys) return;   // (another list was picked meanwhile)
   const list = listFor(state, view, keys);
-  await savePicked(view, keys, artist);   // reopening the tab today brings this list back
+  await savePicked(view, keys, artist, session.last);   // reopening the tab today brings this list back
   if (list) {
     session.pending = null;
     await refreshView();
@@ -156,7 +160,7 @@ async function init() {
   noteUse();
 
   const picked = await pickedToday();
-  if (picked) { session.view = picked.view; session.tagKeys = picked.tags; session.artist = picked.artist; } // the first drawing is already the list of today's choice
+  if (picked) { session.view = picked.view; session.tagKeys = picked.tags; session.artist = picked.artist; session.last = picked.last; } // the first drawing is already the list of today's choice
   setLandingVisible(!picked);   // once a day: the first time the tab is opened. Nothing is loaded until the user presses the button
   watchStorage(refreshView);
   await refreshView();

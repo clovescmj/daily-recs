@@ -2,20 +2,19 @@
 // (src/player, drawn by the content script in the Bandcamp page) only shows state and sends commands back.
 import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
 import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
-import { findCard, visibleCardIds } from './cards.js';
+import { findCard, paintPlay, visibleCardIds } from './cards.js';
 import { askedFor, loadState, markPickedPlayed, send, tell } from './data.js';
 import { session } from './session.js';
 import { postToHost } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
 import { toast } from './toast.js';
 import { esc } from './dom.js';
-import { titleLabels } from './views.js';
+import { renderViewSwitch, titleLabels } from './views.js';
 import { MSG } from '../../lib/messages.js';
 import { earnsPlayedMark, isQuickSkip, listenSource, PLAYED_AFTER_S, PLAYED_SECONDS } from '../../lib/listening.js';
-import { CHECK_CIRCLE, LIST_ICON_PATHS, textIcon } from './icons.js';
-import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listName, listOrder, listTitle, startingCard } from '../../lib/list-places.js';
+import { CHECK_CIRCLE, LIST_ICON_PATHS, SPINNER, textIcon } from './icons.js';
+import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, startingCard } from '../../lib/list-places.js';
 import { lacksStyle } from '../../lib/artist-list.js';
-import { listFor } from '../../lib/state.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
 import { waiting } from './waiting.js';
@@ -40,16 +39,22 @@ const places = createPlaces();   // the card each list goes on from (the last on
 const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
 
 /**
- * The list playback goes on with: { name, ids, onScreen }. It is the one on the page, except while the list the user asked for is not there (it is
- * still being made, or came out empty): the page then shows another one that nobody asked to hear, so the list that was playing goes on.
+ * The list playback goes on with: { name, ids, onScreen }. It is the one the user pressed play on, whatever list the page is on: looking at another one
+ * does not change what plays next. Before anything played, or when that list is gone (another day), it is the one on the page.
  */
 function sourceList() {
   const screen = listOnScreen();
-  if (player.list && player.list !== screen && (session.pending || !listAlbums(session.state, screen))) {
-    const ids = (listAlbums(session.state, player.list) || []).filter((id) => !session.dislikedThisVisit.has(id));
-    if (ids.indexOf(places.at(player.list)) < ids.length - 1) return { name: player.list, ids, onScreen: false };   // (at its end, the page is what is left)
-  }
+  const playing = player.list && player.list !== screen ? listAlbums(session.state, player.list) : null;
+  if (playing) return { name: player.list, ids: playing.filter((id) => !session.dislikedThisVisit.has(id)), onScreen: false };
   return { name: screen, ids: visibleCardIds(), onScreen: true };
+}
+/** Whether the list that plays is not the one on the page. */
+export const playsElsewhere = () => !sourceList().onScreen;
+/** The list an album is acted on from, { name, view, keys, artist }: the one on the page, or the one that plays for its song in the bar and for the rows of the queue with no card. */
+export function listOfAlbum(id) {
+  const source = sourceList();
+  if (!source.onScreen && (player.current.id === id || !findCard(id))) return { name: source.name, ...listRef(session.state, source.name) };
+  return { name: listOnScreen(), view: session.view, keys: session.tagKeys, artist: session.artist };
 }
 const history = [];              // the songs that played, in order: { id, index, title } (the previous button goes back along it)
 const PLAYED_KEY = 'playedToday';   // chrome.storage.local: what played today, so a reload of the page or of the extension does not forget it (only today's counts)
@@ -152,6 +157,7 @@ async function restoreNowPlaying() {
     if (!saved || saved.date !== todayKey() || player.current.id || audio.src || !Number.isInteger(saved.index)) return;
     if (!await putBack({ id: String(saved.id), index: saved.index, time: Number(saved.time) || 0 })) return;
     player.list = typeof saved.list === 'string' ? saved.list : '';
+    markPlaying();
     if (player.list && /^\d+$/.test(String(saved.at)) && places.at(player.list) !== String(saved.at)) places.move(player.list, String(saved.at));
     emit(true);
   } catch { /* storage unavailable, or the album cannot be read */ }
@@ -258,9 +264,13 @@ let playRequest = 0;   // the last album asked for: a slower one asked for befor
  * one that played before); `context` is where playback goes on from afterwards ('list' for the cards, 'liked' for Liked Songs).
  */
 export async function playAlbum(id, startIndex = null, context = 'list', list = listOnScreen()) {   // (`list` is read now: the user may switch lists while the page of the album loads)
-  if (startIndex === null && player.current.id === id && audio.src) { togglePlay(); return; }
-  const { view } = session;
-  const title = listTitle({ view, labels: titleLabels(session.state, { view, keys: session.tagKeys, artist: session.artist }) });
+  if (startIndex === null && player.current.id === id && audio.src) {
+    if (audio.paused && context === 'list') goOnIn(list);   // (an album can be on two lists: the one where play was pressed goes on)
+    togglePlay();
+    return;
+  }
+  const ref = listRef(session.state, list);
+  const title = listTitle({ view: ref.view, labels: titleLabels(session.state, ref) });
   const request = ++playRequest;
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
@@ -277,7 +287,7 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
     player.current = { id, tracks, index: first };
     player.context = context;
     if (context === 'list' && startIndex === null) {
-      if (player.list && player.list !== list) toast('Now playing', { iconPath: LIST_ICON_PATHS[view], name: title });   // (playback moved to another list)
+      if (player.list && player.list !== list) toast('Now playing', { iconPath: LIST_ICON_PATHS[ref.view], name: title });   // (playback moved to another list)
       player.list = list;
       places.move(list, id);
       savePlaces();
@@ -307,12 +317,11 @@ export const playSavedTrack = (id, index) => { noteSkip(id); return playAlbum(id
 /** A song that played before (a row of "Played"): it plays again, and playback goes on from where it was. */
 export const playEarlierTrack = (id, index) => { noteSkip(id); return playAlbum(id, index, player.context, sourceList().name); };
 
-/** A card or a row of the queue that the user clicked. */
-export const chooseAlbum = (id) => {
-  noteSkip(id);
-  const source = sourceList();   // (a row of the queue can be of the list that goes on playing, with no card on the page)
-  return playAlbum(id, null, 'list', !source.onScreen && !findCard(id) ? source.name : undefined);
-};
+/** A card that the user clicked: its list, the one on the page, is now the one that plays. */
+export const chooseAlbum = (id) => { noteSkip(id); return playAlbum(id); };
+
+/** A row of the queue that the user clicked: the list that plays goes on from it, also when the page is on another one. */
+export const chooseRow = (id) => { noteSkip(id); return playAlbum(id, null, 'list', sourceList().name); };
 
 /** The song of album `id` that is playing right now (with the id Bandcamp gives it), or null when another album plays. */
 export function playingSongOf(id) {
@@ -396,8 +405,7 @@ const cardAfterCursor = () => {
 };
 
 /** Albums of the list that are still to come (the radio asks for more when this runs low). */
-const cardsLeft = () => {
-  const { name, ids } = sourceList();
+const cardsLeft = ({ name, ids } = sourceList()) => {
   return ids.length - 1 - cursorOf(name, ids);
 };
 
@@ -419,8 +427,16 @@ const playFrom = (pick) => { const { name, ids } = sourceList(); const id = pick
 /** Play with nothing in the bar: the list goes on from where it stopped (see startingCard). */
 const startFirst = () => playFrom((name, ids) => startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name)));
 
+/** The song in the bar is now one of the list called `name`, which goes on from it. */
+function goOnIn(name) {
+  Object.assign(player, { context: 'list', list: name });
+  if (listOrder(session.state, name).includes(player.current.id)) { places.move(name, player.current.id); savePlaces(); }
+  markPlaying();
+}
+
 export const togglePlay = () => {
   if (!player.current.id) return startFirst();
+  if (audio.paused && !player.waiting && player.context === 'list' && !player.list) goOnIn(listOnScreen());   // (a song of before, with no list: it is of the one where play was pressed)
   if (!player.waiting && audio.ended && !whatIsNext()) { history.length = 0; savePlayed(); return playFrom((name, ids) => ids[0]); } // the end: play starts the list again
   return audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
@@ -436,10 +452,7 @@ export function toggleList() {
   const id = startingCard(ids, places.at(name), places.ended(name), listOrder(session.state, name));
   if (!id) return togglePlay();
   if (id !== player.current.id) return playAlbum(id, null, 'list', name);
-  Object.assign(player, { context: 'list', list: name });   // (the album is on both lists: its song goes on, now as one of this list)
-  places.move(name, id);
-  savePlaces();
-  markPlaying();
+  goOnIn(name);   // (the album is on both lists: its song goes on, now as one of this list)
   return audio.paused ? audio.play().catch(() => {}) : undefined;
 }
 export const pause = () => audio.pause();
@@ -454,7 +467,7 @@ async function nextTrack() {
     const found = await moreForRadio();
     if (request !== playRequest) return undefined;   // (the user started something meanwhile)
     if (found) next = whatIsNext();
-    else toast(session.view === 'artist' ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
+    else toast(listRef(session.state, sourceList().name).view === 'artist' ? 'No more albums in this list. Try another one.' : 'No more albums for today. Come back tomorrow, or pick another list.');
   }
   return next && playNext(next);
 }
@@ -496,20 +509,20 @@ const STYLE_LOW = 5;                          // ...in "More in this style", whi
 const RADIO_MAX = 300;                        // a list never grows past this many albums in a day
 const RADIO_RETRY_MS = 10 * 60 * 1000;        // after a batch that brought nothing, nothing is asked for again for a while
 let radioBusy = false;
-let radioPaused = { key: '', until: 0 };      // (the list it is about: another one may have more)
-let radioPrimed = '';                         // the list that already got its first extra batch
+const radioPaused = new Map();                // list -> until when nothing is asked for it (another one may have more)
+const radioPrimed = new Set();                // the lists that already got their first extra batch
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** The cards of new albums arrive through the storage change: waits (a few seconds at most) until they are on the page. */
-async function waitForCards(ids) {
-  for (let i = 0; i < 25 && !ids.every((id) => findCard(id)); i += 1) await sleepMs(200);
+/** New albums arrive through the storage change: waits (a few seconds at most) until they are on the page, or in the list called `name` when the page is on another one. */
+async function waitForAlbums(name, ids) {
+  const here = (id) => (name === listOnScreen() ? Boolean(findCard(id)) : (listAlbums(session.state, name) || []).includes(id));
+  for (let i = 0; i < 25 && !ids.every(here); i += 1) await sleepMs(200);
 }
 
 // ── The line under the list: albums on their way (and how many came so far), how many were added, or that there are no more today ──
 
 const MORE_ADDED_MS = 4000;   // "N more albums added" goes away by itself after this long
-const MORE_EQ = '<span class="dr-eq dr-eq--small" aria-hidden="true"><i></i><i></i><i></i></span>';
 const more = { kind: 'off', key: '', base: 0, found: -1, timer: 0 };
 
 const radioListKey = listOnScreen;
@@ -526,7 +539,7 @@ function setMoreStatus(kind, n = 0) {
   if (!line) return;
   line.hidden = kind === 'off';
   line.classList.toggle('is-end', kind === 'end');
-  if (kind === 'finding') line.innerHTML = `${MORE_EQ}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
+  if (kind === 'finding') line.innerHTML = `${SPINNER}<span>Finding more albums…${n ? ` <strong>${n} so far</strong>` : ''}</span>`;
   else if (kind === 'added') {
     line.innerHTML = `${textIcon(CHECK_CIRCLE)}<span>${plural(n)} added</span>`;
     more.timer = setTimeout(() => setMoreStatus('off'), MORE_ADDED_MS);
@@ -544,70 +557,75 @@ function syncMoreStatus() {
 }
 
 /** A Tags list with a discovery section is short and complete as it is: the radio does not ask for more albums, it plays what is loaded. In a list of an artist it goes on through the section. */
-const radioOff = () => {
-  if (session.view === 'artist') return false;
-  const discover = document.getElementById('discover');
-  return Boolean(discover && !discover.hidden);
+const radioOff = (name = listOnScreen()) => {
+  const { view, list } = listRef(session.state, name);
+  return view !== 'artist' && Boolean(list && list.discover);
 };
 
-/** The list of the artist on screen when everything related was found, or null: what can still come is of its section "More in this style", unless that one ended too. */
-const endedArtistList = (state = session.state) => { const list = session.view === 'artist' ? listFor(state, 'artist', session.tagKeys) : null; return list && list.done ? list : null; };
+/** The list called `name` when it is of an artist and everything related was found, or null: what can still come is of its section "More in this style", unless that one ended too. */
+const endedArtistList = (name = listOnScreen(), state = session.state) => { const { view, list } = listRef(state, name); return view === 'artist' && list && list.done ? list : null; };
 const hasMoreStyle = (list) => Boolean(list.discover && list.discover.length && !list.discoverDone);
 
-/** Asks for the next batch in the background. Resolves with the ids that were added (none when nothing more fits). */
-async function loadMoreAlbums() {
-  if (radioBusy || radioOff() || session.pending) return [];
-  const key = radioListKey();
-  const ended = endedArtistList();
-  if (ended && !hasMoreStyle(ended)) { Object.assign(more, { key: radioListKey() }); setMoreStatus('end'); return []; }
+/** Asks for the next batch of the list called `name` in the background. Resolves with the ids that were added (none when nothing more fits). Only the list on the page has the line that says so. */
+async function loadMoreAlbums(name) {
+  const onPage = () => name === listOnScreen();
+  if (radioBusy || radioOff(name) || (onPage() && session.pending)) return [];
+  const { view, keys, artist } = listRef(session.state, name);
+  const ended = endedArtistList(name);
+  if (ended && !hasMoreStyle(ended)) { if (onPage()) { more.key = name; setMoreStatus('end'); } return []; }
   radioBusy = true;
-  Object.assign(more, { key: radioListKey(), base: visibleCardIds().length });
-  setMoreStatus('finding');
-  const asked = askedFor({ keys: session.tagKeys, artist: session.artist });
+  const shown = onPage();
+  if (shown) { Object.assign(more, { key: name, base: visibleCardIds().length }); setMoreStatus('finding'); }
+  const asked = askedFor({ keys, artist });
+  const pause = () => radioPaused.set(name, Date.now() + RADIO_RETRY_MS);
   let ids = [];
   let answered = false;
   try {
-    const reply = await send(ended ? { type: MSG.MORE_DISCOVER, ...asked } : { type: MSG.EXTEND_LIST, view: session.view, ...asked, count: RADIO_BATCH });
+    const reply = await send(ended ? { type: MSG.MORE_DISCOVER, ...asked } : { type: MSG.EXTEND_LIST, view, ...asked, count: RADIO_BATCH });
     answered = Boolean(reply && reply.ok);
     ids = answered && Array.isArray(reply.ids) ? reply.ids : [];
-    if (ids.length) await waitForCards(ids); else radioPaused = { key, until: Date.now() + RADIO_RETRY_MS };
-    if (asked.artist && !ids.length) { const list = endedArtistList(await loadState()); answered = Boolean(list && !hasMoreStyle(list)); }   // (Bandcamp may have asked to slow down: that is not the end)
+    if (ids.length) await waitForAlbums(name, ids); else pause();
+    if (artist && !ids.length) { const list = endedArtistList(name, await loadState()); answered = Boolean(list && !hasMoreStyle(list)); }   // (Bandcamp may have asked to slow down: that is not the end)
   } catch {
-    radioPaused = { key, until: Date.now() + RADIO_RETRY_MS };
+    pause();
   } finally {
     radioBusy = false;
   }
-  const sameList = more.key === radioListKey() && !radioOff();
-  setMoreStatus(!sameList ? 'off' : ids.length ? 'added' : answered ? 'end' : 'off', ids.length);
+  if (shown && more.key === name) setMoreStatus(!onPage() || radioOff(name) ? 'off' : ids.length ? 'added' : answered ? 'end' : 'off', ids.length);
   return ids;
 }
 
 /** The list ran out while a batch, or the list the user went to, is being loaded: waits for it. True when there are albums to play again. */
 async function moreForRadio() {
-  for (let i = 0; i < 400 && (radioBusy || session.pending) && cardsLeft() <= 0; i += 1) await sleepMs(300);
+  for (let i = 0; i < 400 && (radioBusy || (session.pending && !playsElsewhere())) && cardsLeft() <= 0; i += 1) await sleepMs(300);
   if (cardsLeft() > 0) return true;
-  return (await loadMoreAlbums()).length > 0;
+  return (await loadMoreAlbums(sourceList().name)).length > 0;
 }
 
-/** Called when a list is drawn and when a song starts: keeps albums ahead, so the list does not end. */
+/** Called when a list is drawn and when a song starts: keeps albums ahead, so neither the list that plays nor the one on the page ends. */
 export function maintainRadio() {
   syncMoreStatus();
-  if (radioBusy || radioOff() || player.waiting) return;
-  if (!session.hasList || session.pending || session.landing || session.newDay) return;
-  const ids = visibleCardIds();
-  const ended = endedArtistList();
-  const listKey = radioListKey();
+  if (player.waiting || session.landing || session.newDay) return;
+  const source = sourceList();
+  if (!source.onScreen) keepAhead(source);
+  if (session.hasList && !session.pending) keepAhead({ name: listOnScreen(), ids: visibleCardIds(), onScreen: true });
+}
+
+function keepAhead(source) {
+  const { name, ids, onScreen } = source;
+  if (radioBusy || radioOff(name)) return;
+  const ended = endedArtistList(name);
   if (ended && !hasMoreStyle(ended)) {   // (nothing to ask for: the line under the list says so, unless main.js is looking for more, see lacksStyle)
-    if (more.kind === 'off' && ids.length && !lacksStyle(ended)) { more.key = listKey; setMoreStatus('end'); }
+    if (onScreen && more.kind === 'off' && ids.length && !lacksStyle(ended)) { more.key = name; setMoreStatus('end'); }
     return;
   }
-  if (more.kind === 'end' && ended) setMoreStatus('off');   // (the section came after)
-  if (listKey === radioPaused.key && Date.now() < radioPaused.until) return;
+  if (onScreen && more.kind === 'end' && ended) setMoreStatus('off');   // (the section came after)
+  if (Date.now() < (radioPaused.get(name) || 0)) return;
   if (!ids.length || ids.length >= RADIO_MAX) return;
-  const first = !ended && radioPrimed !== listKey && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
-  if (!first && cardsLeft() > (ended ? STYLE_LOW : RADIO_LOW)) return;
-  radioPrimed = listKey;
-  loadMoreAlbums();
+  const first = !ended && !radioPrimed.has(name) && ids.length <= RADIO_BATCH;   // a list that was just loaded gets a batch at once
+  if (!first && cardsLeft(source) > (ended ? STYLE_LOW : RADIO_LOW)) return;
+  radioPrimed.add(name);
+  loadMoreAlbums(name);
 }
 
 /** The album that was playing was removed from the list: move on to `next` (see whatIsNext). */
@@ -648,17 +666,26 @@ export function paintPlayAll() {
   button.disabled = !session.hasList || isSwitching();
   const playing = !button.disabled && !audio.paused && isHeaderOfSong();
   button.classList.toggle('is-playing', playing);
-  const label = playing ? 'Pause' : 'Play';
+  const label = playing ? 'Pause' : 'Play this list';
   button.title = label;
   button.setAttribute('aria-label', label);
 }
 
+/** Tells the buttons of the lists which one plays (its icon is then a wave, still while the song is paused). */
+function paintPlayingList() {
+  const name = player.current.id && !player.waiting && player.context === 'list' ? player.list : '';
+  session.sounding = { name, on: !audio.paused };
+  renderViewSwitch(session.state);
+}
+
 export function markPlaying() {
   paintPlayAll();
+  paintPlayingList();
   document.querySelectorAll('.dr-card').forEach((card) => {
     const isCurrent = card.dataset.id === player.current.id;
     card.classList.toggle('is-playing', isCurrent);
     card.classList.toggle('is-audible', isCurrent && !audio.paused);
+    paintPlay(card, isCurrent && !audio.paused);
     card.classList.toggle('is-played', !isCurrent && places.wasPlayed(card.dataset.id));
   });
 }
@@ -731,6 +758,13 @@ function queueItems() {
   return queueCache;
 }
 
+/** The name of the list the queue is of. */
+function queueFrom() {
+  if (player.context === 'liked') return 'Liked Songs';
+  const ref = listRef(session.state, sourceList().name);
+  return listLabel({ view: ref.view, labels: titleLabels(session.state, ref.artist ? ref : { ...ref, artist: session.artist }) });
+}
+
 /** The Liked list, the most recent first: tracks, with the album each one is from (they stay until taken out). */
 function savedItems() {
   const state = session.state || {};
@@ -785,7 +819,7 @@ function snapshot() {
     context: player.context,
     hasPrev: canGoBack(),
     hasNext: canGoForward(),
-    queueAlbums: queue.albums, queueMore: queue.more, queuePlayed: queue.played,
+    queueFrom: queueFrom(), queueAlbums: queue.albums, queueMore: queue.more, queuePlayed: queue.played,
   };
   // The queue is large and rarely changes: it is only sent (to the other frame) when it did.
   if (queue.key !== queueSentKey) snap.queue = queue.items;

@@ -130,12 +130,21 @@
   <div class="dr-empty"><svg class="dr-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg><strong>No liked songs yet</strong><span>Save a song and it shows up here.</span></div>
 
   <h2>Something is being made</h2>
-  <p><code>.dr-eq</code> (<code>--small</code> with three bars) beside the text, <code>.dr-progress</code> with a value when the total is known, without one when it is not, and <code>--thin</code> at the foot of a box.</p>
+  <p><code>.dr-spinner</code> beside the text or in place of an icon (a <code>.dr-button</code> with <code>.is-loading</code> blinks with it), <code>.dr-progress</code> with a value when the total is known, without one when it is not, and <code>--thin</code> at the foot of a box.</p>
   <div class="row">
-    <span class="dr-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="dr-eq dr-eq--small" aria-hidden="true"><i></i><i></i><i></i></span>
+    <svg class="dr-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle class="dr-spinner-track" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" stroke-dasharray="20 60" stroke-linecap="round"/></svg>
+    <button type="button" class="dr-button is-loading"><svg class="dr-spinner" viewBox="0 0 24 24" aria-hidden="true"><circle class="dr-spinner-track" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" stroke-dasharray="20 60" stroke-linecap="round"/></svg><span>Surprise me</span></button>
     <div class="fixed"><progress class="dr-progress" value="40" max="100" aria-label="40 of 100"></progress></div>
     <div class="fixed"><progress class="dr-progress" aria-label="In progress"></progress></div>
     <div class="fixed"><progress class="dr-progress dr-progress--thin" aria-label="In progress"></progress></div>
+  </div>
+
+  <h2>The list that plays</h2>
+  <p><code>.dr-wave</code> in place of the icon of its button, with <code>.is-still</code> while the song is paused. Bars mean playing, never loading.</p>
+  <div class="row">
+    <button type="button" class="dr-button is-active"><span class="dr-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Best matches</span></button>
+    <button type="button" class="dr-button"><span class="dr-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Best matches</span></button>
+    <button type="button" class="dr-button"><span class="dr-wave is-still" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>Best matches</span></button>
   </div>
 
   <h2>Notice</h2>

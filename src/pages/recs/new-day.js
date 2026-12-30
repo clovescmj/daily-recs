@@ -14,6 +14,7 @@ export const newDayAccepted = () => getNewRecs();
 
 /** The user chose a list: it is one of today, whatever day the page was opened on, and the notice has nothing more to offer. */
 export function startDay() {
+  if (session.loadedDay !== todayKey()) session.last = { artist: null, tags: [] };   // (what was asked for yesterday)
   session.loadedDay = todayKey();
   if (!session.newDay) return;
   session.newDay = false;

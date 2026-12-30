@@ -1,5 +1,6 @@
 // The loading line of the header, shown while a run is working, and the box with the sign-in / error messages.
 import { $, esc, formatNumber, formatTime } from './dom.js';
+import { SPINNER } from './icons.js';
 import { MSG } from '../../lib/messages.js';
 import { tell } from './data.js';
 import { isAbout } from '../../lib/pending.js';
@@ -40,9 +41,6 @@ export function progressParts(status) {
   }
 }
 
-/** Three bars that dance (an equalizer): CSS does the dancing, and stops it for people who asked for less motion. */
-const EQUALIZER = '<span class="dr-eq dr-eq--small" aria-hidden="true"><i></i><i></i><i></i></span>';
-
 // Material's play_arrow and pause (18 px optical size)
 const WAIT_PLAY = '<svg class="dr-icon wait-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19.333v-14.667l11.333 7.333 -11.333 7.333Z"/></svg>';
 const WAIT_PAUSE = '<svg class="dr-icon wait-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.333 19v-14h4.667v14H14.333Zm-9.333 0v-14h4.667v14H5Z"/></svg>';
@@ -63,7 +61,7 @@ function paintWait(info = waiting.info()) {
   }
   scrollIfLong(label);
   const button = wait.querySelector('.wait-btn');
-  const action = info.playing ? `Pause: ${text}` : 'Play a song from your collection while waiting';
+  const action = info.playing ? `Pause: ${text}` : 'Play a song from your collection';
   button.classList.toggle('is-playing', info.playing);
   button.setAttribute('aria-label', action);
   button.title = action;
@@ -100,7 +98,7 @@ function startCountdown(retryAt) {
 /** The loading line, at the foot of the header: built once and then only updated, so the bar can grow. The title fades in when it changes. */
 function paintLoading(line, { title, detail }, progress) {
   if (!line.firstChild) {
-    line.innerHTML = `${EQUALIZER}<div class="loading-text" role="status"><strong></strong><span></span></div><div class="loading-wait" hidden><button type="button" class="dr-button wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div><progress class="dr-progress dr-progress--thin" aria-label="Progress"></progress>`;
+    line.innerHTML = `${SPINNER}<div class="loading-text" role="status"><strong></strong><span></span></div><div class="loading-wait" hidden><button type="button" class="dr-button wait-btn">${WAIT_PLAY}${WAIT_PAUSE}<span class="wait-label"><span class="wait-text"></span></span></button></div><progress class="dr-progress dr-progress--thin" aria-label="Progress"></progress>`;
     line.querySelector('.wait-btn').addEventListener('click', () => waiting.toggle());
   }
   const strong = line.querySelector('.loading-text strong');

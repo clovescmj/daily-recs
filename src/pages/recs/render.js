@@ -147,6 +147,7 @@ function renderGrid(state, status) {
 
 export function render(state, status) {
   session.state = state;
+  session.status = status;
   renderViewSwitch(state);
   renderStatus(status);
   renderGrid(state, status);

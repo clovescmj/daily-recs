@@ -6,7 +6,7 @@ import { findCard, paintDislike, paintWish, visibleCardIds } from './cards.js';
 import { askedFor, loadState, send, tell, updateLiked } from './data.js';
 import { requestWishlistOp } from './host-bridge.js';
 import { noteGoodMoment } from './review.js';
-import { albumSongs, continueAfterRemoval, currentId, emit, playAlbum, playingSongOf, whatIsNext } from './player.js';
+import { albumSongs, continueAfterRemoval, currentId, emit, listOfAlbum, playAlbum, playingSongOf, playsElsewhere, whatIsNext } from './player.js';
 import { session } from './session.js';
 import { toast } from './toast.js';
 
@@ -30,7 +30,7 @@ function wishTarget(album, on) {
 }
 
 /** Counts a song that came into (or left) Liked Songs from the lists, for "Your listening": one per action, however many songs it moved. */
-const countLiked = async (on, id) => send({ type: MSG.LISTEN, kind: on ? 'liked' : 'unliked', ...listenSource(session.view, await poolAlbum(id)) }).catch(() => {});
+const countLiked = async (on, id) => send({ type: MSG.LISTEN, kind: on ? 'liked' : 'unliked', ...listenSource(listOfAlbum(id).view, await poolAlbum(id)) }).catch(() => {});
 
 /**
  * Heart: the Bandcamp wishlist, for the song of the card. Adding counts only if Bandcamp confirms; removing is best effort.
@@ -116,9 +116,10 @@ export async function saveAlbumSong(id) {
 export async function dislikeAlbum(id) {
   const ids = visibleCardIds();
   const wasPlaying = currentId() === id;
-  // The next card; when the album has none on the page (its list is not the one on screen), what would play next anyway.
+  const from = listOfAlbum(id);
+  // The next card; when the list that plays is not the one on the page, what would play next anyway.
   const nextCard = ids[ids.indexOf(id) + 1];
-  const next = !wasPlaying ? null : !ids.includes(id) ? whatIsNext() : nextCard ? { id: nextCard, index: null, context: 'list' } : null;
+  const next = !wasPlaying ? null : !ids.includes(id) || playsElsewhere() ? whatIsNext() : nextCard ? { id: nextCard, index: null, context: 'list' } : null;
   session.dislikedThisVisit.add(id);
   const card = findCard(id);
   if (card) paintDislike(card, true);
@@ -126,20 +127,20 @@ export async function dislikeAlbum(id) {
   // would only answer when it is done, and the music has to skip right now. The requests keep their order.
   // "Don't show music like this": the album, its artist and what is closely tied to it stop coming. Inside a genre list that holds only for lists
   // of those genres (the genres go along); anywhere else it holds everywhere. The wishlist is not touched: only the heart changes it.
-  const feedback = send({ type: MSG.FEEDBACK, id, kind: 'dislike', ...(session.view === 'tags' ? { tags: session.tagKeys } : {}) }).catch(() => undefined);
-  const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
+  const feedback = send({ type: MSG.FEEDBACK, id, kind: 'dislike', ...(from.view === 'tags' ? { tags: from.keys } : {}) }).catch(() => undefined);
+  const replacement = card && card.closest('#discover-grid') ? Promise.resolve(null) : requestReplacement(from); // a new album takes the place of one of the user's own, not of one of Bandcamp's discovery
   if (wasPlaying) {
     continueAfterRemoval(next);
-    if (!next) replacement.then((newId) => newId && playAlbum(newId)); // it was the last one: the new album plays when it arrives
+    if (!next) replacement.then((newId) => newId && playAlbum(newId, null, 'list', from.name)); // it was the last one: the new album plays when it arrives
   }
   emit(true);
   await feedback;
 }
 
 /**
- * Asks for one new album at the end of the current list, in the background: it can take a while, so nothing waits for it.
+ * Asks for one new album at the end of a list, in the background: it can take a while, so nothing waits for it.
  */
-const requestReplacement = () => send({ type: MSG.EXTEND_LIST, view: session.view, ...askedFor({ keys: session.tagKeys, artist: session.artist }) })
+const requestReplacement = ({ view, keys, artist }) => send({ type: MSG.EXTEND_LIST, view, ...askedFor({ keys, artist }) })
   .then((reply) => (reply && reply.ok ? reply.id : null))
   .catch(() => null);
 

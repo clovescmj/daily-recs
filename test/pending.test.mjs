@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { isAbout, pendingOutcome } from '../src/lib/pending.js';
+import { isAbout, isMaking, pendingOutcome } from '../src/lib/pending.js';
 
 test('a run is about a list when it is the same one', () => {
   const best = { view: 'best', keys: [] };
@@ -13,6 +13,18 @@ test('a run is about a list when it is the same one', () => {
   assert.ok(isAbout({ mode: 'artist', artist: { id: '71' } }, artist));
   assert.ok(!isAbout({ mode: 'artist', artist: { id: '72' } }, artist), 'the run of another artist, that goes on after the user left it');
   assert.ok(isAbout({}, artist), 'one that does not say');
+});
+
+test('a list is being made while it was asked for and has no answer, or while the run is about it', () => {
+  const artist = { view: 'artist', keys: ['71'] };
+  const best = { view: 'best', keys: [] };
+  assert.ok(isMaking(null, artist, [artist]), 'it waits for its turn');
+  assert.ok(isMaking({ running: true, mode: 'surprise' }, artist, [artist, best]), 'also behind another one');
+  assert.ok(isMaking({ running: true, mode: 'artist', artist: { id: '71' } }, artist), 'after a reload only the run says it');
+  assert.ok(!isMaking({ running: true, mode: 'artist', artist: { id: '71' } }, { view: 'artist', keys: ['72'] }));
+  assert.ok(!isMaking({ running: false, mode: 'artist', artist: { id: '71' } }, artist));
+  assert.ok(!isMaking({ running: true }, best), 'a run that does not say what it is about lights no button');
+  assert.ok(!isMaking(null, best));
 });
 
 describe('pendingOutcome', () => {

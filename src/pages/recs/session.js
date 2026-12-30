@@ -9,6 +9,14 @@ export const session = {
   tagKeys: [],
   /** The artist of the 'artist' list on screen, { id, name, url } (null for the other lists). */
   artist: null,
+  /** What Artist and Tags were last asked for today: their buttons keep it, and go back to that list, while the page is on another one. */
+  last: { artist: null, tags: [] },
+  /** The lists that were asked for and have no answer yet, { view, keys }: also the ones the user left while they were made. */
+  making: new Set(),
+  /** The list that plays: { name (see listName; '' when no list does), on (false while it is paused) }. */
+  sounding: { name: '', on: false },
+  /** The latest status of a run, as storage has it. */
+  status: null,
   /** True while the opening screen ("What do you want to hear today?") is showing. */
   landing: false,
   /** The list the page is on, while it is not there yet: { view, keys, artist, sawRunning, refused }. Placeholders stand for its albums. */

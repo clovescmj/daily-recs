@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf } from '../src/lib/list-places.js';
+import { listRef, listLabel, createPlaces, isListOf, listAlbums, listName, listTitle, cursorIn, listOrder, startingCard, isSongOf } from '../src/lib/list-places.js';
 
 test('each list has its own place, also when an album is on both', () => {
   const places = createPlaces();
@@ -160,4 +160,19 @@ test('the play button of the header is about the song in the bar only when that 
   assert.equal(isSongOf({ ...song, context: 'liked' }, best), false, 'Liked Songs');
   assert.equal(isSongOf({ ...song, id: null }, best), true, 'nothing played yet');
   assert.equal(isSongOf({ ...song, list: '', waiting: true }, best), true, 'the song played while a list is made');
+});
+
+test('a list is found again by its name, with what it was asked for', () => {
+  const artist = { id: '71', name: 'Someone' };
+  const state = { artistLists: { 71: { date: '2026-12-30', ids: ['1'], artist } }, tagLists: {}, pool: {} };
+  const name = listName({ view: 'artist', tagKeys: ['71'], day: '2026-12-30' });
+  assert.deepEqual(listRef(state, name), { view: 'artist', keys: ['71'], artist, list: state.artistLists[71] });
+  assert.deepEqual(listRef(state, listName({ view: 'tags', tagKeys: ['rock', 'jazz'], day: '2026-12-30' })), { view: 'tags', keys: ['jazz', 'rock'], artist: null, list: null }, 'one that was not made');
+  assert.deepEqual(listRef(null, ''), { view: '', keys: [], artist: null, list: null });
+});
+
+test('the short name of a list, for the top of the queue', () => {
+  assert.equal(listLabel({ view: 'best' }), 'Best matches');
+  assert.equal(listLabel({ view: 'artist', labels: ['Someone'] }), 'Artist: Someone');
+  assert.equal(listLabel({ view: 'tags', labels: ['rock', 'jazz'] }), 'Tags: rock + jazz');
 });

@@ -1,11 +1,12 @@
 // The switch between the lists (Best matches, Surprise me, Artist, Tags), the pickers behind the last two, and the heading that says which list is on the page.
-import { listTitle, titleTags } from '../../lib/list-places.js';
+import { listName, listTitle, titleTags } from '../../lib/list-places.js';
 import { MSG } from '../../lib/messages.js';
-import { artistsOfToday } from '../../lib/state.js';
+import { isMaking } from '../../lib/pending.js';
+import { artistsOfToday, isSearchView, listFor } from '../../lib/state.js';
 import { createArtistPicker } from './artist-picker.js';
 import { tell } from './data.js';
 import { $, alignDropdown, esc } from './dom.js';
-import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, TAGS_ICON, TARGET_ARROW_ICON } from './icons.js';
+import { ARTIST_ICON, CHEVRON_DOWN_ICON, SPARKLES_ICON, SPINNER, TAGS_ICON, TARGET_ARROW_ICON, WAVE, WAVE_STILL } from './icons.js';
 import { session } from './session.js';
 import { clickedInside, createTagPicker, labelOf } from './tag-picker.js';
 
@@ -34,32 +35,58 @@ const MENU_ROOM_PX = 540;
 let picker = null;
 let artists = null;
 
+/** What Artist or Tags is asked for: the keys of the list on the page, or of the last one asked for today. */
+const keysOf = (view) => (view === session.view ? session.tagKeys : view === 'tags' ? session.last.tags : view === 'artist' && session.last.artist ? [session.last.artist.id] : []);
+
 function tagsButtonText(state) {
-  const { view, tagKeys: keys } = session;
-  if (view !== 'tags') return 'Tags';
-  const labels = keys.map((key) => labelOf(state, key));
+  const labels = keysOf('tags').map((key) => labelOf(state, key));
+  if (!labels.length) return 'Tags';
   return labels.length > 2 ? `${labels.slice(0, 2).join(', ')} +${labels.length - 2}` : labels.join(', ');
 }
 
 function artistButtonText() {
-  const { view, artist } = session;
-  return view === 'artist' && artist ? artist.name : 'Artist';
+  const artist = session.view === 'artist' ? session.artist : session.last.artist;
+  return artist ? artist.name : 'Artist';
 }
 
-/** Draws the four buttons and which one is active. They work while a list is being built too: the user can go back, or to another one. */
+/** What the list of a button is doing: 'playing', 'paused', 'loading' (it is being made, on the page or not) or ''. */
+function stateOf(state, view) {
+  const keys = keysOf(view);
+  if (isSearchView(view) && !keys.length) return '';
+  const { name, on } = session.sounding;
+  if (name && name === listName({ view, tagKeys: keys, day: session.loadedDay })) return on ? 'playing' : 'paused';
+  return isMaking(session.status, { view, keys }, state && listFor(state, view, keys) ? [] : [...session.making]) ? 'loading' : '';
+}
+
+const STATE_ICON = { playing: WAVE, paused: WAVE_STILL, loading: SPINNER };
+const STATE_HELP = { playing: 'Playing from this list', paused: 'Paused on this list', loading: 'Making this list…' };
+
+/** The tooltip of a button: what its list is doing, or what a click does. */
+function helpOf(view, doing) {
+  if (doing) return STATE_HELP[doing];
+  if (!isSearchView(view) || !keysOf(view).length) return VIEW_HELP[view];
+  return session.view !== view ? 'Go to this list' : view === 'artist' ? 'Choose another artist' : 'Choose other tags';
+}
+
+/** True when a click on Artist or Tags goes back to its list, and not to its menu: the page is on another one. */
+const goesBack = (view) => session.view !== view && keysOf(view).length > 0;
+
+/** Draws the four buttons, which one is active, and which one plays or is being made. They work while a list is being built too: the user can go back, or to another one. */
 export function renderViewSwitch(state) {
-  const chosen = session.view;
-  const button = (id, view, icon, text, extra = '') => {
-    const el = $(id);
-    const html = `${icon}<span>${esc(text)}</span>${extra}`;
+  const button = (view, icon, text, extra = '') => {
+    const el = $(`view-${view}`);
+    const doing = stateOf(state, view);
+    const html = `${STATE_ICON[doing] || icon}<span>${esc(text)}</span>${extra}`;
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-    el.setAttribute('aria-pressed', String(chosen === view));
-    el.title = VIEW_HELP[view];
+    el.classList.toggle('is-loading', doing === 'loading');
+    el.setAttribute('aria-pressed', String(session.view === view));
+    el.title = helpOf(view, doing);
+    if (isSearchView(view)) { if (goesBack(view)) el.removeAttribute('aria-haspopup'); else el.setAttribute('aria-haspopup', 'true'); }
   };
-  button('view-best', 'best', TARGET_ARROW_ICON, 'Best matches');
-  button('view-surprise', 'surprise', SPARKLES_ICON, 'Surprise me');
-  button('view-artist', 'artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
-  button('view-tags', 'tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
+  button('best', TARGET_ARROW_ICON, 'Best matches');
+  button('surprise', SPARKLES_ICON, 'Surprise me');
+  button('artist', ARTIST_ICON, artistButtonText(), CHEVRON_DOWN_ICON);
+  button('tags', TAGS_ICON, tagsButtonText(state), CHEVRON_DOWN_ICON);
   markButton();
 }
 
@@ -97,8 +124,7 @@ function toggleMenu(button) {
 
 /** The button of the news: opens the search for an artist, on the opening screen or on the list. */
 export function openArtistSearch() {
-  const [button, menu] = session.landing ? ['landing-artist-option', 'landing-artist'] : ['view-artist', 'artist-menu'];
-  if ($(menu).hidden) $(button).click();
+  if (session.landing) { if ($('landing-artist').hidden) $('landing-artist-option').click(); } else if ($('artist-menu').hidden) toggleMenu('view-artist');
 }
 
 /** The artists that have a list of today, but not the one on the page. */
@@ -112,7 +138,9 @@ export function initViewSwitch(onChoose) {
     { recent: otherArtists, onDetails: (artist) => tell({ type: MSG.REFRESH, mode: 'artist', artist }) });   // (their list exists: it only keeps the details)
   $('view-best').addEventListener('click', () => choose('best'));
   $('view-surprise').addEventListener('click', () => choose('surprise'));
-  for (const button of Object.keys(MENUS)) $(button).addEventListener('click', () => toggleMenu(button));
+  const press = (view, back) => { if (goesBack(view) && $(MENUS[`view-${view}`]).hidden) back(); else toggleMenu(`view-${view}`); };
+  $('view-artist').addEventListener('click', () => press('artist', () => choose('artist', keysOf('artist'), session.last.artist)));
+  $('view-tags').addEventListener('click', () => press('tags', () => choose('tags', session.last.tags)));
   document.addEventListener('click', (event) => { if (!clickedInside(event, '.list-picker')) closeMenus(); });
   document.addEventListener('keydown', (event) => {
     const open = event.key === 'Escape' && Object.keys(MENUS).find((button) => !$(MENUS[button]).hidden);

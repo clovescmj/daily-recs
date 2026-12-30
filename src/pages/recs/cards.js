@@ -43,9 +43,9 @@ export function cardHtml(album, { wished = false, saved = false, disliked }) {
       <span class="dr-card-hidden" title="This album won't be shown again" aria-hidden="true">${decorativeIcon(BLOCK)}</span>
     </div>
     <div class="dr-card-body">
-      <a class="dr-card-title" href="${song ? songUrl : url}" target="_blank" rel="noopener" data-open title="${song ? 'Song on Bandcamp' : 'Album on Bandcamp'}">${title}</a>
-      <span class="dr-card-line">by <a class="dr-card-artist" href="${artistUrl}" target="_blank" rel="noopener" data-open title="Artist on Bandcamp">${esc(album.artist)}</a></span>
-      ${song ? `<span class="dr-card-line">from <a class="dr-card-album" href="${url}" target="_blank" rel="noopener" data-open title="Album on Bandcamp">${albumTitle}</a></span>` : ''}
+      <a class="dr-card-title" href="${song ? songUrl : url}" target="_blank" rel="noopener" data-open title="Open ${song ? 'song' : 'album'} on Bandcamp">${title}</a>
+      <span class="dr-card-line">by <a class="dr-card-artist" href="${artistUrl}" target="_blank" rel="noopener" data-open title="Open artist on Bandcamp">${esc(album.artist)}</a></span>
+      ${song ? `<span class="dr-card-line">from <a class="dr-card-album" href="${url}" target="_blank" rel="noopener" data-open title="Open album on Bandcamp">${albumTitle}</a></span>` : ''}
       <div class="dr-card-actions">
         <a href="#" class="dr-act dr-act--wish action-wishlist${wished ? ' is-on' : ''}" data-wish title="${wishlistText}" aria-label="${wishlistText}: ${title}">${labelledIcon(wished ? HEART_FILLED : HEART, wishlistText)}</a>
         <a href="#" class="dr-act dr-act--save action-save${saved ? ' is-on' : ''}" data-save title="${saveText}" aria-label="${saveText}: ${title}">${labelledIcon(saved ? CHECK_CIRCLE : ADD_CIRCLE, saveText)}</a>
@@ -67,6 +67,15 @@ function paintControl(card, selector, on, path, label, name = card.dataset.title
   link.title = label;
   link.setAttribute('aria-label', `${label}: ${name}`);
   link.querySelector('title').textContent = label;
+}
+
+/** The button over the cover: what a click does to the song of the card. */
+export function paintPlay(card, playing) {
+  const button = card.querySelector('.dr-card-play');
+  const label = playing ? 'Pause' : 'Play';
+  if (button.title === label) return;
+  button.title = label;
+  button.setAttribute('aria-label', `${label} ${card.dataset.title} by ${card.querySelector('.dr-card-artist').textContent}`);
 }
 
 export const paintSave = (card, on) => paintControl(card, '[data-save]', on, on ? CHECK_CIRCLE : ADD_CIRCLE, saveLabel(on, card.querySelector('.dr-card-album') !== null));

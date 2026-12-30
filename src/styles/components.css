@@ -121,16 +121,26 @@ dialog.dr-window:not([open]) { display: none; }
 
 .dr-progress--thin { height: 3px; border-radius: 0; }   /* at the foot of a box */
 
-/* ── Equalizer: something is being made ── */
-.dr-eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 24px; flex: none; }
-.dr-eq i { display: block; width: 4px; border-radius: 1px; background: var(--dr-accent); transform-origin: bottom; animation: dr-eq-dance var(--dr-loop-eq) ease-in-out infinite; }
-.dr-eq i:nth-child(1) { height: 10px; animation-delay: -.2s; } .dr-eq i:nth-child(2) { height: 22px; animation-delay: -.5s; }
-.dr-eq i:nth-child(3) { height: 15px; animation-delay: -.1s; } .dr-eq i:nth-child(4) { height: 24px; animation-delay: -.7s; }
-.dr-eq i:nth-child(5) { height: 9px; animation-delay: -.35s; }
-@keyframes dr-eq-dance { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
-.dr-eq.dr-eq--small { height: 14px; gap: var(--dr-space-2xs); }
-.dr-eq--small i { width: 3px; }
-.dr-eq--small i:nth-child(1) { height: 7px; } .dr-eq--small i:nth-child(2) { height: 14px; } .dr-eq--small i:nth-child(3) { height: 10px; }
+/* ── Spinner: something is being made. In place of an icon, in the colour of the text around it; a .dr-button with .is-loading blinks with it ── */
+.dr-spinner { display: block; flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: none; stroke: currentColor; stroke-width: 3; animation: dr-spin var(--dr-loop-spin) linear infinite; }
+.dr-spinner-track { opacity: .22; }
+.dr-button.is-loading > span { animation: dr-blink var(--dr-loop-blink) ease-in-out infinite; }
+.dr-button.is-loading > .dr-spinner { animation: dr-spin var(--dr-loop-spin) linear infinite, dr-blink var(--dr-loop-blink) ease-in-out infinite; }
+@keyframes dr-spin { to { transform: rotate(360deg); } }
+@keyframes dr-blink { 50% { opacity: .35; } }
+
+/* ── Wave: this list plays. In place of an icon; four bars around the middle, or dots while it is paused (.is-still) ── */
+.dr-wave { display: inline-flex; align-items: center; justify-content: center; gap: var(--dr-space-2xs); flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); }
+.dr-wave i { --dr-wave-low: .25; --dr-wave-high: .6; --dr-wave-pace: 1.24; width: 2px; height: 14px; border-radius: 1px; background: var(--dr-accent); animation: dr-wave calc(var(--dr-loop-wave) * var(--dr-wave-pace)) ease-in-out infinite alternate; }
+.dr-wave i:nth-child(2) { --dr-wave-low: .45; --dr-wave-high: 1; --dr-wave-pace: 1; animation-delay: -.3s; }
+.dr-wave i:nth-child(3) { --dr-wave-low: .3; --dr-wave-high: .85; --dr-wave-pace: 1.4; animation-delay: -.5s; }
+.dr-wave i:nth-child(4) { --dr-wave-low: .4; --dr-wave-high: 1; --dr-wave-pace: 1.12; animation-delay: -.15s; }
+.dr-wave.is-still i { animation: none; transform: scaleY(.15); }
+@keyframes dr-wave { from { transform: scaleY(var(--dr-wave-low)); } to { transform: scaleY(var(--dr-wave-high)); } }
+@media (prefers-reduced-motion: reduce) { /* the spinner stands still and goes on blinking; the wave keeps its shape */
+  .dr-spinner { animation: none; } .dr-button.is-loading > .dr-spinner { animation: dr-blink var(--dr-loop-blink) ease-in-out infinite; }
+  .dr-wave:not(.is-still) i { animation: none; transform: scaleY(var(--dr-wave-high)); }
+}
 
 /* ── Placeholder of a card while its list is made. --dr-index: its place, so that they come in one after the other ── */
 .dr-skeleton { animation: dr-skeleton-in var(--dr-dur-slow) var(--dr-ease) both; animation-delay: calc(var(--dr-index, 0) * var(--dr-stagger)); } /* the cards come in one after the other */
@@ -142,7 +152,7 @@ dialog.dr-window:not([open]) { display: none; }
 .dr-skeleton-line.is-wide { width: 70%; } .dr-skeleton-line.is-short { width: 30%; }
 @keyframes dr-shimmer { from { background-position: -300px 0; } to { background-position: 300px 0; } }
 @keyframes dr-skeleton-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .dr-eq i, .dr-skeleton, .dr-skeleton-cover, .dr-skeleton-line { animation: none; } .dr-eq i { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dr-skeleton, .dr-skeleton-cover, .dr-skeleton-line { animation: none; } }
 
 /* ── Heading of a section, with a .dr-icon ── */
 .dr-section-title { display: flex; align-items: center; gap: var(--dr-space-s); margin: 0 0 var(--dr-space-m); font-size: var(--dr-font-l); font-weight: var(--dr-weight-bold); }

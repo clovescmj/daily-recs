@@ -17,7 +17,7 @@
   };
   const svg = (p, cls, label, name) => `<svg class="${cls}" viewBox="0 0 24 24" role="img" aria-label="${name}"><title>${name}</title><path d="${p}"/>${label ? `<text x="12" y="16" font-size="7.5" font-weight="bold" text-anchor="middle" font-family="Helvetica, Arial, sans-serif">${label}</text>` : ''}</svg>`;
   // The icon of the Liked Songs list (Material "library music": your own file, as it is).
-  const LIKED_ICON = `<svg class="x-icon" viewBox="0 0 24 24" role="img" aria-label="Liked Songs"><title>Liked Songs</title><path d="M12.66 15.333Q13.778 15.333 14.556 14.56q0.778 -0.773 0.778 -1.893v-5.333h3.333v-2.667H14v5.694q-0.306 -0.167 -0.625 -0.264T12.667 10q-1.12 0 -1.893 0.771 -0.773 0.772 -0.773 1.889Q10 13.778 10.771 14.556q0.772 0.778 1.889 0.778ZM7.333 18.667q-0.825 0 -1.412 -0.587Q5.333 17.492 5.333 16.667v-13.333q0 -0.825 0.587 -1.412Q6.508 1.333 7.333 1.333h13.333q0.825 0 1.412 0.587Q22.667 2.508 22.667 3.333v13.333q0 0.825 -0.587 1.412Q21.492 18.667 20.667 18.667H7.333ZM3.333 22.667q-0.825 0 -1.412 -0.587Q1.333 21.492 1.333 20.667v-15.333h2v15.333h15.333v2H3.333Z"/></svg>`;
+  const LIKED_ICON = `<svg class="x-icon" viewBox="0 0 24 24" role="img" aria-label="Liked Songs"><title>Open Liked Songs</title><path d="M12.66 15.333Q13.778 15.333 14.556 14.56q0.778 -0.773 0.778 -1.893v-5.333h3.333v-2.667H14v5.694q-0.306 -0.167 -0.625 -0.264T12.667 10q-1.12 0 -1.893 0.771 -0.773 0.772 -0.773 1.889Q10 13.778 10.771 14.556q0.772 0.778 1.889 0.778ZM7.333 18.667q-0.825 0 -1.412 -0.587Q5.333 17.492 5.333 16.667v-13.333q0 -0.825 0.587 -1.412Q6.508 1.333 7.333 1.333h13.333q0.825 0 1.412 0.587Q22.667 2.508 22.667 3.333v13.333q0 0.825 -0.587 1.412Q21.492 18.667 20.667 18.667H7.333ZM3.333 22.667q-0.825 0 -1.412 -0.587Q1.333 21.492 1.333 20.667v-15.333h2v15.333h15.333v2H3.333Z"/></svg>`;
   const LIKED_PATH = 'M12.66 15.333Q13.778 15.333 14.556 14.56q0.778 -0.773 0.778 -1.893v-5.333h3.333v-2.667H14v5.694q-0.306 -0.167 -0.625 -0.264T12.667 10q-1.12 0 -1.893 0.771 -0.773 0.772 -0.773 1.889Q10 13.778 10.771 14.556q0.772 0.778 1.889 0.778ZM7.333 18.667q-0.825 0 -1.412 -0.587Q5.333 17.492 5.333 16.667v-13.333q0 -0.825 0.587 -1.412Q6.508 1.333 7.333 1.333h13.333q0.825 0 1.412 0.587Q22.667 2.508 22.667 3.333v13.333q0 0.825 -0.587 1.412Q21.492 18.667 20.667 18.667H7.333ZM3.333 22.667q-0.825 0 -1.412 -0.587Q1.333 21.492 1.333 20.667v-15.333h2v15.333h15.333v2H3.333Z';
   const EMPTY_LIKED = `<li class="dr-empty"><svg class="dr-empty-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${LIKED_PATH}"/></svg><strong>No liked songs yet</strong><span>Click the ${svg(P.addCircle, '', '', 'Add to Liked Songs')} on an album or in the player to save songs here.</span></li>`;
   const isImageUrl = (u) => typeof u === 'string' && /^(https:|data:image)/.test(u);
@@ -37,7 +37,7 @@
   const rowText = (title, sub, url) => {
     const lines = `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
     const link = typeof url === 'string' && url.startsWith('https://')
-      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="dr-row-link" data-open title="Album on Bandcamp">${lines}</a>` : `<span class="dr-row-link">${lines}</span>`;
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener" class="dr-row-link" data-open title="Open album on Bandcamp">${lines}</a>` : `<span class="dr-row-link">${lines}</span>`;
     return `<span class="dr-row-text">${link}</span>`;
   };
   const pct = (x) => `${Math.max(0, Math.min(1, x || 0)) * 100}%`;
@@ -63,14 +63,14 @@
           <div class="progress-bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="progress"></div><div class="buffer"></div><div class="progress-bg"></div>
             <div class="seek-control-outer"><div class="seek-control"></div></div></div>
         </div>
-        <div class="transport"><div class="prev"><div class="icon prev-icon" role="button" tabindex="0" aria-label="Previous track" title="Previous track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M4 2h4v20H4zM8 12 24 2v20zM22 12 38 2v20z"/></svg></div></div><div class="next"><div class="icon next-icon" role="button" tabindex="0" aria-label="Next track" title="Next track"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M34 2h4v20h-4zM4 2l16 10L4 22zM18 2l16 10L18 22z"/></svg></div></div></div>
+        <div class="transport"><div class="prev"><div class="icon prev-icon" role="button" tabindex="0" aria-label="Previous song" title="Previous song"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M4 2h4v20H4zM8 12 24 2v20zM22 12 38 2v20z"/></svg></div></div><div class="next"><div class="icon next-icon" role="button" tabindex="0" aria-label="Next song" title="Next song"><svg viewBox="0 0 40 24" aria-hidden="true" focusable="false"><path d="M34 2h4v20h-4zM4 2l16 10L4 22zM18 2l16 10L18 22z"/></svg></div></div></div>
       </div>
       <div class="col col-4-15 controls-extra">
-        <a href="#" class="x-btn x-queue" role="button" aria-haspopup="dialog" aria-expanded="false" title="Queue" aria-label="Queue">${svg(P.queue, 'x-icon', '', 'Queue')}</a>
-        <a href="#" class="x-btn x-saved" role="button" aria-haspopup="dialog" aria-expanded="false" title="Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
+        <a href="#" class="x-btn x-queue" role="button" aria-haspopup="dialog" aria-expanded="false" title="Open queue" aria-label="Queue">${svg(P.queue, 'x-icon', '', 'Open queue')}</a>
+        <a href="#" class="x-btn x-saved" role="button" aria-haspopup="dialog" aria-expanded="false" title="Open Liked Songs" aria-label="Liked Songs">${LIKED_ICON}</a>
         <span class="dr-sep" aria-hidden="true"></span>
         <div class="vol">
-          <div class="vol-icon-wrapper" role="button" tabindex="0" aria-label="Mute or unmute" title="Mute or unmute">${svg(P.vol, 'vol-icon', '', 'Volume')}</div>
+          <div class="vol-icon-wrapper" role="button" tabindex="0" aria-label="Mute" title="Mute">${svg(P.vol, 'vol-icon', '', 'Mute')}</div>
           <div class="vol-slider" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><div class="vol-amt"></div><div class="vol-bg"></div>
             <div class="vol-control-outer"><div class="vol-control"></div></div></div>
         </div>
@@ -86,6 +86,8 @@
         <div class="queue-foot"><span>Saved in this browser · not synced</span><button type="button" class="l-backup" aria-haspopup="dialog">Backup &amp; export</button></div>
       </div>`;
     const q = (s) => el.querySelector(s);
+    /** The tooltip of a button with an icon (the <title> of the icon would show in place of the one of the button). */
+    const setTip = (button, text) => { if (button.title === text) return; button.title = text; button.querySelector('title').textContent = text; };
     /** The cover of a song just added: it shows above the icon and shrinks into it (see .liked-fly). It lives in the bar, not in the button, so it does not get the button's fade. */
     const flyCover = (icon, art) => {
       const cover = document.createElement('span');
@@ -161,6 +163,7 @@
     // (a panel open: the notices of the page move to its left, see profile-tab.css)
     const markPanelOpen = () => {
       const queueOpen = q('.queue').classList.contains('show'); const savedOpen = q('.saved').classList.contains('show');
+      setTip(q('.x-queue'), queueOpen ? 'Close queue' : 'Open queue'); setTip(q('.x-saved'), savedOpen ? 'Close Liked Songs' : 'Open Liked Songs');
       q('.x-queue').setAttribute('aria-expanded', String(queueOpen)); q('.x-saved').setAttribute('aria-expanded', String(savedOpen));
       document.body.classList.toggle('dr-panel-open', queueOpen || savedOpen);
     };
@@ -222,7 +225,7 @@
       q('.collect').style.visibility = s.artist && !s.plain ? '' : 'hidden'; // a song played while waiting is not on any list: nothing to wish, like or skip
       // queue: only redraw when the rows or the song that plays change (`queue` omitted = unchanged)
       if (s.queue != null) { queue = s.queue; queueKey = queueVersion(queue); }
-      const sig = `${s.curId}|${queueKey}|${s.context}|${s.queueMore ? 1 : 0}|${s.queuePlayed || 0}|${s.queueAlbums || 0}`;
+      const sig = `${s.curId}|${queueKey}|${s.context}|${s.queueMore ? 1 : 0}|${s.queuePlayed || 0}|${s.queueAlbums || 0}|${s.queueFrom || ''}`;
       if (sig !== queueSig) {
         queueSig = sig;
         const NAMES = { played: 'Played', now: 'Playing now', next: 'Up next' };
@@ -237,11 +240,11 @@
           const current = it.sec === 'now';
           const song = it.track === true;
           return heading(it, i)
-            + `<li data-id="${esc(it.id)}" data-sec="${esc(it.sec || '')}"${it.liked ? ' data-liked="1"' : ''}${song ? ` data-i="${esc(it.i)}" data-title="${esc(it.title)}"` : ''} class="dr-row${current ? ' is-now' : ''}" title="${current ? (s.playing ? 'Pause' : 'Play') : 'Play song'}">${rowCover(it.art)}${rowText(it.title, sub(it), it.url)}<span class="dr-row-actions">`
+            + `<li data-id="${esc(it.id)}" data-sec="${esc(it.sec || '')}"${it.liked ? ' data-liked="1"' : ''}${song ? ` data-i="${esc(it.i)}" data-title="${esc(it.title)}"` : ''} class="dr-row${current ? ' is-now' : ''}" title="${current ? (s.playing ? 'Pause' : 'Play') : 'Play'}">${rowCover(it.art)}${rowText(it.title, sub(it), it.url)}<span class="dr-row-actions">`
             + action('wish', it.wished, 'Add to wishlist', 'Remove from wishlist', P.heart, P.heartOn)
             + (song
               ? action('save', it.saved, 'Add to Liked Songs', 'Remove from Liked Songs', P.addCircle, P.checkCircle)
-              : action('saveAlbum', it.saved, 'Add song to Liked Songs', 'Remove song from Liked Songs', P.addCircle, P.checkCircle))
+              : action('saveAlbum', it.saved, 'Add to Liked Songs', 'Remove from Liked Songs', P.addCircle, P.checkCircle))
             + action('dislike', false, 'Don\'t show music like this', 'Show this album again', P.block, P.block)
             + '</span></li>';
         }).join('') + (s.queueMore ? '<li class="dr-row-more">More songs load as you listen</li>' : '');
@@ -256,7 +259,7 @@
       }
       // the count at the top is of the songs of the queue (each card is one song); the foot says how far it has gone
       const songs = s.queueAlbums != null ? s.queueAlbums : queue.length;
-      setText(q('.q-count'), songs ? `${songs} song${songs === 1 ? '' : 's'}` : '');
+      setText(q('.q-count'), songs ? `${s.queueFrom ? `From ${s.queueFrom} · ` : ''}${songs} song${songs === 1 ? '' : 's'}` : '');
       setText(q('.q-foot'), songs ? `${s.queuePlayed || 0} of ${songs} songs played` : '');
       if (s.savedList !== undefined) {
         // a song was added: its cover appears above the Liked Songs icon and shrinks into it, and the icon jumps and wobbles as if it kept it
@@ -275,7 +278,7 @@
         }
         savedCount = s.savedList.length;
         q('.saved ol').innerHTML = s.savedList.length
-          ? s.savedList.map((it) => `<li class="dr-row" data-id="${esc(it.id)}" data-i="${esc(it.i)}" data-title="${esc(it.title || '')}" title="Play song">${rowCover(it.art)}${rowText(it.title, `${it.artist} · ${it.album}`, it.url)}<span class="dr-row-actions">`
+          ? s.savedList.map((it) => `<li class="dr-row" data-id="${esc(it.id)}" data-i="${esc(it.i)}" data-title="${esc(it.title || '')}" title="Play">${rowCover(it.art)}${rowText(it.title, `${it.artist} · ${it.album}`, it.url)}<span class="dr-row-actions">`
             + action('wish', it.wished, 'Add to wishlist', 'Remove from wishlist', P.heart, P.heartOn)
             + action('save', true, '', 'Remove from Liked Songs', P.addCircle, P.checkCircle)
             + '</span></li>').join('')
@@ -325,6 +328,8 @@
       q('.vol-amt').style.width = pct(s.vol); q('.vol-control').style.left = pct(s.vol);
       const icon = q('.vol-icon path'); const want = s.vol > 0 ? P.vol : P.mute;
       if (icon.getAttribute('d') !== want) icon.setAttribute('d', want);
+      const mute = s.vol > 0 ? 'Mute' : 'Unmute';
+      setTip(q('.vol-icon-wrapper'), mute); q('.vol-icon-wrapper').setAttribute('aria-label', mute);
       tellScrobblers(playing, Math.floor(s.cur || 0));
     }
 

@@ -169,7 +169,9 @@
   --dr-panel-fade: .12s;                   /* queue and Liked Songs rise from the bar */
   --dr-panel-rise: .22s;
   --dr-panel-shift: 14px;
-  --dr-loop-eq: 1s;                        /* loops of the loading */
+  --dr-loop-spin: .8s;                     /* loops: the spinner, the blink of its button... */
+  --dr-loop-blink: 1.4s;
+  --dr-loop-wave: .5s;                     /* ...the bars of the list that plays, and the rest of the loading */
   --dr-loop-shimmer: 1.3s;
   --dr-loop-bar: 1.4s;
   --dr-loop-spinner: .63s;                 /* the player's spinner: nine steps of 70 ms */

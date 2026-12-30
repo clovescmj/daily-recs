@@ -9,6 +9,10 @@ export function isAbout(status, { view, keys = [] }) {
   return view !== 'tags' || !status.tags || tagListKey(status.tags) === tagListKey(keys);
 }
 
+/** Whether the list { view, keys } is being made now: it is one of those `asked` for with no answer yet, on the page or not, or the run that goes on is about it. */
+export const isMaking = (status, list, asked = []) => asked.some(({ view, keys = [] }) => isAbout({ mode: view, tags: keys, artist: { id: keys[0] } }, list))
+  || Boolean(status && status.running && status.mode && isAbout(status, list));
+
 /**
  * What to do with a pending list after the state or the run status changed:
  *  - 'ready':   the list exists (show it);
