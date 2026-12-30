@@ -46,6 +46,8 @@
 #dr-player .progress-transport .transport { width: 80px; display: flex; align-items: center; align-self: flex-end; margin-bottom: 11px; height: 15px; flex-shrink: 0; } /* bottom-aligned with the progress bar (its last child) and the same height, so the icons share its vertical centre whatever the fonts */
 #dr-player .transport > * { display: block; margin: 0 3px; }
 #dr-player .playpause { cursor: pointer; border: 1px solid var(--dr-border-soft); padding: 11px; margin-right: 14px; height: 18px; width: 17px; position: relative; }
+#dr-player .playpause:hover { background: var(--dr-button-plain-hover); border-color: var(--dr-border); }   /* the same as .dr-play */
+#dr-player .playpause:active { background: var(--dr-button-plain-active); }
 #dr-player .playpause .play, #dr-player .playpause .pause { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; fill: var(--dr-glyph); cursor: pointer; } /* Material's play and pause: the glyph takes about half of the box */
 #dr-player .playpause .busy { border: none; height: 33px; margin: var(--dr-space-xs) auto; width: 37px; overflow: visible; position: absolute; top: 0; left: 1px; }
 #dr-player .busy svg { display: block; width: 100%; height: 100%; fill: var(--dr-black); }

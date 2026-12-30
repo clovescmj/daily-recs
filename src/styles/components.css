@@ -84,7 +84,8 @@
 
 /* ── Play button: play and pause of a whole list, the square of Bandcamp's player. `is-playing` shows the pause ── */
 .dr-play { box-sizing: border-box; flex: none; width: 41px; height: 41px; padding: 0; border: 1px solid var(--dr-border-soft); background: var(--dr-white); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.dr-play:hover { border-color: var(--dr-border); }
+.dr-play:hover { background: var(--dr-button-plain-hover); border-color: var(--dr-border); }
+.dr-play:active { background: var(--dr-button-plain-active); }
 .dr-play:focus-visible { outline: var(--dr-focus-outline); outline-offset: var(--dr-focus-offset); }
 .dr-play svg { width: 28px; height: 28px; fill: var(--dr-gray-700); display: block; } /* Material's play and pause: the glyph takes about half of the box */
 .dr-play .dr-play-pause, .dr-play.is-playing .dr-play-start { display: none; }
@@ -164,8 +165,9 @@
 /* Play overlay: Bandcamp's 74×54 black box on a 210px cover (kept proportional), 50% opacity, white 17×20 triangle. */
 .dr-card-play {
   position: absolute; left: 32.86%; top: 34.76%; width: 35.24%; height: 25.71%; padding: 0; border: 0; border-radius: var(--dr-radius);
-  background: var(--dr-scrim); font-size: 0; line-height: 0; opacity: 0; transition: opacity var(--dr-dur-fast) var(--dr-ease-out); cursor: pointer;
+  background: var(--dr-scrim); font-size: 0; line-height: 0; opacity: 0; transition: opacity var(--dr-dur-fast) var(--dr-ease-out), background-color var(--dr-dur-fast) var(--dr-ease-out); cursor: pointer;
 }
+.dr-card-play:hover { background: var(--dr-scrim-hover); }   /* (over the cover the button only shows; under the pointer it gets darker) */
 .dr-card-play::before {
   content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: 0; height: 0; border-left: 17px solid var(--dr-white); border-top: 10px solid transparent; border-bottom: 10px solid transparent;

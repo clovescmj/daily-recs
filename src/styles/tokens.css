@@ -34,6 +34,7 @@
   --dr-glyph: var(--dr-gray-600);          /* icons and marks of the player bar */
   --dr-icon: var(--dr-graphical);          /* resting colour of the action icons */
   --dr-scrim: var(--dr-ink-50);            /* dark veil over a cover */
+  --dr-scrim-hover: var(--dr-ink-72);      /* ...and the play button on it under the pointer */
 
   /* inverse (on a dark surface: the notices) */
   --dr-surface-inverse: var(--dr-gray-600);
