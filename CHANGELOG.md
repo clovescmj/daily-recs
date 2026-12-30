@@ -7,6 +7,7 @@ a small adjustment raises the patch number.
 - The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.
 - Lists of artists and labels have one title, "Music related to…", and the texts for loading, the end and nothing found say the same.
 - Artist lists: an album that shares a single style with the artist, and is mostly of others, no longer gets in through links alone. Very popular albums used to show up in lists they had little to do with.
+- The button "Play a song while waiting" of the first load is gone.
 
 ## 1.8.1
 - The Artist and Tags buttons keep what you chose during the day. From another list, a click goes back to that artist or those tags, ready or still being made; on the list itself, the click opens the menu to choose others.

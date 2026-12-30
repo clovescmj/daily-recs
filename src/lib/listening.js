@@ -11,7 +11,7 @@ export const PLAYED_AFTER_S = 2;    // a song that went on this long keeps its a
  * True when the user leaves a song of the lists before PLAYED_AFTER_S: a quick "no", so its album and artist are not shown again. `nextId` is the album
  * chosen instead (null: the next button). A song that never started or could not be played says nothing.
  */
-export const isQuickSkip = ({ id, nextId = null, context, waiting, seconds, failed }) => !waiting && !failed && context === 'list'
+export const isQuickSkip = ({ id, nextId = null, context, seconds, failed }) => !failed && context === 'list'
   && /^\d+$/.test(String(id)) && String(nextId) !== String(id) && seconds > 0 && seconds < PLAYED_AFTER_S;
 
 /** True when the song went on long enough for its card to say "Played" (a shorter song: when it ends). Only the mark: what stays out of the next days' lists goes by PLAYED_AFTER_S. */

@@ -222,7 +222,7 @@
       setText(q('.now-playing .title.song'), s.songTitle || s.albumTitle || ''); // the song, with the artist under it
       setText(q('.now-playing .artist span'), s.artist || '');
       q('.now-playing .artist').style.display = s.artist ? '' : 'none';
-      q('.collect').style.visibility = s.artist && !s.plain ? '' : 'hidden'; // a song played while waiting is not on any list: nothing to wish, like or skip
+      q('.collect').style.visibility = s.artist ? '' : 'hidden';
       // queue: only redraw when the rows or the song that plays change (`queue` omitted = unchanged)
       if (s.queue != null) { queue = s.queue; queueKey = queueVersion(queue); }
       const sig = `${s.curId}|${queueKey}|${s.context}|${s.queueMore ? 1 : 0}|${s.queuePlayed || 0}|${s.queueAlbums || 0}|${s.queueFrom || ''}`;

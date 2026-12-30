@@ -154,12 +154,11 @@ test('a list whose card was hidden goes on from where that card was', () => {
 
 test('the play button of the header is about the song in the bar only when that song is of the list on the page', () => {
   const best = 'best||2026-01-02';
-  const song = { id: '1', list: best, context: 'list', waiting: false };
+  const song = { id: '1', list: best, context: 'list' };
   assert.equal(isSongOf(song, best), true);
   assert.equal(isSongOf({ ...song, list: 'artist|7|2026-01-02' }, best), false);
   assert.equal(isSongOf({ ...song, context: 'liked' }, best), false, 'Liked Songs');
   assert.equal(isSongOf({ ...song, id: null }, best), true, 'nothing played yet');
-  assert.equal(isSongOf({ ...song, list: '', waiting: true }, best), true, 'the song played while a list is made');
 });
 
 test('a list is found again by its name, with what it was asked for', () => {

@@ -89,19 +89,8 @@
 .loading-text strong.is-new { animation: loading-in var(--dr-dur-base) var(--dr-ease); }
 .loading-text span { flex: none; color: var(--dr-text-muted); }
 @media (max-width: 520px) { .loading-text span { display: none; } }
-.loading-wait { flex: 0 1 auto; min-width: 0; max-width: 260px; } /* as wide as its text, up to this; in a narrow window it shrinks with the line */
-.wait-btn { max-width: 100%; padding-left: var(--dr-space-s); }
-.wait-btn .wait-pause, .wait-btn.is-playing .wait-play { display: none; }
-.wait-btn.is-playing .wait-pause { display: block; }
-.wait-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-align: left; }
-.wait-label.is-new { animation: loading-in var(--dr-dur-base) var(--dr-ease); } /* the same fade as the title of the steps */
-.wait-text { display: inline-block; white-space: nowrap; }
-.wait-label.is-run { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
-.wait-label.is-run .wait-text { animation: wait-scroll var(--dr-wait-dur, 8s) linear infinite; } /* a long name runs to its end and back */
-@keyframes wait-scroll { 0%, 12% { transform: none; } 88%, 100% { transform: translateX(var(--dr-wait-x)); } }
-@media (prefers-reduced-motion: reduce) { .wait-label.is-run .wait-text { animation: none; } .wait-label.is-run { -webkit-mask-image: none; mask-image: none; } .wait-label.is-run .wait-text { display: block; overflow: hidden; text-overflow: ellipsis; } }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing, .loading { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new, .wait-label.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .landing, .loading { transition: none; } .is-revealing .page-header, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .dr-section-title .dr-icon, .status-box--icon .dr-icon { color: var(--dr-text-muted); }

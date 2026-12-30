@@ -1,6 +1,6 @@
 // Audio playback. This page (an iframe inside the Bandcamp profile) owns the <audio> element; the Bandcamp-style bar
 // (src/player, drawn by the content script in the Bandcamp page) only shows state and sends commands back.
-import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks, toMediaUrl } from '../../lib/bandcamp.js';
+import { embeddedPlayerUrl, isBandcampUrl, parseEmbeddedTracks, parseTracks } from '../../lib/bandcamp.js';
 import { CARD_COVER, SMALL_COVER, coverUrl } from '../../lib/covers.js';
 import { findCard, paintPlay, visibleCardIds } from './cards.js';
 import { askedFor, loadState, markPickedPlayed, send, tell } from './data.js';
@@ -17,7 +17,6 @@ import { CHECK_CIRCLE, LIST_ICON_PATHS, SPINNER, textIcon } from './icons.js';
 import { createPlaces, cursorIn, isListOf, isSongOf, listAlbums, listLabel, listName, listOrder, listRef, listTitle, startingCard } from '../../lib/list-places.js';
 import { PLACES_KEY } from '../../lib/storage-keys.js';
 import { playbackQueue, startingTrack } from '../../lib/queue-rows.js';
-import { waiting } from './waiting.js';
 
 const TRACKS_TTL_MS = 20 * 60 * 1000;      // stream URLs expire, so cached track lists only live a few minutes
 const EMIT_MIN_INTERVAL_MS = 200;
@@ -32,7 +31,6 @@ const player = {
   context: 'list',      // where playback goes on from: 'list' (the cards, in the order of the page) or 'liked' (a song was played from Liked Songs)
   list: '',             // the list the last card played from (see listOnScreen)
   busy: false,          // loading tracks
-  waiting: false,       // a random song of the collection, played while a list is being built (it is not part of any list)
 };
 const places = createPlaces();   // the card each list goes on from (the last one that played from it)
 const listOnScreen = () => listName({ view: session.view, tagKeys: session.tagKeys, day: session.loadedDay });
@@ -91,13 +89,13 @@ let songCounted = false;             // the song that plays now was counted as p
 /** The mark "Played" of the card of the song that plays (it shows once another one plays). */
 function markCardPlayed() {
   const { current } = player;
-  if (player.waiting || player.context !== 'list' || !earnsPlayedMark({ seconds: audio.currentTime, ended: audio.ended })) return;
+  if (player.context !== 'list' || !earnsPlayedMark({ seconds: audio.currentTime, ended: audio.ended })) return;
   if (places.markPlayed(player.list, { id: current.id, index: current.index, title: (current.tracks[current.index] || {}).title || '' })) savePlaces();
 }
 /** Tells the service worker, once per album, that one of its songs really played (not just a skip). */
 function countAsPlayed() {
   const { current } = player;
-  if (player.waiting || !/^\d+$/.test(String(current.id)) || audio.paused) return;
+  if (!/^\d+$/.test(String(current.id)) || audio.paused) return;
   // For About, a song of the lists counts as played after PLAYED_SECONDS, once (a song played again from Liked Songs is not a new recommendation)
   if (!songCounted && player.context === 'list' && audio.currentTime >= PLAYED_SECONDS) { songCounted = true; send({ type: MSG.LISTEN, kind: 'played', ...listenSource(player.list ? player.list.split('|')[0] : session.view, player.album) }).catch(() => {}); }
   if (audio.currentTime < PLAYED_AFTER_S) return;
@@ -110,16 +108,16 @@ function countAsPlayed() {
 function noteSkip(nextId = null) {
   const { id } = player.current;
   if (playedSent.has(id) || skippedSent.has(id)) return;
-  if (!isQuickSkip({ id, nextId, context: player.context, waiting: player.waiting, seconds: audio.currentTime, failed: Boolean(audio.error) })) return;
+  if (!isQuickSkip({ id, nextId, context: player.context, seconds: audio.currentTime, failed: Boolean(audio.error) })) return;
   skippedSent.add(id);
   tell({ type: MSG.MARK_PLAYED, id });   // (a quick "no" keeps out the album and its artist, like a song that played)
 }
 const NOW_KEY = 'nowPlaying';       // the song that plays and where it is, in chrome.storage.local too
 let lastNowSave = 0;
-/** Keeps the song and the position (every few seconds while it plays, at once on a pause or a new song). A song of the loading box is not kept. */
+/** Keeps the song and the position (every few seconds while it plays, at once on a pause or a new song). */
 function saveNowPlaying(force = false) {
   const { current } = player;
-  if (player.waiting || !current.id || String(current.id).startsWith('w:') || !current.tracks[current.index]) return;
+  if (!current.id || !current.tracks[current.index]) return;
   const now = Date.now();
   if (!force && now - lastNowSave < 3000) return;
   lastNowSave = now;
@@ -169,7 +167,7 @@ let restored = Promise.resolve();   // what was playing before the page loaded i
  */
 export async function resumeAfterReload({ id, i, time, playing, liked }) {
   await restored;
-  if (player.busy || player.waiting || !audio.paused) return;   // (the user started something meanwhile)
+  if (player.busy || !audio.paused) return;   // (the user started something meanwhile)
   try {
     if (!player.current.id) { if (!await putBack({ id, index: i, time })) return; }
     else if (player.current.id === id && player.current.index === i) goTo(time);
@@ -221,8 +219,7 @@ async function fetchTracks(album, { fresh = false } = {}) {
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
   const html = await response.text();
   const tracks = (onBandcamp ? parseTracks : parseEmbeddedTracks)(html);
-  const cover = html.match(/<meta property="og:image" content="([^"]+)"/);
-  trackCache.set(album.id, { tracks, at: Date.now(), art: cover ? toMediaUrl(cover[1]) : '' });
+  trackCache.set(album.id, { tracks, at: Date.now() });
   return tracks;
 }
 
@@ -242,11 +239,9 @@ function playTrack(index) {
   player.busy = false;
   forgetFailure();
   recoveredAt = null;
-  if (!player.waiting && !String(player.current.id).startsWith('w:')) {
-    history.push({ id: player.current.id, index, title: tracks[index].title });
-    if (history.length > 500) history.shift();
-    savePlayed();
-  }
+  history.push({ id: player.current.id, index, title: tracks[index].title });
+  if (history.length > 500) history.shift();
+  savePlayed();
   audio.src = tracks[index].src;
   audio.play().catch(() => {});
   saveNowPlaying(true);
@@ -298,7 +293,6 @@ export async function playAlbum(id, startIndex = null, context = 'list', list = 
   const request = ++playRequest;
   const album = await poolAlbum(id);
   if (!album || request !== playRequest) return;
-  player.waiting = false;
   forgetFailure();
   setAlbum(album);
   player.busy = true;
@@ -359,60 +353,6 @@ export function currentTrack() {
   return album && track ? { id: album.id, i: current.index, title: track.title } : null;
 }
 
-// ── A song while waiting ────────────────────────────────────────────────
-
-let lastWaitingUrl = '';
-const collectionSources = () => ((session.state && session.state.owned && session.state.owned.sources) || [])
-  .filter((source) => source.kind === 'collection' && isBandcampUrl(source.url));
-
-/** True when there is a collection to pick a song from (the loading box shows the button only then). */
-const canPlayWhileWaiting = () => collectionSources().length > 0;
-
-/** A random song from an album of the user's own collection (not the wishlist, not the recommendations). */
-async function playWaitingSong() {
-  const sources = collectionSources();
-  if (!sources.length) return;
-  player.waiting = true;
-  player.busy = true;
-  forgetFailure();
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const pick = sources[Math.floor(Math.random() * sources.length)];
-    if (sources.length > 1 && pick.url === lastWaitingUrl) continue;
-    lastWaitingUrl = pick.url;
-    const album = { id: `w:${pick.url}`, url: pick.url, title: pick.title, artist: pick.artist, art: '' };
-    try {
-      const tracks = await fetchTracks(album);
-      if (!tracks.length) continue;
-      if (!player.waiting) return; // something else started in the meantime
-      album.art = (trackCache.get(album.id) || {}).art || '';
-      player.album = album;
-      player.current = { id: album.id, tracks, index: startingTrack(tracks) };
-      playTrack(player.current.index);
-      return;
-    } catch { /* try another album */ }
-  }
-  player.busy = false;
-  player.waiting = false;
-  toast("Couldn't play a song. Try again.");
-  emit(true);
-}
-
-/** The button of the loading box: pauses and resumes the song, or starts one. */
-function toggleWaiting() {
-  if (player.waiting && audio.src) return togglePlay();
-  return playWaitingSong();
-}
-
-/** What the loading box says about the song: playing (with its names) or not. */
-const waitingInfo = () => {
-  const track = player.current.tracks[player.current.index];
-  return { playing: player.waiting && !audio.paused && Boolean(track), busy: player.waiting && player.busy, artist: player.album ? player.album.artist : '', song: track ? track.title : '' };
-};
-waiting.can = canPlayWhileWaiting;
-waiting.toggle = toggleWaiting;
-waiting.info = waitingInfo;
-let waitingKey = '';
-
 // ── Transport ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The albums of the list playback goes on with, in the order of the page. */
@@ -459,13 +399,13 @@ function goOnIn(name) {
 export const togglePlay = () => {
   if (failed) return failed.again();
   if (!player.current.id) return startFirst();
-  if (audio.paused && !player.waiting && player.context === 'list' && !player.list) goOnIn(listOnScreen());   // (a song of before, with no list: it is of the one where play was pressed)
-  if (!player.waiting && audio.ended && !whatIsNext()) { history.length = 0; savePlayed(); return playFrom((name, ids) => ids[0]); } // the end: play starts the list again
+  if (audio.paused && player.context === 'list' && !player.list) goOnIn(listOnScreen());   // (a song of before, with no list: it is of the one where play was pressed)
+  if (audio.ended && !whatIsNext()) { history.length = 0; savePlayed(); return playFrom((name, ids) => ids[0]); } // the end: play starts the list again
   return audio.paused ? audio.play().catch(() => {}) : audio.pause();
 };
 
 /** Whether the play button of the header is about the song in the bar (see isSongOf). */
-const isHeaderOfSong = () => isSongOf({ id: player.current.id, list: player.list, context: player.context, waiting: player.waiting }, listOnScreen());
+const isHeaderOfSong = () => isSongOf({ id: player.current.id, list: player.list, context: player.context }, listOnScreen());
 
 /** The play button of the header, pressed: it plays the list on the page. When the song is of another list this one starts, from where it stopped. */
 export function toggleList() {
@@ -481,7 +421,6 @@ export function toggleList() {
 export const pause = () => audio.pause();
 
 async function nextTrack() {
-  if (player.waiting) return session.running ? playWaitingSong() : skipToList();
   if (!player.current.id) return startFirst();
   let next = whatIsNext();
   if (!next) { // the end of what is loaded: the radio asks for the next batch (or it is already on its way)
@@ -498,13 +437,7 @@ async function nextTrack() {
 /** The next button (or media key), pressed by the user: the player itself uses nextTrack when a song ends. */
 export const skipTrack = () => { noteSkip(); return nextTrack(); };
 
-/** The song of the loading box is not part of any list: the next button then goes to the first card. */
-function skipToList() {
-  return startFirst();
-}
-
 export async function previousTrack() {
-  if (player.waiting) { audio.currentTime = 0; return; }
   if (failed && failed.id !== player.current.id) { // the one before is the last that did play
     const last = history.pop();
     if (last) playAlbum(last.id, last.index, player.context, sourceList().name);
@@ -630,7 +563,7 @@ async function moreForRadio() {
 /** Called when a list is drawn and when a song starts: keeps albums ahead, so neither the list that plays nor the one on the page ends. */
 export function maintainRadio() {
   syncMoreStatus();
-  if (player.waiting || session.landing || session.newDay) return;
+  if (session.landing || session.newDay) return;
   const source = sourceList();
   if (!source.onScreen) keepAhead(source);
   if (session.hasList && !session.pending) keepAhead({ name: listOnScreen(), ids: visibleCardIds(), onScreen: true });
@@ -696,7 +629,7 @@ export function paintPlayAll() {
 
 /** Tells the buttons of the lists which one plays (its icon is then a wave, still while the song is paused). */
 function paintPlayingList() {
-  const name = player.current.id && !player.waiting && player.context === 'list' ? player.list : '';
+  const name = player.current.id && player.context === 'list' ? player.list : '';
   session.sounding = { name, on: !audio.paused };
   renderViewSwitch(session.state);
 }
@@ -769,7 +702,7 @@ function queueItems() {
     context,
     order: source.ids,
     cursorId: places.at(source.name),
-    current: { id: player.waiting ? null : current.id, index: current.index, title: track ? track.title : '' },
+    current: { id: current.id, index: current.index, title: track ? track.title : '' },
     history,
     songOf: songOfCard,
     liked: context === 'liked' ? savedItems().items.map(({ id, i, title }) => ({ id, i, title })) : [],
@@ -813,14 +746,11 @@ function trackUrl(album, track) {
   } catch { return album.url; }
 }
 
-/** The previous button: the song that played before. Nothing to go back to for the song of the loading box. */
-const canGoBack = () => !player.waiting && history.length > 1;
+/** The previous button: the song that played before. */
+const canGoBack = () => history.length > 1;
 
-/**
- * The next button: always on while the radio can still bring albums (at the end of what is loaded it asks for more, or says there are none).
- * The loading box's song always has a next.
- */
-const canGoForward = () => player.waiting || Boolean(whatIsNext()) || (!radioOff() && listIds().length < RADIO_MAX);
+/** The next button: always on while the radio can still bring albums (at the end of what is loaded it asks for more, or says there are none). */
+const canGoForward = () => Boolean(whatIsNext()) || (!radioOff() && listIds().length < RADIO_MAX);
 
 function snapshot() {
   const { current, album } = player;
@@ -828,7 +758,7 @@ function snapshot() {
   const track = missing ? null : current.tracks[current.index];
   const queue = queueItems();
   const snap = {
-    has: session.hasList || isSwitching() || Boolean(player.current.id && !player.waiting), plain: player.waiting, // (the bar stays hidden while the first list is built: the loading box has the button)
+    has: session.hasList || isSwitching() || Boolean(player.current.id), // (the bar stays hidden while the first list is built)
     art: album ? coverUrl(album.art, SMALL_COVER) : '', url: trackUrl(album, track),
     albumTitle: album ? album.title : '', songTitle: track ? track.title : '', artist: album ? album.artist : '',
     trackNo: track ? current.index + 1 : 0, track: track ? track.title : missing && album ? album.title : '',
@@ -858,9 +788,6 @@ export function emit(force = false) {
   if (!force && now - lastEmit < EMIT_MIN_INTERVAL_MS) return;
   lastEmit = now;
   const snap = snapshot();
-  const info = waitingInfo();
-  const key = `${info.playing}|${info.busy}|${info.artist}|${info.song}`;
-  if (key !== waitingKey) { waitingKey = key; waiting.listeners.forEach((listener) => listener(info)); }
   postToHost({ dr: 'now', ...snap });
   if (snap.queue) queueSentKey = queueCache.key;
   if (snap.savedList) savedSentKey = savedCache.key;
@@ -907,7 +834,7 @@ export function initPlayer() {
     if (songCounted) send({ type: MSG.LISTEN, kind: 'heard' }).catch(() => {});   // (played for a while and then to the end)
     noteGoodMoment();
     if (!player.busy) nextTrack();   // (the album the user just chose is still loading: it is the next one)
-  }); // (a song while waiting: another one, until the list is ready)
+  });
   audio.addEventListener('error', () => recoverFromAudioError());
   audio.addEventListener('play', markPlaying);
   audio.addEventListener('pause', markPlaying);

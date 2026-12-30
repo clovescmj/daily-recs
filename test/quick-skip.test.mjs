@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isQuickSkip } from '../src/lib/listening.js';
 
-const song = { id: '10', nextId: '11', context: 'list', waiting: false, seconds: 1.2, failed: false };
+const song = { id: '10', nextId: '11', context: 'list', seconds: 1.2, failed: false };
 
 test('leaving a song of the list before two seconds is a quick skip', () => {
   assert.equal(isQuickSkip(song), true);
@@ -16,8 +16,7 @@ test('what is not a quick skip', () => {
     'it could not be played': { failed: true },
     'the same album was chosen (a pause)': { nextId: '10' },
     'a song of Liked Songs': { context: 'liked' },
-    'the song of the loading box': { waiting: true },
-    'an id that is not an album': { id: 'w:https://a.bandcamp.com/album/b' },
+    'an id that is not an album': { id: 'https://a.bandcamp.com/album/b' },
     'nothing plays': { id: null },
   };
   for (const [why, change] of Object.entries(not)) assert.equal(isQuickSkip({ ...song, ...change }), false, why);

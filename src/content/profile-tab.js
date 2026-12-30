@@ -297,7 +297,7 @@
   /** The song in the bar and the second it is at, kept for the page that comes after the reload (after an update the extension can save nothing itself). */
   function keepPlace() {
     const now = state.lastNow;
-    if (!now || now.plain || !isNumericId(now.curId) || !(now.trackNo > 0)) return;
+    if (!now || !isNumericId(now.curId) || !(now.trackNo > 0)) return;
     sessionStorage.setItem(RESUME_KEY, JSON.stringify({ id: String(now.curId), i: now.trackNo - 1, time: now.cur || 0, playing: Boolean(now.playing), liked: now.context === 'liked', at: Date.now() }));
   }
   /** Hands that song to the player, once, as soon as the player answers. */
