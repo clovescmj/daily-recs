@@ -81,7 +81,7 @@
   position: relative; box-sizing: border-box; display: flex; align-items: center; gap: var(--dr-space-s); height: 0; padding: 0 var(--dr-space-m); background: var(--dr-surface-soft); font-size: var(--dr-font-s); line-height: var(--dr-line-s);
   overflow: hidden; visibility: hidden; opacity: 0; transition: height var(--dr-dur-base) var(--dr-ease), margin-bottom var(--dr-dur-base) var(--dr-ease), opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); /* it opens and closes, so what is under it slides */
 }
-.loading.is-on { height: 40px; margin-bottom: var(--dr-space-l); visibility: visible; opacity: 1; }
+.loading.is-on { height: 40px; margin-bottom: var(--dr-space-xl); visibility: visible; opacity: 1; }
 .loading .dr-progress { position: absolute; left: 0; bottom: 0; }
 .loading-text { flex: 1; min-width: 0; display: flex; gap: var(--dr-space-s); white-space: nowrap; }
 .loading-text strong { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
