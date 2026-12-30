@@ -9,6 +9,7 @@ import { chooseAlbum, initPlayer, orderChanged, toggleList } from './player.js';
 import { replaceBrokenCovers } from './cards.js';
 import { knowsMore, listFor } from '../../lib/state.js';
 import { render } from './render.js';
+import { reorderCards } from './reorder.js';
 import { session } from './session.js';
 import { initLanding, leaveLanding, refreshLanding, setLandingVisible } from './landing.js';
 import { initNewDay, startDay } from './new-day.js';
@@ -128,7 +129,7 @@ async function init() {
   initViewSwitch(chooseView);
   initLanding(startFromLanding);
   initNewDay(chooseView);
-  initListBar(() => { orderChanged(); render(session.state, session.status || {}); });
+  initListBar(() => { orderChanged(); reorderCards(() => render(session.state, session.status || {})); });
   $('play-all').addEventListener('click', () => toggleList());
   $('album-grid').addEventListener('click', onGridClick);
 

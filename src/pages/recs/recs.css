@@ -75,6 +75,9 @@
 .more-status-sub { font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 .more-status .dr-icon { color: var(--dr-success); }
 /* while the radio is finding albums: a placeholder after the last card, where they will come */
+/* Another order (see reorder.js): the cards fade out, change places while they are not seen, and fade in */
+.dr-grid { transition: opacity var(--dr-dur-base) var(--dr-ease); }
+.dr-grid.is-reordering { opacity: 0; transition-duration: var(--dr-dur-fast); }
 .dr-grid.is-growing::after { content: ''; aspect-ratio: 1; margin: var(--dr-space-s); border: 1px dashed var(--dr-border); border-radius: var(--dr-radius); animation: dr-skeleton-in var(--dr-dur-slow) var(--dr-ease) both; }
 .status-box { margin-bottom: var(--dr-space-xl); }
 .status-box p { margin: var(--dr-space-s) 0 0; }
@@ -104,7 +107,7 @@
 .loading-text span { flex: none; color: var(--dr-text-muted); }
 @media (max-width: 520px) { .loading-text span { display: none; } }
 @keyframes loading-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .landing, .list-line, .list-line > *, .list-line > .loading > * { transition: none; } .is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .landing, .dr-grid, .list-line, .list-line > *, .list-line > .loading > * { transition: none; } .is-revealing .page-header, .is-revealing .list-line, .is-revealing .status-box, .is-revealing .dr-grid { animation: none; } .loading-text strong.is-new { animation: none; } .dr-grid.is-growing::after { animation: none; } }
 
 /* ── Album grid and cards (same behaviour as Bandcamp's collection cards) ──────────────────────────────────────── */
 .status-box--icon .dr-icon { color: var(--dr-text-muted); }
