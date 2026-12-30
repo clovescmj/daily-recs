@@ -111,8 +111,9 @@
   --dr-weight-bold: 700;
 
   /* line heights */
-  --dr-line-xs: 16px;                      /* one compact line of 14px (the song title of the player bar) */
+  --dr-line-xs: 16px;                      /* one compact line: the song title of the player bar, the small ones of the panels */
   --dr-line-s: 18px;                       /* with font-s */
+  --dr-line-m: 20px;                       /* the lines of a card: whole pixels, so that the icons under them are sharp */
   --dr-line-m-tight: 1.43em;               /* with font-m, a heading of a menu: 20px */
   --dr-line-xl: 1.5em;                     /* with font-xl */
   --dr-line-display: 1;                    /* with font-display: a figure on one line, centred with what is next to it */

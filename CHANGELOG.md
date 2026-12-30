@@ -8,6 +8,7 @@ a small adjustment raises the patch number.
 - Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.
 - Fixed: in a list of two or more tags, albums you already have or heard took the turns of their tag, so the tag you know less filled the top of the list.
 - When Bandcamp asks to slow down after a part of the albums came, the end of the list says that more are on their way, and the search goes on by itself in a few minutes. Before, it just stopped.
+- The icons of the cards, the list buttons, the player bar and the queue sit on whole pixels, so they are sharper on screens that are not high density.
 
 ## 1.8.2
 - The Artist button finds labels too, marked "Label" in the search. The list has one album of each artist of the label, from its whole catalog, taking turns with related music from outside it. A label with the account of an artist is recognised by its page.

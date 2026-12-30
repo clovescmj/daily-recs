@@ -71,6 +71,13 @@ function helpOf(view, doing) {
 /** True when a click on Artist or Tags goes back to its list, and not to its menu: the page is on another one. */
 const goesBack = (view) => session.view !== view && keysOf(view).length > 0;
 
+/** Makes a label as wide as whole pixels: the buttons end at the right edge, so a text of 73.8px leaves every icon before it between two pixels, and blurred. */
+function wholePixels(label) {
+  if (label.style.width) return;
+  const { width } = label.getBoundingClientRect();
+  if (width) label.style.width = `${Math.ceil(width)}px`;   // (0 while the header is hidden: it is measured the next time)
+}
+
 /** Draws the four buttons, which one is active, and which one plays or is being made. They work while a list is being built too: the user can go back, or to another one. */
 export function renderViewSwitch(state) {
   const button = (view, icon, text, extra = '') => {
@@ -78,6 +85,7 @@ export function renderViewSwitch(state) {
     const doing = stateOf(state, view);
     const html = `${STATE_ICON[doing] || icon}<span>${esc(text)}</span>${extra}`;
     if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+    wholePixels(el.querySelector('span:not(.dr-wave)'));
     el.classList.toggle('is-loading', doing === 'loading');
     el.setAttribute('aria-pressed', String(session.view === view));
     el.title = helpOf(view, doing);

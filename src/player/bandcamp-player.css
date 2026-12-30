@@ -9,6 +9,11 @@
 #dr-player .col-4-15 { width: 25.406871609403%; }
 #dr-player .col-7-15 { width: 45.750452079566%; }
 #dr-player .col + .col { margin-left: 1.7179023508%; }
+@supports (width: round(1%, 1px)) { /* whole pixels: the icons of a column that starts between two are blurred */
+  #dr-player .col-4-15 { width: round(25.406871609403%, 1px); }
+  #dr-player .col-7-15 { width: round(45.750452079566%, 1px); }
+  #dr-player .col + .col { margin-left: round(1.7179023508%, 1px); }
+}
 
 #dr-player .carousel-player-inner { display: flex; flex-wrap: nowrap; align-items: flex-start; height: 80px; width: 100%; background: var(--dr-white); padding: 6px;
   border-top: 1px solid var(--dr-border-bar); z-index: var(--dr-z-bar); position: relative; }
@@ -75,9 +80,8 @@
 #dr-player .x-btn:hover, #dr-player .x-btn.active { opacity: 1; }
 #dr-player .x-btn.active .x-icon { fill: var(--dr-accent); color: var(--dr-accent); }
 #dr-player .vol-icon-wrapper { width: 24px; height: var(--dr-icon-size); }
-#dr-player .vol { margin: 0 var(--dr-space-l) 0 0; opacity: 0.7; }
+#dr-player .vol { display: flex; align-items: center; gap: var(--dr-space-xs); height: var(--dr-icon-size); margin: 0 var(--dr-space-l) 0 0; opacity: 0.7; }
 #dr-player .vol:hover, #dr-player .vol.active { opacity: 1; }
-#dr-player .vol > * { display: inline-block; vertical-align: middle; }
 #dr-player .vol-slider { width: 60px; height: 10px; position: relative; cursor: pointer; }
 #dr-player .vol-bg, #dr-player .vol-amt { margin-top: var(--dr-space-xs); height: 3px; position: absolute; }
 #dr-player .vol-bg { background: var(--dr-progress-buffer); width: 100%; }
@@ -108,7 +112,7 @@
 #dr-player .queue-header:has(.q-count:empty, .l-count:empty) { padding-bottom: 10px; }
 #dr-player .queue-title { flex: 1; min-width: 0; }
 #dr-player .queue-header h2 { margin: 0; font-size: var(--dr-font-title); font-weight: var(--dr-weight-medium); }
-#dr-player .queue-header .q-count, #dr-player .queue-header .l-count { display: block; margin-top: var(--dr-space-2xs); font-size: var(--dr-font-s); color: var(--dr-text-muted); }
+#dr-player .queue-header .q-count, #dr-player .queue-header .l-count { display: block; margin-top: var(--dr-space-2xs); font-size: var(--dr-font-s); line-height: var(--dr-line-xs); color: var(--dr-text-muted); }
 #dr-player .queue-header .q-count:empty, #dr-player .queue-header .l-count:empty { display: none; }
 /* the X is centred on the letters of the title: 3 px down from the top of the header's content (moved, not pushed by a margin, so it does not change the height of the header) */
 #dr-player .queue-header .dr-icon-button { margin-right: -4px; position: relative; top: 3px; }

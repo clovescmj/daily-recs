@@ -194,8 +194,8 @@ dialog.dr-window:not([open]) { display: none; }
 
 .dr-card-body { padding: var(--dr-space-s) 0 0; display: flex; flex-direction: column; gap: 1px; flex: 1; }
 .dr-card-title, .dr-card-line { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; } /* hover only over the text, not the whole row */
-.dr-card-title { font-size: var(--dr-font-m); font-weight: var(--dr-weight-bold); color: var(--dr-text); line-height: var(--dr-line-tight); }
-.dr-card-line { color: var(--dr-text-muted); }   /* "by" and "from" are plain text; the name after each is the link */
+.dr-card-title { font-size: var(--dr-font-m); font-weight: var(--dr-weight-bold); color: var(--dr-text); line-height: var(--dr-line-s); }
+.dr-card-line { color: var(--dr-text-muted); line-height: var(--dr-line-m); }   /* "by" and "from" are plain text; the name after each is the link */
 .dr-card-artist, .dr-card-album { color: inherit; }
 /* each of the three is a link of its own: the hover of the card does nothing to them, and only the one under the pointer is underlined
    (and darkened, for the artist and the album) */
@@ -250,7 +250,7 @@ a.dr-row-link:hover b, a.dr-row-link:hover span { text-decoration: underline; }
 .is-audible > .dr-row.is-now .dr-row-play .dr-play-pause { display: block; }
 .dr-row-cover:focus-visible .dr-row-play { opacity: 1; } /* (from the keyboard: the play shows, as it does under the pointer) */
 @media (prefers-reduced-motion: reduce) { .dr-row-play { transition: none; } }
-.dr-row-head { margin: 0; list-style: none; padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-xs); cursor: default; font-size: var(--dr-font-s); letter-spacing: .04em; text-transform: uppercase; color: var(--dr-text-muted); }
+.dr-row-head { margin: 0; list-style: none; padding: var(--dr-space-s) var(--dr-space-m) var(--dr-space-xs); cursor: default; font-size: var(--dr-font-s); line-height: var(--dr-line-xs); letter-spacing: .04em; text-transform: uppercase; color: var(--dr-text-muted); }
 .dr-row-more { display: block; margin: 0; list-style: none; margin-top: var(--dr-space-xs); padding: var(--dr-space-m); border-top: 1px dashed var(--dr-border-bar); text-align: center; cursor: default; font-size: var(--dr-font-s); color: var(--dr-text-muted); }
 
 /* ── Notice: one line over the page, with an action and an X when it can be closed (src/content/notice.js) ── */
