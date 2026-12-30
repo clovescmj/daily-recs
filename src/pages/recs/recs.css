@@ -9,6 +9,7 @@
   padding-bottom: var(--dr-space-l); margin-bottom: var(--dr-space-xl); border-bottom: 1px solid var(--dr-line);
 }
 .page-heading { display: flex; align-items: center; min-height: 41px; gap: var(--dr-space-m); } /* as tall as the play button, which comes with the list: nothing moves when it does */
+.page-heading > div { position: relative; top: 1px; } /* optical: the letters, from the top of the small line to the foot of the title, are centred on the play button */
 .page-eyebrow { margin: 0; font-size: var(--dr-font-s); line-height: var(--dr-line-s); color: var(--dr-text-muted); }
 .page-title { margin: 0; font-size: var(--dr-font-xl); line-height: var(--dr-line-tight); font-weight: var(--dr-weight-regular); }
 
