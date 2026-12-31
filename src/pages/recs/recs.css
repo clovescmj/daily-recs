@@ -105,6 +105,7 @@
 .list-sort { display: flex; align-items: baseline; gap: var(--dr-space-s); } /* (baseline, not center: centred, the words are up to 1px off the ones of the buttons when the browser is zoomed) */
 /* More albums are being found: it says so next to the count, which grows. (The line at the end of the list says it too, and is the one read aloud) */
 .list-count { min-width: 0; white-space: nowrap; }
+.list-count strong { color: var(--dr-text); } /* as the title of the banner, which was in its place */
 .list-finding { visibility: hidden; opacity: 0; transition: opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); }
 .is-finding .list-finding { visibility: visible; opacity: 1; }
 .is-finding .list-finding > span { animation: dr-blink calc(var(--dr-loop-blink) * 1.4) ease-in-out infinite; }
