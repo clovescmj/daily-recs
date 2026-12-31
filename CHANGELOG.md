@@ -4,7 +4,7 @@ Versions follow the improvements, one step at a time (`MAJOR.MINOR.PATCH`): a ne
 a small adjustment raises the patch number.
 
 ## 1.8.3
-- A line over the cards says how many songs the list has so far, and sorts it: "Relevance" (as before) or "Newest", by the release date of the album. It works on every list, and the choice is kept.
+- A row under the header, over the cards, says how many songs the list has so far, and sorts it: "Relevance" (as before) or "Newest", by the release date of the album. It works on every list, and the choice is kept.
 - While more albums are being found, that line says so next to the count ("Finding more…").
 - In "Newest", an album that comes while you listen goes to the place of its date. One that comes above the song that plays is next, and then the list goes on from where it was. What you are looking at stays in place on the screen.
 - The cards fade out and back in, in their new places, when another order is picked.

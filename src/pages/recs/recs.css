@@ -83,11 +83,12 @@
 .status-box p { margin: var(--dr-space-s) 0 0; }
 .status-box .dr-button { margin-top: var(--dr-space-m); }
 .status-box strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* always one line */
-/* The line over the cards. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
+/* The line over the cards: a row between the line under the header and one of its own. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
    When the list is there, the banner loses its background and is a plain line, as high as it was, with how many songs there are and their order: nothing under it moves. */
 .list-line { position: relative; height: 0; transition: height var(--dr-dur-slow) var(--dr-ease), margin var(--dr-dur-slow) var(--dr-ease); }
-.list-line.is-loading, .list-line.is-list { margin: calc(var(--dr-space-m) - var(--dr-space-xl)) 0 var(--dr-space-xl); } /* it takes half of the space that what is above leaves under it */
-.list-line.is-loading, .list-line.is-list { height: 40px; }
+.list-line.is-loading, .list-line.is-list { height: 41px; margin: calc(-1 * var(--dr-space-xl)) 0 var(--dr-space-l); border-bottom: 1px solid var(--dr-line); } /* right under the header, without the space it leaves; 40px and the line */
+.list-line.is-loading ~ .dr-grid { padding-top: var(--dr-space-s); } /* the placeholders start where the covers will be: the cards have a margin of their own */
+.status-box:not([hidden]) + .list-line.is-loading, .status-box:not([hidden]) + .list-line.is-list { margin-top: calc(var(--dr-space-m) - var(--dr-space-xl)); } /* a message between them: apart from its box */
 .loading, .list-bar {
   position: absolute; inset: 0; display: flex; align-items: center; font-size: var(--dr-font-s); line-height: var(--dr-line-s); visibility: hidden; opacity: 0;
   transition: opacity var(--dr-dur-slow) var(--dr-ease), visibility var(--dr-dur-slow);
