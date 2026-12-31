@@ -1,6 +1,7 @@
 // The line over the cards: how many songs the list has so far, and the order it is in. The order is the same for every list, and is kept for the next visits.
 import { NEWEST, RELEVANCE } from '../../lib/list-places.js';
 import { $ } from './dom.js';
+import { SONGS_ICON } from './icons.js';
 import { session } from './session.js';
 
 const SORT_KEY = 'dr-sort';
@@ -17,6 +18,7 @@ function paintSort() {
 /** `onSort` runs when the user picks the other order. */
 export function initListBar(onSort) {
   try { if (localStorage.getItem(SORT_KEY) === NEWEST) session.sort = NEWEST; } catch { /* storage unavailable */ }
+  $('list-count').insertAdjacentHTML('beforebegin', SONGS_ICON);
   paintSort();
   $('list-sort').addEventListener('click', (event) => {
     const button = event.target.closest('[data-sort]');

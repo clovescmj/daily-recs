@@ -86,7 +86,7 @@
 /* The line over the cards: a row between the line under the header and one of its own. While a list is being built it is a banner: a spinner, what is going on (and how far it is, when that is known), and a thin bar at its foot.
    When the list is there, the banner loses its background, its bar gets thin and grey until it is the line of the row, and it is a plain line, as high as it was, with how many songs there are and their order: nothing under it moves. */
 .list-line { position: relative; height: 0; transition: height var(--dr-dur-slow) var(--dr-ease), margin var(--dr-dur-slow) var(--dr-ease); }
-.list-line.is-loading, .list-line.is-list { height: 41px; margin: calc(-1 * var(--dr-space-xl)) 0 var(--dr-space-l); border-bottom: 1px solid var(--dr-line); } /* right under the header, without the space it leaves; 40px and the line */
+.list-line.is-loading, .list-line.is-list { height: 57px; margin: calc(-1 * var(--dr-space-xl)) 0 var(--dr-space-l); border-bottom: 1px solid var(--dr-line); } /* right under the header, without the space it leaves; 16px, the buttons, 16px and the line */
 .list-line.is-loading ~ .dr-grid { padding-top: var(--dr-space-s); } /* the placeholders start where the covers will be: the cards have a margin of their own */
 .status-box:not([hidden]) + .list-line.is-loading, .status-box:not([hidden]) + .list-line.is-list { margin-top: calc(var(--dr-space-m) - var(--dr-space-xl)); } /* a message between them: apart from its box */
 .loading, .list-bar {
@@ -100,11 +100,12 @@
 .loading { bottom: -1px; transition: background-color var(--dr-dur-slow) var(--dr-ease), opacity var(--dr-dur-slow) var(--dr-ease), visibility var(--dr-dur-slow); } /* over the line of the row, where its bar is */
 .is-list > .loading { opacity: 1; background-color: transparent; }
 .list-line:not(.is-loading) > .loading > .dr-spinner, .list-line:not(.is-loading) > .loading > .loading-text { opacity: 0; }
-.loading { gap: var(--dr-space-s); padding: 0 var(--dr-space-m) 1px; background-color: var(--dr-surface-soft); overflow: hidden; }
-.list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); padding: var(--dr-space-s) 0; color: var(--dr-text-muted); }
+.loading { gap: var(--dr-space-s); padding: 0 calc(var(--dr-space-s) + 1px) 1px; background-color: var(--dr-surface-soft); overflow: hidden; }
+.list-bar { align-items: baseline; justify-content: space-between; gap: var(--dr-space-m); padding: var(--dr-space-l) calc(var(--dr-space-s) + 1px); color: var(--dr-text-muted); } /* the sides, here and in the banner: where the covers start, inside the padding and the border of their card */
 .list-sort { display: flex; align-items: baseline; gap: var(--dr-space-s); } /* (baseline, not center: centred, the words are up to 1px off the ones of the buttons when the browser is zoomed) */
 /* More albums are being found: it says so next to the count, which grows. (The line at the end of the list says it too, and is the one read aloud) */
 .list-count { min-width: 0; white-space: nowrap; }
+.list-count .dr-icon { display: inline-block; margin: -4px var(--dr-space-s) 0 0; vertical-align: -5px; color: var(--dr-text); } /* where the spinner was; it adds nothing to the height of the line */
 .list-count strong { color: var(--dr-text); } /* as the title of the banner, which was in its place */
 .list-finding { visibility: hidden; opacity: 0; transition: opacity var(--dr-dur-base) var(--dr-ease), visibility var(--dr-dur-base); }
 .is-finding .list-finding { visibility: visible; opacity: 1; }

@@ -41,6 +41,8 @@ const TARGET_ARROW_PATH = 'M12 22.667q-2.194 0 -4.139 -0.833t-3.403 -2.292Q3 18.
 export const TARGET_ARROW_ICON = fillIcon(TARGET_ARROW_PATH);
 const ARTIST_PATH = 'M12 12q-1.65 0-2.825-1.175T8 8t1.175-2.825T12 4t2.825 1.175T16 8t-1.175 2.825T12 12Zm-8 8v-2.8q0-.85.438-1.562T5.6 14.55q1.55-.775 3.15-1.162T12 13t3.25.388 3.15 1.162q.725.375 1.163 1.088T20 17.2V20Z';
 export const ARTIST_ICON = fillIcon(ARTIST_PATH);
+/** Before the number of songs of a list, where the spinner was (Material's music_note). */
+export const SONGS_ICON = fillIcon('M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z');
 /** The icon of each list as a path, for the notice on the Bandcamp page (which draws it itself: no markup goes there). */
 export const LIST_ICON_PATHS = { tags: TAGS_PATH, best: TARGET_ARROW_PATH, surprise: SPARKLES_PATH, artist: ARTIST_PATH };
 export const CHEVRON_DOWN_ICON = fillIcon('M12 14.667 6.667 9.333h10.667L12 14.667Z', 'nonzero', ' icon-chevron'); // Material's arrow_drop_down
