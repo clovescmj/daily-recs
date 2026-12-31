@@ -9,7 +9,7 @@ a small adjustment raises the patch number.
 - In "Newest", an album that comes while you listen goes to the place of its date. One that comes above the song that plays is next, and then the list goes on from where it was. What you are looking at stays in place on the screen.
 - The cards fade out and back in, in their new places, when another order is picked.
 - When the order changes, the song that plays goes on, and after it comes the top of the list in its new order, without what already played.
-- The loading banner becomes that line when the list is ready, instead of closing.
+- The loading banner becomes that row when the list is ready, instead of closing: its bar gets thin and grey until it is the line under the row.
 - When more albums come, only the new cards are drawn: the ones on the page stay as they are.
 - Fixed: labels with few albums were taken for artists, so their list was short and had none of the label's own albums. In big labels, the newest albums were left out.
 - Fixed: the list of a label could open with albums of the label alone, when the closest artists from outside were ones you already have or heard. Now it goes on looking until there are others, and they take turns from the top of the list.

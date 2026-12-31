@@ -33,5 +33,6 @@ export function renderListBar(count, loading) {
   const line = $('list-line');
   line.classList.toggle('is-loading', loading);
   line.classList.toggle('is-list', !loading && count > 0);
+  line.querySelector('.dr-progress')?.classList.toggle('is-over', !loading);   // (its bar becomes the line of the row)
   if (count) $('list-count').textContent = `${count} song${count === 1 ? '' : 's'} found`;
 }

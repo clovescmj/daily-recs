@@ -120,7 +120,12 @@ dialog.dr-window:not([open]) { display: none; }
 @keyframes dr-bar-slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .dr-progress:indeterminate::-webkit-progress-bar { animation: none; } }
 
-.dr-progress--thin { height: 3px; border-radius: 0; }   /* at the foot of a box */
+.dr-progress--thin { height: 3px; border-radius: 0; transition: height var(--dr-dur-slow) var(--dr-ease); }   /* at the foot of a box */
+.dr-progress--thin::-webkit-progress-bar { transition: opacity var(--dr-dur-slow) var(--dr-ease); }
+/* it is over: the bar gets thin and the blue goes, until it is a dividing line */
+.dr-progress--thin.is-over { height: 1px; }
+.dr-progress--thin.is-over::-webkit-progress-bar { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .dr-progress--thin, .dr-progress--thin::-webkit-progress-bar { transition: none; } }
 
 /* ── Spinner: something is being made. In place of an icon, in the colour of the text around it; a .dr-button with .is-loading blinks with it ── */
 .dr-spinner { display: block; flex: none; width: var(--dr-icon-size); height: var(--dr-icon-size); fill: none; stroke: currentColor; stroke-width: 3; animation: dr-spin var(--dr-loop-spin) linear infinite; }
